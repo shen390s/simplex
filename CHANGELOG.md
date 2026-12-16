@@ -1,0 +1,54 @@
+# Changelog
+
+## Unreleased
+
+### Changed behaviour
+
+* `simplex` exits with status 1 when a file fails to build, and with 2 for
+  bad command line options. It used to exit with 0 in both cases.
+* `--type` must be one of `tex`, `pdf`, `png`, `jpg`, `gif`, `html`. An
+  unknown type is an error; it used to build a PDF silently.
+* `--type=tex` keeps the `.tex` file. It used to delete it unless `-n` was given.
+* `xelatex`, `latexmk` and `lwarpmk` are found next to `pdflatex` by
+  replacing only the file name, not directories in its path.
+* PDF output no longer loads `lwarp`, so it no longer leaves `lwarp_*` files
+  behind. The `lwarp` directives (`@filedepth`, `@sidetocdepth`,
+  `@nofilesectionnames`, `@css`) only apply to HTML output.
+* `lipsum` is only loaded when the document uses it.
+* More verbatim blocks are typeset with `listings`: `.c`, `.cpp`, `.sql`,
+  `.xml`, `.html`, `.perl`, `.ruby`, `.bash`, `.tex`. They used to be plain
+  verbatim.
+* Invalid values for `@fontsize`, `@tocdepth`, `@filedepth`, `@sidetocdepth`,
+  `@pagestyle`, `@language` and `@css` are ignored with a warning instead of
+  producing TeX that fails.
+* A failing diagram renderer shows the tool's own output in the document.
+
+### Added
+
+* Warnings on stderr, with file and line, for unknown blocks and commands
+  (`main.simplex:5: warning: unknown command: foo`).
+* A test suite (`cabal test`): golden tests for the pure pipeline and unit
+  tests. `UPDATE_GOLDEN=1` regenerates the expected output.
+* CI workflow, and a lightweight `nix develop .#ci` shell.
+
+### Fixed
+
+* A list starting with `-` crashed with a pattern match failure. It is now a
+  numbered list, like `+`.
+* Crashes on a control token without a block, on an empty table cell and on an
+  empty table.
+* HTML output hung when LaTeX stopped to ask a question, because the child's
+  stdin was left open, and failed with an `xcolor` option clash under `lwarp`.
+* `Ä` and `Ü` in code listings were mapped to lowercase umlauts.
+* The source tarball listed files that do not exist.
+* `poppler-utils` and `ghostscript`, which HTML output needs, are in the Nix
+  wrapper's runtime tools.
+
+### Internal
+
+* Diagram blocks are described by a table of renderers (`Simplex.Specials`).
+* The commands a build runs are described by pure functions
+  (`Simplex.Build`); `process` no longer uses `ContT`.
+* Dependencies `mtl`, `text`, `regex-compat` and `MissingH` were removed, and
+  the remaining ones have upper bounds.
+* The code compiles without `-Wall` warnings.

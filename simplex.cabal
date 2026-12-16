@@ -52,6 +52,7 @@ Build-Type:         Simple
 Cabal-Version:      >= 1.8
 
 Extra-Source-Files: README.md,
+                    CHANGELOG.md,
                     doc/Simplex.simplex,
                     doc/bushes.jpg,
                     doc/duck.jpg,
