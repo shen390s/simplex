@@ -115,7 +115,7 @@ plan opts r base text = Plan {
         planSource  = (src, rSource r base text)
     ,   planCommand = rCommand r opts src out
     ,   planOutput  = out
-    ,   planCleanup = if optType opts == "html" then [src] else [out, src]
+    ,   planCleanup = if optType opts == HTML then [src] else [out, src]
     }
     where
         src = base ++ rSrcExt r

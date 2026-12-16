@@ -77,7 +77,8 @@ Executable simplex
     Ghc-Options:        -Wall -Wno-name-shadowing -Wno-missing-signatures
                         -Wno-unused-do-bind -Wno-type-defaults
 
-    Other-Modules:      Simplex.CmdLineOpts,
+    Other-Modules:      Simplex.Build,
+                        Simplex.CmdLineOpts,
                         Simplex.Commands,
                         Simplex.Config,
                         Simplex.ConfigData,
@@ -95,10 +96,8 @@ Executable simplex
                         , deepseq      >= 1.3     && < 1.6
                         , split        >= 0.2.1.1 && < 0.3
                         , regex-compat >= 0.95.1  && < 0.96
-                        , mtl          >= 2.0.1   && < 2.4
                         , time         >= 1.4     && < 1.15
                         , random       >= 1.0     && < 1.4
-                        , text         >= 1.0     && < 2.2
                         , MissingH     >= 1.5.0   && < 1.7
 
 Test-Suite golden
@@ -107,7 +106,8 @@ Test-Suite golden
     Main-is:            Golden.hs
     Ghc-Options:        -Wall -Wno-name-shadowing -Wno-missing-signatures
                         -Wno-unused-do-bind -Wno-type-defaults
-    Other-Modules:      Simplex.CmdLineOpts,
+    Other-Modules:      Simplex.Build,
+                        Simplex.CmdLineOpts,
                         Simplex.Commands,
                         Simplex.Config,
                         Simplex.ConfigData,
@@ -124,8 +124,6 @@ Test-Suite golden
                         , deepseq      >= 1.3     && < 1.6
                         , split        >= 0.2.1.1 && < 0.3
                         , regex-compat >= 0.95.1  && < 0.96
-                        , mtl          >= 2.0.1   && < 2.4
                         , time         >= 1.4     && < 1.15
                         , random       >= 1.0     && < 1.4
-                        , text         >= 1.0     && < 2.2
                         , MissingH     >= 1.5.0   && < 1.7

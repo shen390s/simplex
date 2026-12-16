@@ -18,7 +18,8 @@ import System.Exit (exitFailure)
 import System.FilePath (replaceExtension, takeExtension, (</>))
 import System.IO
 
-import Simplex.CmdLineOpts (Opts (..), defOpts)
+import Simplex.Build
+import Simplex.CmdLineOpts (OutType (..), Opts (..), defOpts, outExt, parseOutType)
 import Simplex.ConfigData (defaultConfig)
 import Simplex.EscapeTeX (escapeTeX)
 import Simplex.Parser (lex, parse)
@@ -123,8 +124,45 @@ unitTests =
             fmap planCommand (planFor defOpts { optGraphviz = "/opt/dot" } "dot" "a" "x")
             == Just ("/opt/dot", ["-Tjpeg", "-Kdot", "a.dot", "-oa.jpeg"]))
     , ("html output keeps the image",
-            fmap planCleanup (planFor defOpts { optType = "html" } "mermaid" "abc" "x")
+            fmap planCleanup (planFor defOpts { optType = HTML } "mermaid" "abc" "x")
             == Just ["abc.mmd"])
+    , ("output types round-trip",
+            map (fmap outExt . parseOutType) ["tex", "pdf", "png", "jpg", "gif", "html"]
+            == map Just ["tex", "pdf", "png", "jpg", "gif", "html"]
+            && isNothing (parseOutType "docx"))
+    , ("sibling tool replaces only the file name",
+            siblingTool "xelatex" "/opt/pdflatex-2024/bin/pdflatex" == "/opt/pdflatex-2024/bin/xelatex"
+            && siblingTool "xelatex" "pdflatex" == "xelatex"
+            && siblingTool "xelatex" "/usr/bin/mytex" == "/usr/bin/mytex")
+    , ("pdf runs the engine twice",
+            latexSteps defOpts False "doc"
+            == [ Step "pdflatex" ["-interaction=nonstopmode", "-file-line-error", "doc.tex"] True
+               , Step "pdflatex" ["-interaction=nonstopmode", "-file-line-error", "doc.tex"] False ])
+    , ("--three-times adds a third run",
+            length (latexSteps defOpts { optThreeTimes = True } False "doc") == 3)
+    , ("cjk documents use xelatex",
+            map stepCmd (latexSteps defOpts { optPdflatex = "/x/pdflatex" } True "doc")
+            == ["/x/xelatex", "/x/xelatex"])
+    , ("html runs latexmk then lwarpmk",
+            latexSteps defOpts { optType = HTML } False "doc"
+            == [ Step "latexmk" ["-pdf", "-latex", "doc.tex"] True
+               , Step "lwarpmk" ["html1"] True ]
+            && map stepArgs (take 1 (latexSteps defOpts { optType = HTML } True "doc"))
+            == [["-pdf", "-xelatex", "doc.tex"]])
+    , ("tex output runs nothing", null (latexSteps defOpts { optType = TeX } False "doc"))
+    , ("tex output is not cleaned away",
+            ".tex" `notElem` map (dropWhile (/= '.')) (cleanFiles defOpts { optType = TeX } "doc")
+            && "doc.tex" `elem` cleanFiles defOpts "doc"
+            && "doc.aux" `elem` cleanFiles defOpts { optType = TeX } "doc")
+    , ("png output converts the pdf",
+            convertStep defOpts { optType = PNG } "doc"
+            == Just (Step "convert" ["-density", "150", "doc.pdf", "-quality", "90", "doc.png"] True)
+            && isNothing (convertStep defOpts "doc"))
+    , ("short LaTeX logs are shown whole",
+            errorLines "no such tool\n" == ["no such tool"])
+    , ("long LaTeX logs keep only error lines",
+            errorLines "This is TeX\nx.tex:3: Undefined control sequence\n more\nend\n"
+            == ["x.tex:3: Undefined control sequence"])
     , ("unknown command is reported",  warnings (parse (lex "frobnicate 1\n")) == ["unknown command: frobnicate"])
     , ("known command is not reported", null (warnings (parse (lex "lipsum 1\n"))))
     ]

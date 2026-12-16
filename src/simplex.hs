@@ -1,7 +1,10 @@
+{-# LANGUAGE Haskell2010 #-}
+
 module Main (main) where
 
 import Prelude hiding (lex)
 
+import Simplex.Build
 import Simplex.Config
 import Simplex.CmdLineOpts
 import Simplex.Parser
@@ -14,10 +17,10 @@ import Text.Printf
 import Data.List (sort)
 import Data.Maybe
 import Data.Time
-import Data.List.Utils (replace)
 
 import System.Console.GetOpt (usageInfo)
 import System.Directory
+import System.Exit
 import System.FilePath
 import System.Environment (getProgName)
 import System.IO
@@ -26,24 +29,20 @@ import GHC.IO.Encoding (setLocaleEncoding)
 import Control.Concurrent
 import Control.Exception
 import Control.Monad
-import Control.Monad.Cont
-import Control.Monad.IO.Class (liftIO)
 
 versionInfo = "Simplex -- Simple LaTeX -- v0.4.0 by Julian Fleischer"
-
-dirtyExts = [".toc", ".aux", ".log", ".tex", ".out", ".lof", ".ent"]
 
 simplexExts = [".simple", ".lhs", ".smplx", ".simplex"]
 
 isSimplexFile = flip elem simplexExts . takeExtension
 
 
-gatherChangedFiles :: String -> FilePath -> IO [(FilePath, UTCTime)]
-gatherChangedFiles ext dir = do
+gatherChangedFiles :: OutType -> FilePath -> IO [(FilePath, UTCTime)]
+gatherChangedFiles typ dir = do
     files'  <- getDirectoryContents dir
     let files = filter isSimplexFile files'
     mtimes1 <- mapM getModificationTime files
-    mtimes2 <- mapM (getModificationTime' . flip addExtension ext . dropExtension) files
+    mtimes2 <- mapM (getModificationTime' . flip addExtension (outExt typ) . dropExtension) files
     let files' = zip3 files mtimes1 mtimes2
     return $ map (\(f, t, _) -> (f, t)) $ filter (\(_, t, t') -> t > t') files'
 
@@ -58,27 +57,39 @@ main = do
     -- tool's output or an included file contains non-ASCII bytes (such as
     -- CJK text handled via @cjk).
     setLocaleEncoding utf8
-    parseArgs >>= either (uncurry simplex) (mapM_ putStr)
+    parseArgs >>= either run usage
+    where
+        run (opts, files) = do
+            ok <- simplex opts files
+            unless ok (exitWith (ExitFailure 1))
+        usage errs = do
+            hPutStr stderr (concat errs)
+            hPutStrLn stderr "Try --help for more information."
+            exitWith (ExitFailure 2)
 
 
-simplex :: Opts -> [String] -> IO ()
--- ^ The "start up sequence" of the simplex tool
+simplex :: Opts -> [String] -> IO Bool
+-- ^ The "start up sequence" of the simplex tool.  The result tells whether
+-- everything that was asked for worked.
 simplex opts files
     | optHelp opts = do
         cmd <- getProgName
         putStrLn (usageInfo (printf "%s\nUsage: %s [options] [files...]\n" versionInfo cmd) cmdOpts)
+        return True
 
-    | optVersion opts = putStrLn versionInfo
+    | optVersion opts = putStrLn versionInfo >> return True
 
-    | isJust $ optListSymbols opts = do
+    | Just format <- optListSymbols opts = do
         let prints f str = case f of
                 ('%':'s':xs) -> str ++ prints xs str
                 (x:xs) -> x : prints xs str
                 _ -> ""
-        mapM_ (putStr . prints (fromJust (optListSymbols opts))) (sort knownSymbols)
+        mapM_ (putStr . prints format) (sort knownSymbols)
+        return True
 
-    | isJust $ optWatch opts = do
-        getCurrentTime >>= watch opts "." (fromJust $ optWatch opts)
+    | Just interval <- optWatch opts = do
+        getCurrentTime >>= watch opts "." interval
+        return True
 
     | null files && optForce opts = do
         files' <- getDirectoryContents "."
@@ -86,16 +97,17 @@ simplex opts files
 
     | null files = do
         files' <- gatherChangedFiles (optType opts) "."
-        if null files' then putStrLn "All files up-to-date, nothing to do."
+        if null files' then putStrLn "All files up-to-date, nothing to do." >> return True
                        else simplex' opts $ map fst files'
 
     | otherwise = simplex' opts files
 
 
-simplex' :: Opts -> [String] -> IO ()
+simplex' :: Opts -> [String] -> IO Bool
 -- ^ This part delegates the list of files to @process@
 simplex' opts files = do
-    mapM_ (flip runContT return . callCC . process opts) files
+    results <- mapM (process opts) files
+    return (and results)
 
 
 watch :: Opts -> FilePath -> Int -> UTCTime -> IO ()
@@ -104,143 +116,97 @@ watch opts dir int time = do
     files <- gatherChangedFiles (optType opts) dir
     max <- if null files then return time else do
             let max = maximum $ map snd files
-            simplex' opts $ map fst $ filter ((> time) . snd) files
+            _ <- simplex' opts $ map fst $ filter ((> time) . snd) files
             return max
     threadDelay (int * 1000)
     watch opts dir int max
 
 
-data Result = Exc IOException
-            | Str String
-            | Err String
-            | Ok
+-- | Why building a file stopped: the lines to show, and the files to remove.
+data Failure = Failure [String] [FilePath]
     deriving Show
 
+instance Exception Failure
 
-process :: Opts -> FilePath
-        -> (Result -> ContT Result IO Result)
-        -> ContT Result IO Result
--- | ^ Does the actual processing of a simplex file.
-process opts file exit = do
+-- | Turns an IO error into a 'Failure'.
+io :: [FilePath] -> IO a -> IO a
+io cleanup act = act `catch` \e -> throwIO (Failure [show (e :: IOException)] cleanup)
 
-    let filename = takeBaseName file
-        prepend  = zipWith (++) (repeat filename)
-        filetype = optType opts
-        verbose  = optVerbose opts
-        pdflatex = optPdflatex opts
-        pdfcrop  = optPdfcrop opts
-        convert  = optConvert opts
-        lwarpmk  = replace "pdflatex" "lwarpmk" pdflatex
-        latexmk  = replace "pdflatex" "latexmk" pdflatex
+-- | Runs an external command.  A failing fatal step stops the build.
+runStep :: Opts -> [FilePath] -> Step -> IO ()
+runStep opts cleanup step = do
+    r <- exec (optVerbose opts) (stepCmd step) (stepArgs step)
+    case r of
+        Left (_, out) | stepFatal step -> throwIO (Failure (errorLines out) cleanup)
+        _ -> return ()
 
-        pdfopts  = ["-interaction=nonstopmode", "-file-line-error"]
 
-        print x   = liftIO (putStr   x >> hFlush stdout)
-        println x = liftIO (putStrLn x >> hFlush stdout)
-        print' x  = unless (optPrint opts) (print x)
-        throw' s x = do
-            liftIO $ mapM_ removeIfExists (sRemoveFiles s)
-            throw x
-        throw x   = println " Splat!" >> error x >> exit x
-          where
-            error (Exc e) = print "-> " >> println (show e)
-            error (Str s) = print "-> " >> println s
-            error Ok = return ()
-            error (Err e)
-                | length lns <= 2 = mapM_ (error . Str) (lines e)
-                | otherwise       = mapM_ (error . Str) (filter isErr (lines e))
-                    where lns = lines e
-            isErr = (~= "^[^ ]+:[0-9]+: ")
+process :: Opts -> FilePath -> IO Bool
+-- ^ Does the actual processing of a simplex file.  Returns whether it worked.
+process opts file = (build opts file >> return True) `catch` report
+    where
+        report (Failure msgs cleanup) = do
+            mapM_ removeIfExists cleanup
+            putStrLn " Splat!"
+            mapM_ (\m -> putStrLn ("-> " ++ m)) msgs
+            hFlush stdout
+            return False
 
-    print' $ "Processing " ++ file
 
-    h <- liftIO $ openFile file ReadMode
-    liftIO $ hSetEncoding h utf8
+build :: Opts -> FilePath -> IO ()
+build opts file = do
+    let base = takeBaseName file
+        say x   = putStr x >> hFlush stdout
+        say' x  = unless (optPrint opts) (say x)
+        -- the output is only written for a dry run if it is TeX or HTML
+        writesOutput = optType opts `elem` [TeX, HTML] || not (optDryRun opts)
 
-    f <- liftIO $ try (hGetContents h)
-    (Str c) <- either (throw . Exc) (return . Str) f
+    say' $ "Processing " ++ file
 
-    tok <- liftIO $ loadIncludes True (lex c) >>= loadHashbangs
+    h <- io [] $ openFile file ReadMode
+    hSetEncoding h utf8
+    c <- io [] $ do { s <- hGetContents h; _ <- evaluate (length s); hClose h; return s }
 
-    print' "."
-    let cfg = defaultConfig { oStandalone = optType opts == "png" }
+    tok <- loadIncludes True (lex c) >>= loadHashbangs
 
-    (spec, tok') <- liftIO $ if   (optDryRun opts)
-                             then (return $ (newSpec, parse tok))
-                             else (processSpecials opts newSpec $ parse tok)
+    say' "."
+    let cfg = defaultConfig { oStandalone = optType opts == PNG }
 
-    let tex = toTeX cfg tok'
+    (spec, doc) <- if optDryRun opts
+                     then return (newSpec, parse tok)
+                     else processSpecials opts newSpec (parse tok)
 
-    let ws = warnings tok'
-    unless (null ws) $ liftIO $ hPutStrLn stderr ""
-    liftIO $ mapM_ (\w -> hPutStrLn stderr (file ++ ": warning: " ++ w)) ws
-    let latexopt = maybe
-                   "-latex"
-                   (\_x -> "-xelatex")
-                   (lookup "cjk" (docProps tok'))
-    let latex = maybe
-                pdflatex
-                (\_x -> "xelatex")
-                (lookup "cjk" (docProps tok'))
-    print' "."
+    let tex = toTeX cfg doc
+        ws  = warnings doc
+        cjk = isJust (lookup "cjk" (docProps doc))
+        generated = sRemoveFiles spec
 
-    when (optType opts == "tex" || optType opts == "html" || not (optDryRun opts)) $ do
-        -- write tex-file
-        r <- liftIO $ try (writeFile (filename ++ ".tex") tex)
-        _ <- either (throw . Exc) (return . const Ok) r
-        print' "."
+    unless (null ws) $ hPutStrLn stderr ""
+    mapM_ (\w -> hPutStrLn stderr (file ++ ": warning: " ++ w)) ws
+    say' "."
 
-        when ( optType opts == "html" ) $ do
-           r <- liftIO $ exec verbose latexmk ["-pdf", latexopt, filename ++ ".tex"] 
-           _ <- either (throw' spec . Err . snd) (return . const Ok) r
-           print' "."
+    when writesOutput $ do
+        io [] $ writeFile (base ++ ".tex") tex
+        say' "."
 
-           r <- liftIO $ exec verbose lwarpmk ["html1"]
-           _ <- either (throw' spec . Err . snd) (return . const Ok) r
-           print' "."
-
-        unless ( optType opts == "tex" || optType opts == "html" ) $ do
-          -- run pdflatex/xelatex
-          r <- liftIO $ exec verbose latex (pdfopts ++ [filename ++ ".tex"])
-          _ <- either (throw' spec . Err . snd) (return . const Ok) r
-          print' "."
-  
-          -- run pdflatex/xelatex a second time
-          _ <- liftIO $ exec verbose latex (pdfopts ++ [filename ++ ".tex"])
-          print' "."
-
-          -- run pdflatex/xelatex a third time if desired
-          when (optThreeTimes opts) $ do { liftIO $ exec verbose latex (pdfopts ++ [filename ++ ".tex"])
-                                         ; print' "." }
+        -- run the TeX engine(s), or latexmk and lwarp for HTML
+        forM_ (latexSteps opts cjk base) $ \step -> do
+            runStep opts generated step
+            say' "."
 
         -- clean files
-        unless (optNoClean opts) (liftIO $ do { mapM_ removeIfExists (prepend dirtyExts)
-                                              ; mapM_ removeIfExists (sRemoveFiles spec) } )
+        unless (optNoClean opts) $
+            mapM_ removeIfExists (cleanFiles opts base ++ generated)
 
         when (optCrop opts) $ do
-            r <- liftIO $ exec verbose pdfcrop [filename ++ ".pdf", filename ++ "-crop.pdf"]
-            _ <- either (throw . Err . snd) (return . const Ok) r
+            runStep opts [] (cropStep opts base)
+            io [] $ renameFile (base ++ "-crop.pdf") (base ++ ".pdf")
+            say' "."
 
-            r <- liftIO $ try $ renameFile (filename ++ "-crop.pdf") (filename ++ ".pdf")
-            _ <- either (throw . Exc) (return . const Ok) r
+        forM_ (convertStep opts base) $ \step -> do
+            say' "."
+            runStep opts [] step
 
-            print' "."
+    say' " OK\n"
 
-        when (elem filetype ["png", "jpg", "gif"]) $ do
-            print' "."
-
-            r <- liftIO $ exec verbose convert ["-density", show $ optDensity opts, filename ++ ".pdf",
-                                                "-quality", show $ optQuality opts, filename ++ "." ++ filetype]
-            _ <- either (throw . Err . snd) (return . const Ok) r
-            return ()
-
-        when (filetype == "html") $ do
-            return ()
-
-    print' " OK\n"
-
-    when (optPrint opts) $ do
-        print tex
-
-    return Ok
-
+    when (optPrint opts) $ say tex

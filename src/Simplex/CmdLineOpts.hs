@@ -1,7 +1,8 @@
 {-# LANGUAGE Haskell2010 #-}
 
 module Simplex.CmdLineOpts (
-        Opts (..), Flag (..), defOpts, cmdOpts,
+        Opts (..), Flag (..), OutType (..), defOpts, cmdOpts,
+        parseOutType, outExt, isImageType,
         parseArgs
     ) where
 
@@ -9,6 +10,29 @@ import System.Console.GetOpt
 import System.Environment (getArgs)
 
 import Data.Maybe
+
+-- | The kinds of output simplex can produce.
+data OutType = TeX | PDF | PNG | JPG | GIF | HTML
+    deriving (Eq, Show)
+
+outTypes :: [(String, OutType)]
+outTypes = [("tex", TeX), ("pdf", PDF), ("png", PNG), ("jpg", JPG), ("gif", GIF), ("html", HTML)]
+
+parseOutType :: String -> Maybe OutType
+parseOutType = flip lookup outTypes
+
+-- | File extension (without the dot) of the final output.
+outExt :: OutType -> String
+outExt t = case t of
+    TeX -> "tex"
+    PDF -> "pdf"
+    PNG -> "png"
+    JPG -> "jpg"
+    GIF -> "gif"
+    HTML -> "html"
+
+isImageType :: OutType -> Bool
+isImageType t = t `elem` [PNG, JPG, GIF]
 
 data Flag = Help | Verbose | Print | NoClean
           | Pdflatex String | Pdfcrop String
@@ -36,7 +60,7 @@ data Opts = Opts {
     optWatch    :: Maybe Int,
     optDensity  :: Int,
     optQuality  :: Int,
-    optType     :: String,
+    optType     :: OutType,
     optPdflatex :: String,
     optPdfcrop  :: String,
     optGraphviz :: String,
@@ -63,7 +87,7 @@ defOpts = Opts {
     optWatch    = Nothing,
     optDensity  = 150,
     optQuality  = 90,
-    optType     = "pdf",
+    optType     = PDF,
     optPdflatex = "pdflatex",
     optPdfcrop  = "pdfcrop",
     optGraphviz = "dot",
@@ -106,9 +130,12 @@ cmdOpts = [
 parseArgs :: IO (Either (Opts, [String]) [String])
 parseArgs = do
     (opts, args, errs) <- getArgs >>= return . getOpt Permute cmdOpts
-    if null errs
+    let typeErrs = [ "unknown output type `" ++ t ++ "' (expected one of: "
+                     ++ unwords (map fst outTypes) ++ ")\n"
+                   | Type t <- opts, isNothing (parseOutType t) ]
+    if null errs && null typeErrs
         then return $ Left  (parseOpts defOpts opts, args)
-        else return $ Right errs
+        else return $ Right (errs ++ typeErrs)
     where
         parseOpts opts (x:xs) = flip parseOpts xs $ 
             case x of
@@ -125,7 +152,7 @@ parseArgs = do
                 ListSymbols f -> opts { optListSymbols = Just f }
                 Density d  -> opts { optDensity  = d }
                 Quality q  -> opts { optQuality  = q }
-                Type t     -> opts { optType     = t }
+                Type t     -> opts { optType     = fromMaybe (optType opts) (parseOutType t) }
                 Pdflatex c -> opts { optPdflatex = c }
                 Pdfcrop  c -> opts { optPdfcrop  = c }
                 Graphviz c -> opts { optGraphviz = c }
