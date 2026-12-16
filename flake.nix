@@ -21,6 +21,9 @@
           pkgs.graphviz
           pkgs.gnuplot
           pkgs.imagemagick
+          # lwarp (HTML output) needs pdftotext, and latexmk needs ps2pdf
+          pkgs.poppler-utils
+          pkgs.ghostscript
         ];
 
         # callCabal2nix reads simplex.cabal directly, so dependencies stay

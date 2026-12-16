@@ -144,8 +144,12 @@ readProcessRobust :: String -> [String] -> IO (ExitCode, String, String)
 readProcessRobust cmd args = do
     -- "UTF-8//IGNORE" drops undecodable bytes instead of raising an error.
     enc <- mkTextEncoding "UTF-8//IGNORE"
-    (_, Just hOut, Just hErr, ph) <- createProcess (proc cmd args)
+    (mIn, Just hOut, Just hErr, ph) <- createProcess (proc cmd args)
         { std_in = CreatePipe, std_out = CreatePipe, std_err = CreatePipe }
+    -- Nothing is ever sent to the child.  Closing its stdin makes a tool that
+    -- stops to ask a question (LaTeX does this after an error unless it runs
+    -- in nonstop mode) fail at once instead of waiting forever.
+    maybe (return ()) hClose mIn
     hSetEncoding hOut enc
     hSetEncoding hErr enc
     outVar <- newEmptyMVar

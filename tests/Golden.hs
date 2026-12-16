@@ -25,7 +25,7 @@ import Simplex.EscapeTeX (escapeTeX)
 import Simplex.Parser (Pos (..), lex, lexLocated, parse, parseLocated)
 import Simplex.Specials (Plan (..), plan, rendererFor)
 import Simplex.ToTeX (directiveWarnings, toTeX, warnings)
-import Simplex.Util (isValidLength)
+import Simplex.Util (exec, isValidLength)
 
 goldenDir :: FilePath
 goldenDir = "tests" </> "golden"
@@ -169,6 +169,11 @@ unitTests =
     , ("html output loads lwarp, other output does not",
             "{lwarp}" `isInfixOf` toTeX defaultConfig { oHtml = True } (parse (lex "= T\n\nx\n"))
             && not ("lwarp" `isInfixOf` translate "= T\n\nx\n"))
+    , ("html output loads xcolor once, with its options",
+            "\\usepackage[usenames,dvipsnames,table]{xcolor}" `isInfixOf`
+                toTeX defaultConfig { oHtml = True } (parse (lex "= T\n\nx\n"))
+            && not ("{color}" `isInfixOf` toTeX defaultConfig { oHtml = True } (parse (lex "= T\n\nx\n")))
+            && "{color}" `isInfixOf` translate "= T\n\nx\n")
     , ("lwarp directives only apply to html",
             "\\setcounter{FileDepth}{2}" `isInfixOf`
                 toTeX defaultConfig { oHtml = True } (parse (lex "@filedepth 2\n\n= T\n\nx\n"))
@@ -218,4 +223,18 @@ main = do
     putStrLn "Unit tests:"
     us <- forM unitTests $ \(name, ok) ->
         putStrLn ((if ok then "  PASS " else "  FAIL ") ++ name) >> return ok
-    unless (and gs && and us) exitFailure
+    putStrLn "Process tests:"
+    ps <- forM processTests $ \(name, act) -> do
+        ok <- act
+        putStrLn ((if ok then "  PASS " else "  FAIL ") ++ name) >> return ok
+    unless (and gs && and us && and ps) exitFailure
+
+-- | Tests that run a child process.
+processTests :: [(String, IO Bool)]
+processTests =
+    [ ("a child that reads stdin sees end of file, not a hang",
+            -- cat waits for input until its stdin is closed
+            fmap (either (const False) null) (exec False "cat" []))
+    , ("a missing tool is reported, not thrown",
+            fmap (either ((== 127) . fst) (const False)) (exec False "no-such-tool-simplex" []))
+    ]
