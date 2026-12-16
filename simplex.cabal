@@ -107,11 +107,13 @@ Test-Suite golden
     Main-is:            Golden.hs
     Ghc-Options:        -Wall -Wno-name-shadowing -Wno-missing-signatures
                         -Wno-unused-do-bind -Wno-type-defaults
-    Other-Modules:      Simplex.Commands,
+    Other-Modules:      Simplex.CmdLineOpts,
+                        Simplex.Commands,
                         Simplex.Config,
                         Simplex.ConfigData,
                         Simplex.EscapeTeX,
                         Simplex.Parser,
+                        Simplex.Specials,
                         Simplex.Table,
                         Simplex.ToTeX,
                         Simplex.Util

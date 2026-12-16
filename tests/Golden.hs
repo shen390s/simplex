@@ -11,15 +11,18 @@ import Prelude hiding (lex)
 import Control.Exception (evaluate)
 import Control.Monad (forM, unless)
 import Data.List (isInfixOf, sort)
+import Data.Maybe (isJust, isNothing)
 import System.Directory (doesFileExist, getDirectoryContents)
 import System.Environment (lookupEnv)
 import System.Exit (exitFailure)
 import System.FilePath (replaceExtension, takeExtension, (</>))
 import System.IO
 
+import Simplex.CmdLineOpts (Opts (..), defOpts)
 import Simplex.ConfigData (defaultConfig)
 import Simplex.EscapeTeX (escapeTeX)
 import Simplex.Parser (lex, parse)
+import Simplex.Specials (Plan (..), plan, rendererFor)
 import Simplex.ToTeX (toTeX, warnings)
 
 goldenDir :: FilePath
@@ -62,6 +65,10 @@ golden update src = do
 -- | Small direct checks that do not need a fixture file.
 survives :: String -> Bool
 survives s = length (translate s) > 0
+
+planFor :: Opts -> String -> String -> String -> Maybe Plan
+planFor opts block base text = fmap (\r -> plan opts r base text) (rendererFor block)
+
 unitTests :: [(String, Bool)]
 unitTests =
     [ ("escapeTeX escapes literal underscore", "\\_" `isInfixOf` escapeTeX "" "a_ b")
@@ -73,6 +80,51 @@ unitTests =
     , ("lone control token survives",  survives "=\n")
     , ("lone table marker survives",   survives ">\n")
     , ("lone verbatim marker survives", survives ".\n")
+    , ("all diagram blocks have a renderer",
+            all (isJust . rendererFor)
+                ["digraph", "graph", "neato", "dot", "gnuplot", "mermaid", "ditaa", "plantuml"])
+    , ("other blocks have no renderer", isNothing (rendererFor "python"))
+    , ("digraph plan",
+            planFor defOpts "digraph" "abc" "a->b"
+            == Just Plan {
+                  planSource  = ("abc.dot", "digraph G {\na->b\n}\n")
+                , planCommand = ("dot", ["-Tjpeg", "-Kdot", "abc.dot", "-oabc.jpeg"])
+                , planOutput  = "abc.jpeg"
+                , planCleanup = ["abc.jpeg", "abc.dot"] })
+    , ("graph plan uses neato",
+            fmap planCommand (planFor defOpts "graph" "abc" "a--b")
+            == Just ("dot", ["-Tjpeg", "-Kneato", "abc.dot", "-oabc.jpeg"])
+            && fmap planSource (planFor defOpts "graph" "abc" "a--b")
+            == Just ("abc.dot", "graph G {\na--b\n}\n"))
+    , ("neato and dot blocks are not wrapped",
+            fmap (snd . planSource) (planFor defOpts "neato" "x" "a--b") == Just "a--b"
+            && fmap (snd . planSource) (planFor defOpts "dot" "x" "a->b") == Just "a->b")
+    , ("gnuplot plan",
+            planFor defOpts "gnuplot" "abc" "plot x"
+            == Just Plan {
+                  planSource  = ("abc.gp", "set terminal jpeg\nset output \"abc.jpeg\"\nplot x\n")
+                , planCommand = ("gnuplot", ["abc.gp"])
+                , planOutput  = "abc.jpeg"
+                , planCleanup = ["abc.jpeg", "abc.gp"] })
+    , ("mermaid plan",
+            fmap planCommand (planFor defOpts "mermaid" "abc" "graph TD")
+            == Just ("mmdc", ["-i", "abc.mmd", "-o", "abc.png"]))
+    , ("ditaa plan",
+            fmap planCommand (planFor defOpts "ditaa" "abc" "+--+")
+            == Just ("java", ["-jar", "ditaa.jar", "abc.ditaa", "abc.png"]))
+    , ("plantuml plan",
+            planFor defOpts "plantuml" "abc" "A -> B"
+            == Just Plan {
+                  planSource  = ("abc.plantuml", "@startuml\nA -> B\n@enduml\n")
+                , planCommand = ("java", ["-jar", "plantuml.jar", "abc.plantuml"])
+                , planOutput  = "abc.png"
+                , planCleanup = ["abc.png", "abc.plantuml"] })
+    , ("tool paths come from the options",
+            fmap planCommand (planFor defOpts { optGraphviz = "/opt/dot" } "dot" "a" "x")
+            == Just ("/opt/dot", ["-Tjpeg", "-Kdot", "a.dot", "-oa.jpeg"]))
+    , ("html output keeps the image",
+            fmap planCleanup (planFor defOpts { optType = "html" } "mermaid" "abc" "x")
+            == Just ["abc.mmd"])
     , ("unknown command is reported",  warnings (parse (lex "frobnicate 1\n")) == ["unknown command: frobnicate"])
     , ("known command is not reported", null (warnings (parse (lex "lipsum 1\n"))))
     ]

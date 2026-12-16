@@ -1,16 +1,20 @@
 {-# LANGUAGE Haskell2010 #-}
 
+-- | Rendering of diagram and plot blocks (@.digraph@, @.gnuplot@, ...) by
+-- external tools.  Each supported block is described by a 'Renderer'; adding
+-- a new tool means adding one entry to 'renderers'.
 module Simplex.Specials (
         processSpecials,
-        newSpec, Spec(..)
+        newSpec, Spec(..),
+        Renderer(..), Plan(..), renderers, rendererFor, plan
     ) where
 
 import Simplex.CmdLineOpts
 import Simplex.Parser
 import Simplex.Util
 
+import System.Directory (doesFileExist)
 import System.Random
-
 
 data Spec = Spec {
         sRemoveFiles :: [String]
@@ -20,6 +24,104 @@ newSpec = Spec {
         sRemoveFiles = []
     }
 
+-- | How to turn the text of a verbatim block into an image.
+data Renderer = Renderer {
+        rBlock   :: String
+        -- ^ name of the block, as in @.digraph@
+    ,   rLabel   :: String
+        -- ^ tool name used in error messages
+    ,   rSrcExt  :: String
+        -- ^ extension of the file handed to the tool
+    ,   rOutExt  :: String
+        -- ^ extension of the image the tool produces
+    ,   rSource  :: String -> String -> String
+        -- ^ @rSource base text@ is the content of the source file
+    ,   rCommand :: Opts -> FilePath -> FilePath -> (String, [String])
+        -- ^ @rCommand opts src out@ is the executable and its arguments
+    }
+
+-- | Everything needed to render one block, without doing any I/O.
+data Plan = Plan {
+        planSource  :: (FilePath, String)
+    ,   planCommand :: (String, [String])
+    ,   planOutput  :: FilePath
+    ,   planCleanup :: [FilePath]
+    }
+    deriving (Eq, Show)
+
+graphviz :: String -> String -> String -> Renderer
+graphviz block engine kind = Renderer {
+        rBlock   = block
+    ,   rLabel   = "Graphviz"
+    ,   rSrcExt  = ".dot"
+    ,   rOutExt  = ".jpeg"
+    ,   rSource  = \_ c -> if null kind then c else kind ++ " G {\n" ++ c ++ "\n}\n"
+    ,   rCommand = \o src out ->
+            (optGraphviz o, ["-Tjpeg", "-K" ++ engine, src, "-o" ++ out])
+    }
+
+renderers :: [Renderer]
+renderers = [
+        graphviz "digraph" "dot"   "digraph"
+    ,   graphviz "graph"   "neato" "graph"
+    ,   graphviz "neato"   "neato" ""
+    ,   graphviz "dot"     "dot"   ""
+
+    ,   Renderer {
+            rBlock   = "gnuplot"
+        ,   rLabel   = "Gnuplot"
+        ,   rSrcExt  = ".gp"
+        ,   rOutExt  = ".jpeg"
+        ,   rSource  = \base c ->
+                "set terminal jpeg\n" ++ "set output \"" ++ base ++ ".jpeg\"\n" ++ c ++ "\n"
+        ,   rCommand = \o src _ -> (optGnuplot o, [src])
+        }
+
+    ,   Renderer {
+            rBlock   = "mermaid"
+        ,   rLabel   = "Mermaid"
+        ,   rSrcExt  = ".mmd"
+        ,   rOutExt  = ".png"
+        ,   rSource  = \_ c -> c ++ "\n"
+        ,   rCommand = \o src out -> (optMermaid o, ["-i", src, "-o", out])
+        }
+
+    ,   Renderer {
+            rBlock   = "ditaa"
+        ,   rLabel   = "ditaa"
+        ,   rSrcExt  = ".ditaa"
+        ,   rOutExt  = ".png"
+        ,   rSource  = \_ c -> c ++ "\n"
+        ,   rCommand = \o src out -> (optJava o, ["-jar", optDitaa o, src, out])
+        }
+
+    ,   Renderer {
+            rBlock   = "plantuml"
+        ,   rLabel   = "plantuml"
+        ,   rSrcExt  = ".plantuml"
+        ,   rOutExt  = ".png"
+        ,   rSource  = \_ c -> "@startuml\n" ++ c ++ "\n@enduml\n"
+        ,   rCommand = \o src _ -> (optJava o, ["-jar", optPlantUML o, src])
+        }
+    ]
+
+rendererFor :: String -> Maybe Renderer
+rendererFor name = lookup name [ (rBlock r, r) | r <- renderers ]
+
+-- | Plan the rendering of @text@ using @base@ as the file name stem.  When
+-- building HTML the image is needed after the TeX run, so it is kept.
+plan :: Opts -> Renderer -> String -> String -> Plan
+plan opts r base text = Plan {
+        planSource  = (src, rSource r base text)
+    ,   planCommand = rCommand r opts src out
+    ,   planOutput  = out
+    ,   planCleanup = if optType opts == "html" then [src] else [out, src]
+    }
+    where
+        src = base ++ rSrcExt r
+        out = base ++ rOutExt r
+
+
 processSpecials :: Opts -> Spec -> Document -> IO (Spec, Document)
 
 processSpecials o s (Document b m) = do
@@ -28,61 +130,11 @@ processSpecials o s (Document b m) = do
 
 processSpecials' :: Opts -> Spec -> [Block] -> IO (Spec, [Block])
 
-processSpecials' opts spec (BVerbatim "digraph" b : xs) = do
-    (spec', g)   <- mkGraph "dot" "digraph" opts spec b
-    (spec'', rest) <- processSpecials' opts spec' xs
-    return (spec'', (if null g
-                     then BVerbatim "error" "Graphviz .digraph failed"
-                     else BCommand "image" [g]) : rest)
-
-processSpecials' opts spec (BVerbatim "graph" b : xs) = do
-    (spec', g)   <- mkGraph "neato" "graph" opts spec b
-    (spec'', rest) <- processSpecials' opts spec' xs
-    return (spec'', (if null g
-                     then BVerbatim "error" "Graphviz .graph failed"
-                     else BCommand "image" [g]) : rest)
-
-processSpecials' opts spec (BVerbatim "neato" b : xs) = do
-    (spec', g)   <- mkGraph "neato" "" opts spec b
-    (spec'', rest) <- processSpecials' opts spec' xs
-    return (spec'', (if null g
-                     then BVerbatim "error" "Graphviz .neato failed"
-                     else BCommand "image" [g]) : rest)
-
-processSpecials' opts spec (BVerbatim "dot" b : xs) = do
-    (spec', g)   <- mkGraph "dot" "" opts spec b
-    (spec'', rest) <- processSpecials' opts spec' xs
-    return (spec'', (if null g
-                     then BVerbatim "error" "Graphviz .dot failed"
-                     else BCommand "image" [g]) : rest)
-
-processSpecials' opts spec (BVerbatim "gnuplot" b : xs) = do
-  (spec', g) <- mkGraph "gnuplot" "" opts spec b
-  (spec'', rest) <- processSpecials' opts spec' xs
-  return (spec'', (if null g
-                   then BVerbatim "error" "Gnuplot .gp failed"
-                   else BCommand "image" [g]) : rest)
-
-processSpecials' opts spec (BVerbatim "mermaid" b : xs) = do
-  (spec', g) <- mkGraph "mermaid" "" opts spec b
-  (spec'', rest) <- processSpecials' opts spec' xs
-  return (spec'', (if null g
-                   then BVerbatim "error" "Mermaid .mmd failed"
-                   else BCommand "image" [g]) : rest )
-
-processSpecials' opts spec (BVerbatim "ditaa" b : xs) = do
-  (spec', png) <- mkGraph "ditaa" "" opts spec b
-  (spec'', rest) <- processSpecials' opts spec' xs
-  return (spec'', (if null png
-                   then BVerbatim "error" "ditaa .ditaa failed"
-                   else BCommand "image" [png]) : rest )
-
-processSpecials' opts spec (BVerbatim "plantuml" b : xs) = do
-  (spec', g) <- mkGraph "plantuml" "" opts spec b
-  (spec'', rest) <- processSpecials' opts spec' xs
-  return (spec'', (if null g
-                   then BVerbatim "error" "plantuml .plantuml failed"
-                   else BCommand "image" [g]) : rest )
+processSpecials' opts spec (BVerbatim name text : xs)
+    | Just r <- rendererFor name = do
+        (spec', result) <- render opts spec r text
+        (spec'', rest)  <- processSpecials' opts spec' xs
+        return (spec'', either (failure r) (\img -> BCommand "image" [img]) result : rest)
 
 processSpecials' opts spec (x : xs) = do
     (spec', rest) <- processSpecials' opts spec xs
@@ -91,69 +143,38 @@ processSpecials' opts spec (x : xs) = do
 processSpecials' _ spec [] = return (spec, [])
 
 
+-- | The error block shown in the document when a renderer fails, including
+-- the tool's own output (when it was captured) so the cause is visible.
+failure :: Renderer -> String -> Block
+failure r msg = BVerbatim "error" $
+    rLabel r ++ " ." ++ rBlock r ++ " failed" ++ detail
+    where
+        detail = case take 10 (lines msg) of
+                    [] -> ""
+                    ls -> ": " ++ unwords ls
+
+-- | Runs the renderer.  The result is the image file, or the tool's output
+-- on failure.
+render :: Opts -> Spec -> Renderer -> String -> IO (Spec, Either String FilePath)
+render opts spec r text = do
+    base <- freshName r
+    let p = plan opts r base text
+        (cmd, args) = planCommand p
+    uncurry writeFile (planSource p)
+    res <- exec (optVerbose opts) cmd args
+    let spec' = spec { sRemoveFiles = planCleanup p ++ sRemoveFiles spec }
+    return (spec', either (Left . snd) (const (Right (planOutput p))) res)
+
+-- | A random file name stem that does not clash with an existing file.
+freshName :: Renderer -> IO String
+freshName r = do
+    n <- randomString 10
+    clash <- mapM doesFileExist [n ++ rSrcExt r, n ++ rOutExt r]
+    if or clash then freshName r else return n
+
 randomString :: Int -> IO String
 randomString 0 = return ""
 randomString n = do
     char <- getStdRandom (randomR ('a', 'z'))
     str  <- randomString (n-1)
     return $ char : str
-
-mkGraph e g opts spec c = do
-    file <- randomString 10
-    case e of
-      "dot" -> mkGraphDot e file g opts spec c
-      "neato" -> mkGraphDot e file g opts spec c
-      "gnuplot" -> mkGraphGnuPlot e file g opts spec c
-      "mermaid" -> mkGraphMermaid e file g opts spec c
-      "ditaa" -> mkGraphDitaa e file g opts spec c
-      "plantuml" -> mkGraphPlantUML e file g opts spec c
-      _ -> return (spec, [])
-
-
-mkGraphDot e file g opts spec c = do
-    let spec' = if (optType opts == "html")
-                then spec { sRemoveFiles = (file ++ ".dot") : sRemoveFiles spec }
-                else spec { sRemoveFiles = (file ++ ".jpeg") : (file ++ ".dot") : sRemoveFiles spec}
-    writeFile (file ++ ".dot") (if null g then c else g ++ " G {\n" ++ c ++ "\n}\n")
-    
-    r <- exec (optVerbose opts) (optGraphviz opts) ["-Tjpeg", "-K" ++ e, file ++ ".dot", "-o" ++ file ++ ".jpeg"]
-    return (spec', (either (const "") (const $ file ++ ".jpeg") r))  
-
-mkGraphGnuPlot _e file _g opts spec c = do
-    let spec' = if (optType opts == "html" )
-                then spec { sRemoveFiles = (file ++ ".gp") : sRemoveFiles spec }
-                else spec { sRemoveFiles = (file ++ ".jpeg") : (file ++ ".gp") : sRemoveFiles spec }
-    writeFile (file ++ ".gp") ("set terminal jpeg\n" ++ "set output \"" ++ file ++ ".jpeg" ++ "\"\n" ++c ++ "\n")
-
-    r <- exec (optVerbose opts) (optGnuplot opts) [file ++ ".gp"]
-    return (spec', (either (const "") (const $ file ++ ".jpeg") r))
-
-mkGraphMermaid _e file _g opts spec c = do
-  let spec' = if (optType opts == "html")
-              then spec { sRemoveFiles = (file ++ ".mmd") : sRemoveFiles spec}
-              else spec { sRemoveFiles = (file ++ ".png") : (file ++ ".mmd") : sRemoveFiles spec}
-  writeFile (file ++ ".mmd") (c ++ "\n")
-
-  r <- exec (optVerbose opts) (optMermaid opts) ["-i", file ++ ".mmd" , "-o", file ++ ".png"]
-
-  return (spec', (either (const "") (const $ file ++ ".png") r))
-
-mkGraphDitaa _e file _g opts spec c = do
-  let spec' = if (optType opts == "html")
-              then spec { sRemoveFiles = (file ++ ".ditaa") : sRemoveFiles spec}
-              else spec { sRemoveFiles = (file ++ ".png") : (file ++ ".ditaa") : sRemoveFiles spec}
-  writeFile (file ++ ".ditaa") (c ++ "\n")
-
-  r <- exec (optVerbose opts) (optJava opts) ["-jar", (optDitaa opts),file ++ ".ditaa", file ++ ".png"]
-
-  return (spec', (either (const "") (const $ file ++ ".png") r))
-
-mkGraphPlantUML _e file _g opts spec c = do
-  let spec' = if (optType opts == "html")
-              then spec { sRemoveFiles = (file ++ ".plantuml") : sRemoveFiles spec }
-              else spec { sRemoveFiles = (file ++ ".png") : (file ++ ".plantuml") : sRemoveFiles spec }
-  writeFile (file ++ ".plantuml") ("@startuml\n" ++ c ++ "\n@enduml\n")
-
-  r <- exec (optVerbose opts) (optJava opts) ["-jar", (optPlantUML opts), file ++ ".plantuml"]
-  
-  return (spec', (either (const "") (const $ file ++ ".png") r))
