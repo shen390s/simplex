@@ -167,22 +167,28 @@ build opts file = do
     hSetEncoding h utf8
     c <- io [] $ do { s <- hGetContents h; _ <- evaluate (length s); hClose h; return s }
 
-    tok <- loadIncludes True (lex c) >>= loadHashbangs
+    tok <- loadIncludes True (lexLocated file c) >>= loadHashbangs
 
     say' "."
-    let cfg = defaultConfig { oStandalone = optType opts == PNG }
+    let cfg = defaultConfig { oStandalone = optType opts == PNG, oHtml = optType opts == HTML }
+        (parsed, positions) = parseLocated tok
 
     (spec, doc) <- if optDryRun opts
-                     then return (newSpec, parse tok)
-                     else processSpecials opts newSpec (parse tok)
+                     then return (newSpec, parsed)
+                     else processSpecials opts newSpec parsed
 
     let tex = toTeX cfg doc
-        ws  = warnings doc
+        -- the specials replace each block by exactly one block, so the
+        -- positions of the parsed document still line up
+        where' i = maybe file (\(Pos f l) -> f ++ ":" ++ show l)
+                         (lookup i (zip [0 :: Int ..] positions))
+        ws  = [ where' i ++ ": warning: " ++ m | (i, m) <- warnings doc ]
+              ++ [ file ++ ": warning: " ++ m | m <- directiveWarnings doc ]
         cjk = isJust (lookup "cjk" (docProps doc))
         generated = sRemoveFiles spec
 
     unless (null ws) $ hPutStrLn stderr ""
-    mapM_ (\w -> hPutStrLn stderr (file ++ ": warning: " ++ w)) ws
+    mapM_ (hPutStrLn stderr) ws
     say' "."
 
     when writesOutput $ do

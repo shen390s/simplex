@@ -2,11 +2,12 @@
 
 module Simplex.Util (
     when', ifElse, tail', tail'',
-    skipOneSpace, (~=), (~~), (^=), units,
+    skipOneSpace, (^=), units, isValidLength,
     removeIfExists, isLeft, isRight,
     getModificationTime', exec) where
 
-import Text.Regex
+import Data.Char (isDigit)
+import Data.List (stripPrefix)
 import Data.Maybe
 
 import Control.Concurrent (forkIO)
@@ -27,13 +28,42 @@ units = ["pt", "mm", "cm", "in", "ex", "em",
          "bp", "pc", "dd", "cc", "sp"]
 
 
---  regex operators
+--  tex lengths
 
-(~=) :: String -> String -> Bool
-s ~= rx = isJust (matchRegex (mkRegex rx) s)
+-- | Whether a string is a TeX length such as @1.5em@ or a rubber length such
+-- as @1pt plus 2pt minus 3pt@.  Only the units in 'units' are accepted.
+isValidLength :: String -> Bool
+isValidLength s = case unit s of
+    Nothing -> False
+    Just r  -> spaces r || maybe False spaces (rubber r)
+    where
+        spaces = all (== ' ')
 
-(~~) :: String -> String -> Maybe [String]
-s ~~ rx = matchRegex (mkRegex rx) s
+        rubber r = do
+            r1 <- keyword "plus" r
+            r2 <- unit r1
+            r3 <- keyword "minus" r2
+            unit r3
+
+        -- at least one space, the keyword, at least one space
+        keyword w r =
+            let r1 = dropWhile (== ' ') r
+            in  if length r1 == length r then Nothing else do
+                    r2 <- stripPrefix w r1
+                    let r3 = dropWhile (== ' ') r2
+                    if length r3 == length r2 then Nothing else Just r3
+
+        unit r = number r >>= \r1 -> listToMaybe (mapMaybe (`stripPrefix` r1) units)
+
+        number r = case span isDigit r of
+            ([], '.':r1) -> digits r1
+            ([], _)      -> Nothing
+            (_, '.':r1)  -> Just (maybe ('.':r1) id (digits r1))
+            (_, r1)      -> Just r1
+
+        digits r = case span isDigit r of
+            ([], _) -> Nothing
+            (_, r1) -> Just r1
 
 (^=) :: String -> String -> Bool
 _s ^= [] = True

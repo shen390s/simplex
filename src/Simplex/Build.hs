@@ -10,9 +10,9 @@ module Simplex.Build (
     ) where
 
 import Simplex.CmdLineOpts
-import Simplex.Util
 
-import Data.List.Utils (replace)
+import Data.Char (isDigit)
+import Data.List (isPrefixOf)
 import System.FilePath (replaceFileName, takeFileName)
 
 -- | An external command to run.
@@ -28,7 +28,7 @@ data Step = Step {
 -- @xelatex@ or @latexmk@).  Only the file name is rewritten, never the
 -- directories in front of it.
 siblingTool :: String -> FilePath -> FilePath
-siblingTool name pdflatex = replaceFileName pdflatex (replace "pdflatex" name (takeFileName pdflatex))
+siblingTool name pdflatex = replaceFileName pdflatex (replaceAll "pdflatex" name (takeFileName pdflatex))
 
 pdfOpts :: [String]
 pdfOpts = ["-interaction=nonstopmode", "-file-line-error"]
@@ -74,7 +74,25 @@ cleanFiles opts base =
 errorLines :: String -> [String]
 errorLines e
     | length lns <= 2 = lns
-    | otherwise       = filter isErr lns
+    | otherwise       = filter isErrorLine lns
     where
-        lns   = lines e
-        isErr = (~= "^[^ ]+:[0-9]+: ")
+        lns = lines e
+
+-- | Whether a line looks like @file:123: message@.
+isErrorLine :: String -> Bool
+isErrorLine line = case break (== ' ') line of
+    (w@(_:_), ' ':_) -> case reverse w of
+        (':':r) -> case span isDigit r of
+            (_:_, ':':_:_) -> True
+            _ -> False
+        _ -> False
+    _ -> False
+
+-- | Replaces every occurrence of a non-empty substring.
+replaceAll :: String -> String -> String -> String
+replaceAll old new = go
+    where
+        go [] = []
+        go s@(c:cs)
+            | old `isPrefixOf` s = new ++ go (drop (length old) s)
+            | otherwise          = c : go cs

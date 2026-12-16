@@ -1,7 +1,7 @@
 {-# LANGUAGE Haskell2010 #-}
 
 module Simplex.Parser (
-        lex, parse,
+        lex, parse, lexLocated, parseLocated, Pos(..), Located,
         Token(..), Block(..), Document (Document),
         Table, Cell(..), CellType(..), RowType(..),
         Items(..), ItemType(..), TableOpt(..),
@@ -93,12 +93,30 @@ convertAlias s =
     _ -> s
 
 parse :: [Token] -> Document
-parse = parse' $ Document [] []
+parse = fst . parseLocated . map (\t -> (Pos "" 0, t))
 
-parse' :: Document -> [Token] -> Document
+-- | Like 'parse', and also tells where each block starts: the position list
+-- has one entry per block of the document.  The positions are computed on
+-- demand, so asking for none of them costs nothing.
+parseLocated :: [Located] -> (Document, [Pos])
+parseLocated located = (Document (map snd blocks) props, map position blocks)
+    where
+        tokens = map snd located
+        total  = length tokens
+        PDoc reversed props _ = parse' (PDoc [] [] total) tokens
+        blocks = reverse reversed
+        -- @n@ is how many tokens were left when the block began
+        position (n, _) = fst (located !! (total - n))
 
-parse' (Document blocks prop) _s@(TControl ('@':cs) : TBlock b : xs)
-    = parse' (Document blocks ((cs, b):prop)) xs
+-- | The parser state: the blocks so far (latest first, each with the number
+-- of tokens that were left before it), the directives, and the number of
+-- tokens left now.
+data PDoc = PDoc [(Int, Block)] [(String, String)] Int
+
+parse' :: PDoc -> [Token] -> PDoc
+
+parse' (PDoc blocks prop _) _s@(TControl ('@':cs) : TBlock b : xs)
+    = parse' (PDoc blocks ((cs, b):prop) (length xs)) xs
 
 parse' doc _s@(TCommand cmd args : xs)
     = upd doc xs $ BCommand cmd args
@@ -141,8 +159,8 @@ parse' doc (TBlock b : xs)
 parse' doc (TControl c : xs)
     = upd doc xs $ BAny c ""
 
-parse' (Document blocks prop) []
-    = Document (reverse blocks) prop
+parse' doc []
+    = doc
 
 mkDefine :: String -> Block
 mkDefine xs
@@ -163,8 +181,8 @@ splitHead (x:xs) = (x:x', xs')
     where (x', xs') = splitHead xs
 
 
-upd :: Document -> [Token] -> Block -> Document
-upd (Document blocks prop) xs block = parse' (Document (block:blocks) prop) xs
+upd :: PDoc -> [Token] -> Block -> PDoc
+upd (PDoc blocks prop before) xs block = parse' (PDoc ((before, block):blocks) prop (length xs)) xs
 
 parseAdvise :: [Token] -> ([String], [Token])
 parseAdvise (TControl "->" : TBlock b : xs)
@@ -311,9 +329,20 @@ parseCell c
 
 lex :: String -> [Token]
 -- ^ Lexes a String into Tokens.
-lex xs = lex' 1 0 [] SStart (xs ++ "\n\n")
+lex = map snd . lexLocated ""
 
-lex' :: Int -> Int -> String -> State -> String -> [Token]
+-- | Where a token came from: a file name (empty if unknown) and a line.
+data Pos = Pos FilePath Int
+    deriving (Eq, Show)
+
+type Located = (Pos, Token)
+
+lexLocated :: FilePath -> String -> [Located]
+-- ^ Lexes a String into Tokens that know the line they start on.  The line
+-- of a paragraph is the line that ends it.
+lexLocated file xs = [ (Pos file l, t) | (l, t) <- lex' 1 0 [] SStart (xs ++ "\n\n") ]
+
+lex' :: Int -> Int -> String -> State -> String -> [(Int, Token)]
 lex' _ _ _ _ [] = []
 
 lex' l c _m SStart _s@(x:xs)
@@ -328,27 +357,27 @@ lex' l c _m SStart _s@(x:xs)
                 | xs ^= "end{code}" = ("", drop 9 xs)
             split (x:xs) = let (r, rs) = split xs in (x:r, rs)
             split [] = ("", [])
-        in  TControl ".haskell" : TBlock haskell : TControl "." : lex' (l+1) 11 "" SSpace simplex
+        in  (l, TControl ".haskell") : (l, TBlock haskell) : (l, TControl ".") : lex' (l+1) 11 "" SSpace simplex
     | otherwise         = lex' l (c+1) [x] SControl xs
 
 lex' l c m SNewline _s@(x:xs)
-    | x == '\n'         = mkBlock m : lex' (l+1) 0 [] SStart xs
+    | x == '\n'         = (l, mkBlock m) : lex' (l+1) 0 [] SStart xs
     | x == ' '          = lex' l (c+1) m SSpace xs
     | x == '\t'         = lex' l (c+1) ('\n':m) SSymbol xs
-    | isAlpha x         = mkBlock m : lex' l (c+1) [x] SCommand xs
-    | otherwise         = mkBlock m : lex' l (c+1) [x] SControl xs
+    | isAlpha x         = (l, mkBlock m) : lex' l (c+1) [x] SCommand xs
+    | otherwise         = (l, mkBlock m) : lex' l (c+1) [x] SControl xs
 
 lex' l c m SCommand _s@(x:xs)
-    | x == '\n'         = TCommand (reverse m) [] : lex' (l+1) 0 [] SStart xs
+    | x == '\n'         = (l, TCommand (reverse m) []) : lex' (l+1) 0 [] SStart xs
     | x == ' '          = lexCommand l (c+1) (reverse m) "" [] xs
     | x == '\t'         = lexCommand l (c+1) (reverse m) "" [] xs
     | otherwise         = lex' l (c+1) (x:m) SCommand xs
 
 lex' l c m SControl _s@(x:xs)
-    | x == ' ' && c < 4 = TControl (convertAlias (reverse m)) : lex' l (c+1) [] SControlAfter xs
-    | x == ' '          = TControl (convertAlias (reverse m)) : lex' l (c+1) [] SSymbol xs
-    | x == '\t'         = TControl (convertAlias (reverse m)) : lex' l (c+1) [] SSymbol xs
-    | x == '\n'         = TControl (convertAlias (reverse m)) : lex' (l+1) 0 [] SNewline xs
+    | x == ' ' && c < 4 = (l, TControl (convertAlias (reverse m))) : lex' l (c+1) [] SControlAfter xs
+    | x == ' '          = (l, TControl (convertAlias (reverse m))) : lex' l (c+1) [] SSymbol xs
+    | x == '\t'         = (l, TControl (convertAlias (reverse m))) : lex' l (c+1) [] SSymbol xs
+    | x == '\n'         = (l, TControl (convertAlias (reverse m))) : lex' (l+1) 0 [] SNewline xs
     | otherwise         = lex' l (c+1) (x:m) SControl xs
 
 lex' l c _m SControlAfter _s@(x:xs)
@@ -361,7 +390,7 @@ lex' l c m SSymbol _s@(x:xs)
     | otherwise         = lex' l (c+1) (x:m) SSymbol xs
 
 lex' l c m SSpace _s@(x:xs)
-    | x == '\n'         = mkBlock m : lex' (l+1) 0 m SStart xs
+    | x == '\n'         = (l, mkBlock m) : lex' (l+1) 0 m SStart xs
     | x == ' ' && c < 4 = lex' l (c+1) m SSpace xs
     | x == '\t'         = lex' l (c+1) ('\n':m) SSymbol xs
     | otherwise         = lex' l (c+1) (x:'\n':m) SSymbol xs
@@ -369,70 +398,65 @@ lex' l c m SSpace _s@(x:xs)
 lexCommand l c cmd b a _s@(x:xs)
     | x == ' '          = lexCommand l (c+1) cmd "" (reverse b : a) xs
     | x == '\t'         = lexCommand l (c+1) cmd "" (reverse b : a) xs
-    | x == '\n'         = TCommand cmd (reverse $ filter (/= "") (reverse b : a)) : lex' (l+1) 0 [] SStart xs
+    | x == '\n'         = (l, TCommand cmd (reverse $ filter (/= "") (reverse b : a))) : lex' (l+1) 0 [] SStart xs
     | otherwise         = lexCommand l (c+1) cmd (x:b) a xs
-lexCommand _ _ cmd b a []
-    = [TCommand cmd (reverse $ filter (/= "") (reverse b : a))]
+lexCommand l _ cmd b a []
+    = [(l, TCommand cmd (reverse $ filter (/= "") (reverse b : a)))]
 
 mkBlock = TBlock . dropWhile (== '\n') . reverse
 
 
-loadHashbangs :: [Token] -> IO [Token]
+loadHashbangs :: [Located] -> IO [Located]
 -- ^ Loads includes (those lines starting with a hashbang)
-loadHashbangs (TControl ('#':c@(_:_)) : TBlock b : xs) = do
+loadHashbangs ((p, TControl ('#':c@(_:_))) : (_, TBlock b) : xs) = do
     (c', block) <- loadHashbang c b
     rest        <- loadHashbangs xs
-    return $ TControl ('.':c') : TBlock block : rest
+    return $ (p, TControl ('.':c')) : (p, TBlock block) : rest
 
 loadHashbangs (x:xs) = loadHashbangs xs >>= return . (x :)
 loadHashbangs _ = return []
 
 
+-- | Strips spaces, quotes and angle brackets around a file reference.
+trimReference :: String -> FilePath
+trimReference = f . f
+    where f = reverse . dropWhile (`elem` " \t\n\r\"<>")
+
+
 loadHashbang :: String -> String -> IO (String, String)
 -- ^ Loads a single hashbang reference
 loadHashbang c b = do
-    let f = reverse . dropWhile (`elem` " \t\n\r\"<>")
-        trim = f . f
-        file = trim b
-
-    try (readFile file) >>= return . either
+    try (readFile (trimReference b)) >>= return . either
         (\e -> ("error", show (e :: IOException)))
         (\d -> (c, d))
 
 
-loadIncludes :: Bool -> [Token] -> IO [Token]
+loadIncludes :: Bool -> [Located] -> IO [Located]
 -- ^ load other simplex files included via `#include`
-loadIncludes inc (TControl "#include" : TBlock b : xs) = do
-    let f = reverse . dropWhile (`elem` " \t\n\r\"<>")
-        trim = f . f
-        file = trim b
+loadIncludes inc ((p, TControl "#include") : (_, TBlock b) : xs) = do
+    let file = trimReference b
 
     tok <- try (readFile file) >>= either
-        (\e -> return [TControl ".error", TBlock $ show (e :: IOException)])
-        (loadIncludes False . lex)
+        (\e -> return [(p, TControl ".error"), (p, TBlock $ show (e :: IOException))])
+        (loadIncludes False . lexLocated file)
     rest <- loadIncludes inc xs
     return $ tok ++ rest
 
-loadIncludes inc (TControl "#image" : TBlock b : xs) = do
-    let f = reverse . dropWhile (`elem` " \t\n\r\"<>")
-        trim = f . f
-        file = trim b
-
+loadIncludes inc ((p, TControl "#image") : (_, TBlock b) : xs) = do
     rest <- loadIncludes inc xs
-    return (TCommand "image" [file] : rest)
+    return ((p, TCommand "image" [trimReference b]) : rest)
 
-loadIncludes inc (TCommand "ignore" _ : xs) = do
-    let f (TCommand "endignore" _) = False
+loadIncludes inc ((_, TCommand "ignore" _) : xs) = do
+    let f (_, TCommand "endignore" _) = False
         f _ = True
-        
-    loadIncludes inc $ tail' $ dropWhile f xs 
 
-loadIncludes False (TCommand "noinclude" _ : xs) = do
-    let f (TCommand "endnoinclude" _) = False
+    loadIncludes inc $ tail' $ dropWhile f xs
+
+loadIncludes False ((_, TCommand "noinclude" _) : xs) = do
+    let f (_, TCommand "endnoinclude" _) = False
         f _ = True
-        
-    loadIncludes False $ tail' $ dropWhile f xs 
+
+    loadIncludes False $ tail' $ dropWhile f xs
 
 loadIncludes inc (x:xs) = loadIncludes inc xs >>= return . (x :)
 loadIncludes _ _ = return []
-

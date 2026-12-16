@@ -1,6 +1,6 @@
 {-# LANGUAGE Haskell2010 #-}
 
-module Simplex.ToTeX (toTeX, docProps, warnings) where
+module Simplex.ToTeX (toTeX, docProps, warnings, directiveWarnings, listingBlocks) where
 
 import Simplex.Parser
 import Simplex.Config
@@ -8,20 +8,15 @@ import Simplex.Util
 import Simplex.Table
 import Simplex.EscapeTeX
 
-import Data.List (intersperse, nubBy)
+import Data.Char (isAlpha, isAlphaNum, isDigit)
+import Data.List (intersperse, isInfixOf, nubBy)
 import Data.Maybe
-
-import Text.Regex
-import Text.Printf
 
 import Prelude hiding (lex)
 
-validUnit = mkRegex (printf "^%s( +plus +%s +minus +%s)? *$" unit unit unit)
-    where unit = "([0-9]+(\\.[0-9]+)?|\\.[0-9]+)(" ++ concat (intersperse "|" units) ++ ")"
-
 makePreambleLengths p
   = let s x v
-            | isJust (matchRegex validUnit v) = ("\\setlength{\\" ++ x ++ "}{" ++ v ++ "}\n")
+            | isValidLength v = ("\\setlength{\\" ++ x ++ "}{" ++ v ++ "}\n")
             | otherwise = ""
         f (x, (def, _))
             | isJust def = maybe (s x $ fromJust def) (s x) (lookup x p)
@@ -75,9 +70,10 @@ documentClass cfg props
 docProps _doc@(Document _blocks props) = props
 
 -- | Names of blocks and commands that 'toTeX' renders as red "Unknown ..."
--- text in the output.  Used to warn on stderr.
-warnings :: Document -> [String]
-warnings (Document blocks _) = concatMap f blocks
+-- text in the output, each with the index of the block.  Used to warn on
+-- stderr.
+warnings :: Document -> [(Int, String)]
+warnings (Document blocks _) = [ (i, m) | (i, b) <- zip [0 ..] blocks, m <- f b ]
     where
         f (BAny "%" _) = []
         f (BAny t _) = ["unknown block: " ++ t]
@@ -88,8 +84,85 @@ warnings (Document blocks _) = concatMap f blocks
             | otherwise = ["unknown command: " ++ c]
         f _ = []
 
-toTeX cfg doc@(Document blocks props) = concat $ preamble $ toTeX' cfg' $ blocks
+-- | The directives (@name followed by a block) whose value is put into the
+-- TeX source as it is, with the rule a value must satisfy.  A value that
+-- breaks its rule would produce TeX that fails with a confusing message, so
+-- it is dropped and reported instead.
+directiveRules :: [(String, String -> Bool)]
+directiveRules = [
+        ("filedepth",    number)
+    ,   ("sidetocdepth", number)
+    ,   ("tocdepth",     number)
+    ,   ("fontsize",     \v -> case span isDigit v of { (_:_, "pt") -> True; _ -> False })
+    ,   ("pagestyle",    \v -> not (null v) && all isAlpha v)
+    ,   ("language",     \v -> not (null v) && all (\c -> isAlphaNum c || c `elem` ",=-_") v)
+    ,   ("css",          \v -> not (null v) && not (any (`elem` "{}\\%#$&^~\n") v))
+    ]
     where
+        number v = case v of
+            ('-':ds) -> digits ds
+            ds       -> digits ds
+        digits ds = not (null ds) && all isDigit ds
+
+-- | Splits the directives into the usable ones and a message per rejected one.
+checkDirectives :: [(String, String)] -> ([(String, String)], [String])
+checkDirectives props = (good, concatMap complain bad)
+    where
+        ok (k, v) = maybe True ($ v) (lookup k directiveRules)
+        good = filter ok props
+        bad  = filter (not . ok) props
+        complain (k, v) = ["invalid value for @" ++ k ++ ": " ++ show v ++ " (ignored)"]
+
+-- | Warnings about directives that are ignored.
+directiveWarnings :: Document -> [String]
+directiveWarnings (Document _ props) = snd (checkDirectives props)
+
+-- | The lwarp setup, which is only needed for HTML output.
+htmlPreamble :: [(String, String)] -> String
+htmlPreamble props = concat [
+        "\\usepackage[\nlatexmk\n]{lwarp}\n"
+    ,   maybe "" (\x -> "\\setcounter{FileDepth}{" ++ x ++ "}\n") (lookup "filedepth" props)
+    ,   maybe "" (\x -> "\\setcounter{SideTOCDepth}{" ++ x ++ "}\n") (lookup "sidetocdepth" props)
+    ,   maybe "" (const "\\boolfalse{FileSectionNames}\n") (lookup "nofilesectionnames" props)
+    ,   maybe "" (\x -> "\\CSSFilename{" ++ x ++ "}\n") (lookup "css" props)
+    ]
+
+-- | Whether the document needs the lipsum package: the @lipsum command, or
+-- a mention of it in raw LaTeX.
+usesLipsum :: [Block] -> [(String, String)] -> Bool
+usesLipsum blocks props = any block blocks || maybe False mentions (lookup "preamble" props)
+    where
+        block (BCommand "lipsum" _) = True
+        block (BVerbatim "latex" t) = mentions t
+        block _ = False
+        mentions = isInfixOf "lipsum"
+
+-- | The verbatim blocks that are typeset as code, and the options given to
+-- @lstlisting@ for them.
+listingBlocks :: [(String, String)]
+listingBlocks = [
+        ("code",    "")
+    ,   ("code$",   "")
+    ,   ("@",       "[mathescape]")
+    ,   ("#",       "")
+    ,   ("php",     "[language = php]")
+    ,   ("java",    "[language = java]")
+    ,   ("python",  "[language = python]")
+    ,   ("haskell", "[language = haskell]")
+    ,   ("c",       "[language = C]")
+    ,   ("cpp",     "[language = C++]")
+    ,   ("sql",     "[language = SQL]")
+    ,   ("xml",     "[language = XML]")
+    ,   ("html",    "[language = HTML]")
+    ,   ("perl",    "[language = Perl]")
+    ,   ("ruby",    "[language = Ruby]")
+    ,   ("bash",    "[language = bash]")
+    ,   ("tex",     "[language = TeX]")
+    ]
+
+toTeX cfg doc@(Document blocks props0) = concat $ preamble $ toTeX' cfg' $ blocks
+    where
+        props = fst (checkDirectives props0)
         cfg' = config cfg doc
         preamble xs =
             documentClass cfg' props
@@ -106,25 +179,7 @@ toTeX cfg doc@(Document blocks props) = concat $ preamble $ toTeX' cfg' $ blocks
                  ""
                  (\_x -> "\\usepackage[heading = true ]{ctex}\n") 
                  (lookup "cjk" props)
-          : "\\usepackage[\n"
-          : "latexmk\n"
-          : "]{lwarp}\n"
-          : maybe
-               ""
-               (\x -> "\\setcounter{FileDepth}{" ++ x ++ "}\n")
-               (lookup "filedepth" props)
-          : maybe
-               ""
-               (\x -> "\\setcounter{SideTOCDepth}{" ++ x ++ "}\n")
-               (lookup "sidetocdepth" props)
-          : maybe
-               ""
-               (\_x -> "\\boolfalse{FileSectionNames}\n")
-               (lookup "nofilesectionnames" props)
-          : maybe
-               ""
-               (\x -> "\\CSSFilename{" ++ x ++ "}\n")
-               (lookup "css" props)
+          : (if oHtml cfg' then htmlPreamble props else "")
           : maybe
                 ""
                 (\x -> "\\usepackage[" ++ x ++ "]{babel}\n")
@@ -155,7 +210,7 @@ toTeX cfg doc@(Document blocks props) = concat $ preamble $ toTeX' cfg' $ blocks
                 (lookup "letter" props)
           : "\\usepackage{float}\n"
 
-          : "\\usepackage{lipsum}\n"
+          : (if usesLipsum blocks props then "\\usepackage{lipsum}\n" else "")
 
           : "\\usepackage["
           : "colorlinks,"
@@ -179,7 +234,7 @@ toTeX cfg doc@(Document blocks props) = concat $ preamble $ toTeX' cfg' $ blocks
           : "stepnumber=1,"
           : "numbersep=5pt,"
           : "keywordstyle=\\slshape,"
-          : "literate={ö}{{\\\"o}}1\n{ä}{{\\\"a}}1{ü}{{\\\"u}}1{Ö}{{\\\"O}}1\n{Ä}{{\\\"ä}}1{Ü}{{\\\"ü}}1"
+          : "literate={ö}{{\\\"o}}1\n{ä}{{\\\"a}}1{ü}{{\\\"u}}1{Ö}{{\\\"O}}1\n{Ä}{{\\\"A}}1{Ü}{{\\\"U}}1"
           : "}\n"
 
           : "\\makeatletter\n"
@@ -390,29 +445,9 @@ toTeX' opt (BVerbatim "verbatim" l : xs)
 toTeX' opt (BVerbatim "!" l : xs)
     = "\\begin{verbatim}\n" : l : "\\end{verbatim}\n" : toTeX' opt xs
 
-toTeX' opt (BVerbatim "code" l : xs)
-    = "\\begin{lstlisting}\n" : l : "\\end{lstlisting}\n" : toTeX' opt xs
-
-toTeX' opt (BVerbatim "code$" l : xs)
-    = "\\begin{lstlisting}\n" : l : "\\end{lstlisting}\n" : toTeX' opt xs
-
-toTeX' opt (BVerbatim "@" l : xs)
-    = "\\begin{lstlisting}[mathescape]\n" : l : "\\end{lstlisting}\n" : toTeX' opt xs
-
-toTeX' opt (BVerbatim "#" l : xs)
-    = "\\begin{lstlisting}\n" : l : "\\end{lstlisting}\n" : toTeX' opt xs
-
-toTeX' opt (BVerbatim "php" l : xs)
-    = "\\begin{lstlisting}[language = php]\n" : l : "\\end{lstlisting}\n" : toTeX' opt xs
-
-toTeX' opt (BVerbatim "java" l : xs)
-    = "\\begin{lstlisting}[language = java]\n" : l : "\\end{lstlisting}\n" : toTeX' opt xs
-
-toTeX' opt (BVerbatim "python" l : xs)
-    = "\\begin{lstlisting}[language = python]\n" : l : "\\end{lstlisting}\n" : toTeX' opt xs
-
-toTeX' opt (BVerbatim "haskell" l : xs)
-    = "\\begin{lstlisting}[language = haskell]\n" : l : "\\end{lstlisting}\n" : toTeX' opt xs
+toTeX' opt (BVerbatim name l : xs)
+    | Just o <- lookup name listingBlocks
+    = ("\\begin{lstlisting}" ++ o ++ "\n") : l : "\\end{lstlisting}\n" : toTeX' opt xs
 
 toTeX' opt (BVerbatim "math" l : xs)
     = "\\begin{displaymath}\n" : safeTeX l : "\\end{displaymath}\n" : toTeX' opt xs

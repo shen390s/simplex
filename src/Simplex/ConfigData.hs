@@ -11,6 +11,7 @@ data Config = Config {
     oColumns :: Int,
     oFigure :: Bool,
     oStandalone :: Bool,
+    oHtml :: Bool,
     oLetter :: Bool,
     oLetterClosing :: String,
     
@@ -29,6 +30,7 @@ defaultConfig = Config {
     oColumns = 0,
     oFigure = False,
     oStandalone = False,
+    oHtml = False,
     oLetter = False,
     oLetterClosing = "",
     

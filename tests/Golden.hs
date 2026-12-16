@@ -20,11 +20,12 @@ import System.IO
 
 import Simplex.Build
 import Simplex.CmdLineOpts (OutType (..), Opts (..), defOpts, outExt, parseOutType)
-import Simplex.ConfigData (defaultConfig)
+import Simplex.ConfigData (Config (..), defaultConfig)
 import Simplex.EscapeTeX (escapeTeX)
-import Simplex.Parser (lex, parse)
+import Simplex.Parser (Pos (..), lex, lexLocated, parse, parseLocated)
 import Simplex.Specials (Plan (..), plan, rendererFor)
-import Simplex.ToTeX (toTeX, warnings)
+import Simplex.ToTeX (directiveWarnings, toTeX, warnings)
+import Simplex.Util (isValidLength)
 
 goldenDir :: FilePath
 goldenDir = "tests" </> "golden"
@@ -158,12 +159,52 @@ unitTests =
             convertStep defOpts { optType = PNG } "doc"
             == Just (Step "convert" ["-density", "150", "doc.pdf", "-quality", "90", "doc.png"] True)
             && isNothing (convertStep defOpts "doc"))
+    , ("valid TeX lengths are accepted",
+            all isValidLength ["1pt", "1.5em", ".5cm", "10mm", "1pt plus 2pt minus 3pt",
+                               "1em  plus  .5em  minus  .25em", "2cm "])
+    , ("invalid TeX lengths are rejected",
+            not (any isValidLength ["", "1", "pt", "1.pt", "1 pt", "1pt plus 2pt",
+                                    "1pt minus 2pt", "1pt plus2pt minus 3pt", "1xx",
+                                    "1pt\\foo", "1pt plus 2pt minus 3pt 4pt", "1pt\n"]))
+    , ("html output loads lwarp, other output does not",
+            "{lwarp}" `isInfixOf` toTeX defaultConfig { oHtml = True } (parse (lex "= T\n\nx\n"))
+            && not ("lwarp" `isInfixOf` translate "= T\n\nx\n"))
+    , ("lwarp directives only apply to html",
+            "\\setcounter{FileDepth}{2}" `isInfixOf`
+                toTeX defaultConfig { oHtml = True } (parse (lex "@filedepth 2\n\n= T\n\nx\n"))
+            && not ("FileDepth" `isInfixOf` translate "@filedepth 2\n\n= T\n\nx\n"))
+    , ("lipsum is loaded only when used",
+            "{lipsum}" `isInfixOf` translate "lipsum 1\n"
+            && not ("{lipsum}" `isInfixOf` translate "= T\n\nx\n"))
+    , ("valid directive values are kept",
+            null (directiveWarnings (parse (lex "@fontsize 11pt\n\n@tocdepth 2\n\n@pagestyle fancy\n")))
+            && "[a4paper,11pt]" `isInfixOf` translate "@fontsize 11pt\n\n= T\n\nx\n")
+    , ("invalid directive values are dropped and reported",
+            length (directiveWarnings (parse (lex "@fontsize big\n\n@filedepth {x}\n"))) == 2
+            && not ("big" `isInfixOf` translate "@fontsize big\n\n= T\n\nx\n"))
+    , ("code blocks use listings with the right language",
+            "\\begin{lstlisting}[language = C]" `isInfixOf` translate ".c\n    int x;\n"
+            && "\\begin{lstlisting}[language = python]" `isInfixOf` translate ".python\n    x = 1\n"
+            && "\\begin{verbatim}" `isInfixOf` translate ".nosuchlanguage\n    x\n")
+    , ("umlaut literates are correct",
+            "{Ä}{{\\\"A}}1{Ü}{{\\\"U}}1" `isInfixOf` translate "" )
     , ("short LaTeX logs are shown whole",
             errorLines "no such tool\n" == ["no such tool"])
     , ("long LaTeX logs keep only error lines",
             errorLines "This is TeX\nx.tex:3: Undefined control sequence\n more\nend\n"
             == ["x.tex:3: Undefined control sequence"])
-    , ("unknown command is reported",  warnings (parse (lex "frobnicate 1\n")) == ["unknown command: frobnicate"])
+    , ("unknown command is reported",  map snd (warnings (parse (lex "frobnicate 1\n"))) == ["unknown command: frobnicate"])
+    , ("warning points at the block index",
+            warnings (parse (lex "= T\n\nfrobnicate 1\n")) == [(1, "unknown command: frobnicate")])
+    , ("blocks know their line",
+            snd (parseLocated (lexLocated "f" "=  T\n\nfrobnicate 1\n"))
+            == [Pos "f" 1, Pos "f" 3])
+    , ("directives do not shift block lines",
+            snd (parseLocated (lexLocated "f" "@a b\n\n=  T\n\nfrobnicate 1\n"))
+            == [Pos "f" 3, Pos "f" 5])
+    , ("verbatim and list blocks know their line",
+            snd (parseLocated (lexLocated "f" "=  T\n\n.python\n    x = 1\n\n*   one\n*   two\n\nfrobnicate\n"))
+            == [Pos "f" 1, Pos "f" 3, Pos "f" 6, Pos "f" 9])
     , ("known command is not reported", null (warnings (parse (lex "lipsum 1\n"))))
     ]
 
