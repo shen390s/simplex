@@ -163,3 +163,13 @@ you when you ask it for help (`--help` or `-h`):
                 --quality=          For output type `png' only, specifies quality.
 
 
+
+Development
+===========
+
+    cabal test                      run the golden and unit tests
+    UPDATE_GOLDEN=1 cabal test      regenerate tests/golden/*.tex after an
+                                    intended change (review the git diff)
+
+The golden tests cover the pure part of the pipeline (lex, parse, toTeX).
+They do not run LaTeX or the diagram tools.

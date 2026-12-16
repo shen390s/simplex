@@ -26,7 +26,7 @@ config cfg (Document blocks props)
     configuration = conf cfg blocks
 
 conf c (BCommand "tableofcontents" [] : xs) = conf (c { doNumberSections = True }) xs
-conf c (x : xs) = conf c xs
+conf c (_x : xs) = conf c xs
 conf c _ = c
 
 defaultOpening = "Dear Sir or Madam,"
@@ -318,7 +318,7 @@ specialCommands
     "noinclude" ~> "",
     "pagestyle" ~> (\x -> "\\pagestyle{" ++ x ++ "}"),
     "thispagestyle" ~> (\x -> "\\thispagestyle{" ++ x ++ "}"),
-    "lipsum" ~> (\x -> if null x then "\\lipsum" else "\\lipsum[" ++ head x ++ "]"),
+    "lipsum" ~> (\x -> case x of { [] -> "\\lipsum"; (y:_) -> "\\lipsum[" ++ y ++ "]" }),
 
     "image-defaults" ~> (\o -> o { oImageWidth = Nothing,
                                    oImageHeight = Nothing,
@@ -349,7 +349,7 @@ specialCommands
                           when' (oFigure o) "\\end{figure}\n"
                        ++ "\\begin{figure}"
                        ++ when' (x /= ["auto"])
-                            (ifElse (null x) "[h!]" ("[" ++ head x ++ "]"))
+                            (case x of { [] -> "[h!]"; (y:_) -> "[" ++ y ++ "]" })
                        ++ "\n\\centering")),
 
     "endfigure" ~> (\o -> ifElse (oFigure o)
@@ -359,12 +359,4 @@ specialCommands
     "caption" ~> (\o x -> when' (oFigure o)
                             ("\\caption{" ++ concat (intersperse " " x) ++ "}"))
    ]
-
-showSymbols = do
-    let symbols = sort knownSymbols
-    let p x = "\n>   " ++ "\\ " ++ x ++ "\n>   \\" ++ x
-    let f a b
-         | b == 4 = p a ++ "\n--"
-         | True   = p a
-    writeFile "doc/Symbols.simple" $ concat $ zipWith f symbols (cycle [1,2,3,4])
 

@@ -7,7 +7,6 @@ module Simplex.Commands (
         Command (..), image
     ) where
 
-import Simplex.Util
 import Simplex.ConfigData
 
 import Data.Maybe
@@ -32,10 +31,10 @@ instance Command (Config -> String) where
     a ~> f = (a, \o _ -> (o, f o))
 
 instance Command (Config -> String -> (Config, String)) where
-    a ~> f = (a, \o x -> if null x then (o, "") else f o (head x))
+    a ~> f = (a, \o x -> case x of { [] -> (o, ""); (y:_) -> f o y })
 
 instance Command (Config -> String -> Config) where
-    a ~> f = (a, \o x -> if null x then (o, "") else (f o (head x), ""))
+    a ~> f = (a, \o x -> case x of { [] -> (o, ""); (y:_) -> (f o y, "") })
 
 instance Command (Config -> String -> String -> Config) where
     a ~> f = (a, \o x -> if length x < 2 then (o, "") else (f o (x !! 0) (x !! 1), ""))
@@ -49,7 +48,7 @@ instance Command (Config -> String -> String -> String -> String -> Config) wher
                          else (f o (x !! 0) (x !! 1) (x !! 2) (x !! 3), ""))
 
 instance Command (String -> String) where
-    a ~> f = (a, \o x -> (o, if null x then "" else f (head x)))
+    a ~> f = (a, \o x -> (o, case x of { [] -> ""; (y:_) -> f y }))
 
 instance Command (Config -> Config) where
     a ~> f = (a, \o _ -> (f o, ""))
@@ -58,7 +57,7 @@ instance Command ([String] -> String) where
     a ~> f = (a, \o x -> (o, f x))
 
 image :: Config -> [String] -> (Config, String)
-image opt (x:xs) = (opt, "\\includegraphics" ++ getOpts ++ "{" ++ x ++ "}\n")
+image opt (x:_xs) = (opt, "\\includegraphics" ++ getOpts ++ "{" ++ x ++ "}\n")
     where
         getOpts = if null opts' then ""
                   else "[" ++ (concat $ intersperse "," $ map (\(a,b) -> a ++ "=" ++ b) $ opts') ++ "]"

@@ -78,7 +78,7 @@ escapeTeX t ('*':' ':xs) = '*' : escapeTeX t xs
 escapeTeX t ('*':xs) = let (m, ms) = break (== '*') xs
                        in "\\emph{" ++ escapeTeX "" m ++ '}' : escapeTeX t (tail' ms)
 
-escapeTeX t s@(x:xs)
+escapeTeX t _s@(x:xs)
     | x `elem` "{}%#&" = '\\' : x : escapeTeX t xs
     | x == '~' = "$\\sim$" ++ escapeTeX t xs
     | x == '|' = "\\textbar " ++ escapeTeX t xs

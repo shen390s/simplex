@@ -3,7 +3,7 @@ Version:            0.4.0
 Synopsis:           A simple markup language that translates to LaTeX
 Description:        A simple markup language that translates to LaTeX
                     .
-                    See the PDF included in the cabal tarball to see
+                    See the manual (doc/Simplex.simplex, built as a PDF) to see
                     how Simplex works.
                     .
                     [@v0.3.4@]
@@ -51,11 +51,13 @@ Maintainer:         Julian Fleischer <julian.fleischer@fu-berlin.de>
 Build-Type:         Simple
 Cabal-Version:      >= 1.8
 
-Extra-Source-Files: Simplex-v0.4.0.pdf,
-                    doc/Simplex-v0.4.0.simplex,
+Extra-Source-Files: README.md,
+                    doc/Simplex.simplex,
                     doc/bushes.jpg,
                     doc/duck.jpg,
                     doc/zebra.jpg,
+                    tests/golden/*.simplex,
+                    tests/golden/*.tex,
                     doc/elephant.jpg
 
 Homepage:           http://github.com/scravy/simplex
@@ -72,6 +74,8 @@ Source-Repository this
 Executable simplex
     Hs-Source-Dirs:     src
     Main-is:            simplex.hs
+    Ghc-Options:        -Wall -Wno-name-shadowing -Wno-missing-signatures
+                        -Wno-unused-do-bind -Wno-type-defaults
 
     Other-Modules:      Simplex.CmdLineOpts,
                         Simplex.Commands,
@@ -84,15 +88,42 @@ Executable simplex
                         Simplex.ToTeX,
                         Simplex.Util
                         
-    Build-Depends:      base >= 4.5 && < 5.0
-                        , process      >= 1.1.0.1
-                        , filepath     >= 1.3.0.0
-                        , directory    >= 1.2.0.0
-                        , deepseq      >= 1.3
-                        , split        >= 0.2.1.1
-                        , regex-compat >= 0.95.1
-                        , mtl          >= 2.0.1
-                        , time         >= 1.4
-                        , random       >= 1.0
-                        , text	       >= 1.0
-                        , MissingH     >= 1.5.0
+    Build-Depends:      base >= 4.5 && < 5
+                        , process      >= 1.1.0.1 && < 1.7
+                        , filepath     >= 1.3.0.0 && < 1.6
+                        , directory    >= 1.2.0.0 && < 1.4
+                        , deepseq      >= 1.3     && < 1.6
+                        , split        >= 0.2.1.1 && < 0.3
+                        , regex-compat >= 0.95.1  && < 0.96
+                        , mtl          >= 2.0.1   && < 2.4
+                        , time         >= 1.4     && < 1.15
+                        , random       >= 1.0     && < 1.4
+                        , text         >= 1.0     && < 2.2
+                        , MissingH     >= 1.5.0   && < 1.7
+
+Test-Suite golden
+    Type:               exitcode-stdio-1.0
+    Hs-Source-Dirs:     tests, src
+    Main-is:            Golden.hs
+    Ghc-Options:        -Wall -Wno-name-shadowing -Wno-missing-signatures
+                        -Wno-unused-do-bind -Wno-type-defaults
+    Other-Modules:      Simplex.Commands,
+                        Simplex.Config,
+                        Simplex.ConfigData,
+                        Simplex.EscapeTeX,
+                        Simplex.Parser,
+                        Simplex.Table,
+                        Simplex.ToTeX,
+                        Simplex.Util
+    Build-Depends:      base >= 4.5 && < 5
+                        , process      >= 1.1.0.1 && < 1.7
+                        , filepath     >= 1.3.0.0 && < 1.6
+                        , directory    >= 1.2.0.0 && < 1.4
+                        , deepseq      >= 1.3     && < 1.6
+                        , split        >= 0.2.1.1 && < 0.3
+                        , regex-compat >= 0.95.1  && < 0.96
+                        , mtl          >= 2.0.1   && < 2.4
+                        , time         >= 1.4     && < 1.15
+                        , random       >= 1.0     && < 1.4
+                        , text         >= 1.0     && < 2.2
+                        , MissingH     >= 1.5.0   && < 1.7

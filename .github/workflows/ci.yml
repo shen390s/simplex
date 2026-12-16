@@ -1,0 +1,26 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  haskell:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v27
+      - name: Build and run tests
+        run: nix develop .#ci --command bash -c 'cabal build --offline --enable-tests && cabal test --offline --test-show-details=direct'
+
+  grammar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v27
+      - name: Regenerate parser and check it is committed
+        run: |
+          nix run .#generate-grammar
+          git diff --exit-code tree-sitter-simplex/src
+      - name: Run tree-sitter corpus tests
+        run: nix develop .#ci --command bash -c 'cd tree-sitter-simplex && tree-sitter test'

@@ -1,0 +1,2522 @@
+\documentclass[a4paper]{article}
+\usepackage{iftex}
+\ifPDFTeX\usepackage{lmodern} % pdflatex or dvi latex
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\else
+\usepackage{fontspec} % XeLaTeX or LuaLaTeX
+\fi
+\usepackage[heading = true ]{ctex}
+\usepackage[
+latexmk
+]{lwarp}
+\usepackage{fancyhdr}
+\usepackage{tabularx}
+\usepackage{amsmath}
+\usepackage{amsfonts}
+\usepackage{amssymb}
+\usepackage{stmaryrd}
+\usepackage{verbatim}
+\usepackage{listings}
+\usepackage{multicol}
+\usepackage[usenames,dvipsnames]{color}
+\usepackage[table]{xcolor}
+\usepackage{multirow}
+\usepackage{lastpage}
+\usepackage{graphicx}
+\usepackage[section]{placeins}
+\usepackage{float}
+\usepackage{lipsum}
+\usepackage[colorlinks,pdfpagelabels,pdfstartview=FitH,bookmarksopen=true,bookmarksnumbered=true,linkcolor=black,plainpages=false,hypertexnames=false,citecolor=black,urlcolor=black]{hyperref}
+\lstset{basicstyle=\small\ttfamily,flexiblecolumns=false,basewidth={0.5em,0.45em},numbers=left,numberstyle=\tiny,stepnumber=1,numbersep=5pt,keywordstyle=\slshape,literate={ö}{{\"o}}1
+{ä}{{\"a}}1{ü}{{\"u}}1{Ö}{{\"O}}1
+{Ä}{{\"ä}}1{Ü}{{\"ü}}1}
+\makeatletter
+\def\advise{\par\list\labeladvise
+{\advance\linewidth\@totalleftmargin
+\@totalleftmargin\z@
+\@listi
+\let\small\footnotesize \small\sffamily
+\parsep \z@ \@plus\z@ \@minus\z@
+\topsep6\p@ \@plus1\p@\@minus2\p@
+\def\makelabel##1{\hss\llap{##1}}}}
+\let\endadvise\endlist
+\def\advisespace{\hbox{}\qquad}
+\def\labeladvise{$\to$}
+\makeatother
+\setlength{\columnsep}{20pt}
+\setlength{\textfloatsep}{10pt plus 4pt minus 3pt}
+\setlength{\parskip}{1ex}
+\setlength{\parindent}{0cm}
+\usepackage[top=3cm,right=4.5cm,bottom=3cm,left=4.5cm]{geometry}
+\pagestyle{fancy}
+\lhead{}
+\rhead{}
+\cfoot{\thepage~/ \pageref{LastPage}}
+\newcommand{\setkomavar}[2]{} %% FIXME: later
+\author{Julian Fleischer}
+\title{Simplex -- Simple \text{\LaTeX} (v0.4.0)}
+\date{\today}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0pt}
+
+
+\begin{document}
+\maketitle
+\thispagestyle{empty}
+
+\begin{abstract}
+Writing \text{\LaTeX} can be a laborious task. Often the syntax is cumbersome and error-prone. Simplex is an attempt to fix this. A solution for creating documents using \text{\LaTeX} which is as easy as writing Markdown, without sacrificing the power of \text{\LaTeX}. \end{abstract}
+
+
+{
+\newpage
+\tableofcontents
+\newpage
+\listoffigures
+\newpage
+\section{Basic Syntax}
+
+\label{sec:basic-syntax}
+The key idea of simplex is that control commands and actual text should go separated. Thus: Everything in simplex is indented, except for control commands.
+
+Let's see how that looks:
+
+\begin{lstlisting}
+command
+    text
+    more text\end{lstlisting}
+The basic distinction between groups of text is the notion of a paragraph.
+
+\begin{lstlisting}
+    this belongs to the first
+    paragraph.
+
+    this is yet another paragraph.
+    this belongs to the second paragraph as well.\end{lstlisting}
+A paragraph can be marked as certain type of paragraph. Here for example is a heading:
+
+\begin{lstlisting}
+=   Heading of Section 1
+
+    Paragraph 1\end{lstlisting}
+\begin{advise}
+\item Note that the empty line between the heading and the paragraphs is necessary, since otherwise the paragraph would belong to the heading.
+\end{advise}
+In some circumstances it may come in handy that adjacent paragraphs are treated as one. Commands declaring such paragraphs start with a dot:
+
+\begin{lstlisting}
+.verbatim
+    This is code.
+
+    As well as this is.\end{lstlisting}
+It is however terminated by a command as well as any other paragraph.
+
+The contents of such paragraphs can also be included from a file, simply by substituting the dot with a hashbang (\#).
+
+\begin{lstlisting}
+#code Main.java\end{lstlisting}
+Commands that start with an at (@) are global declarations. An exhaustive list of commands, global declarations, and special paragraphs can be found in the appendix to this document.
+
+\begin{lstlisting}
+@title
+    Sample Simplex Document
+
+@authors
+    John Doe
+    Michael Monk
+
+=   Hello World!
+
+    A sample document might look like this:
+
+#code sample.simple\end{lstlisting}
+\subsection{Document Structure}
+
+\label{sec:document-structure}
+Headings can be designated using \verb#=#, \verb#==#, and \verb#===#. Chapters and parts use \verb#!!# and \verb#!!!#. Since v0.4.0 these markers also have readable word-style aliases: \verb#.part#, \verb#.chapter#, \verb#.section#, \verb#.subsection# and \verb#.subsubsection# (equivalent to \verb#!!!#, \verb#!!#, \verb#=#, \verb#==# and \verb#===# respectively).
+
+Furthermore \verb#:=# and \verb#:-# can be used to designate paragraphs and subparagraphs. The text upto the first colon (:) in a paragraph is used as bold title text for that paragraph:
+
+\paragraph{Sample paragraph} This is a sample paragraph.
+
+\begin{lstlisting}
+:=  Sample paragraph: This is a sample paragraph.\end{lstlisting}
+\subparagraph{\underline{Sample sub paragraph}} This is a sample sub paragraph.
+
+\begin{lstlisting}
+:-  Sample sub paragraph: This is a sample sub paragraph.\end{lstlisting}
+\paragraph{Table of contents} A table of contents can be inserted using the \verb#tableofcontents# command. Note that by default simplex does not number sections (i.e. \verb#=# is translated to \verb#\section*{...}#). If a \verb#tableofcontents# is present in the document, simplex will number sections (i.e. \verb#=# is translated to \verb#\section{...}# -- note the missing asterisk).
+
+\begin{figure}[h!]
+\centering
+\caption{A sample document featuring a tableofcontents}
+\begin{lstlisting}
+@title
+    A Document with a Table of Contents
+
+newpage
+
+tableofcontents
+newpage
+
+=   Section One
+==  Subsection One-One
+
+    Morbi leo risus, porta ac consectetur ac, vestibulum at eros.
+    Sed posuere consectetur est at lobortis. Aenean lacinia
+    bibendum nulla sed consectetur.
+
+->  A little advise in between.
+
+    Vestibulum id ligula porta felis euismod semper.
+    Cum sociis natoque penatibus et magnis dis parturient montes,
+    nascetur ridiculus mus.
+
+==  Subsection One-Two
+
+newpage
+=   Section Two
+
+    Nulla vitae elit libero, a pharetra augue.
+
+    Etiam porta sem malesuada magna mollis euismod.
+    Donec id elit non mi porta gravida at eget metus.
+    Maecenas faucibus mollis interdum.
+
+:=  Nota bene: This is a paragraph.\end{lstlisting}
+\end{figure}
+
+\newpage
+\subsubsection{Lists}
+
+Lists can be created using \verb#*# and \verb#+#. Lists can be nested:
+
+\paragraph{Unordered lists} 
+
+\hfill
+\begin{multicols}{2}
+
+\begin{itemize}
+\item One
+\begin{itemize}
+\item One-One
+\end{itemize}
+\item Two
+\begin{itemize}
+\item Two-One
+\item Two-Three
+\end{itemize}
+\end{itemize}
+\vfill
+\columnbreak
+
+\begin{lstlisting}
+*   One
+**  One-One
+*   Two
+**  Two-One
+**  Two-Three\end{lstlisting}
+\end{multicols}
+
+\paragraph{Numbered lists} 
+
+\hfill
+\begin{multicols}{2}
+
+\begin{enumerate}
+\item One
+\begin{enumerate}
+\item One-One
+\end{enumerate}
+\item Two
+\begin{enumerate}
+\item Two-One
+\item Two-Three
+\end{enumerate}
+\end{enumerate}
+\vfill
+\columnbreak
+
+\begin{lstlisting}
++   One
+++  One-One
++   Two
+++  Two-One
+++  Two-Three\end{lstlisting}
+\end{multicols}
+
+\paragraph{Description lists} 
+
+\hfill
+\begin{lstlisting}
+:   coffee: the lifeblood of nerds, and the drink that keeps
+    America's workforce complacent on their journey to work.
+:   demo: Demonstrate the capabilities of (software or equipment).
+:   psychopsilocybin: A Mushroom...one of the crazy kind. ^.~ 
+    ALSO an awesome Incubus Song from the Fungus Amoungus CD!\end{lstlisting}
+\begin{description}
+\item[coffee]  the lifeblood of nerds, and the drink that keeps America's workforce complacent on their journey to work.
+\item[demo]  Demonstrate the capabilities of (software or equipment).
+\item[psychopsilocybin]  A Mushroom\ensuremath{\dots}one of the crazy kind. \^{}.$\sim$  ALSO an awesome Incubus Song from the Fungus Amoungus CD!
+\end{description}
+\begin{advise}
+\item Using double-colons instead of single colons such a list may be rendered like so:
+\end{advise}
+\begin{itemize}
+\item[\textbf{coffee}]  the lifeblood of nerds, and the drink that keeps America's workforce complacent on their journey to work.
+\item[\textbf{demo}]  Demonstrate the capabilities of (software or equipment).
+\item[\textbf{psychopsilocybin}]  A Mushroom\ensuremath{\dots}one of the crazy kind. \^{}.$\sim$  ALSO an awesome Incubus Song from the Fungus Amoungus CD!
+\end{itemize}
+\newpage
+\subsection{Inline syntax features}
+
+The look and feel of the syntax is heavily influenced by Markdown. The following inline markup can be used:
+
+\begin{center}
+\begin{tabular}{ll}
+\verb#This is **bold** text# & This is \textbf{bold} text \\
+\verb#This is *italic text*# & This is \emph{italic text} \\
+\verb#This _text_ is _underlined_# & This \underline{text} is \underline{underlined} \\
+\verb#This is $M_{ath}^2$# & This is $M_{ath}^2$ \\
+\verb#This is \@inline verbatim@# & This is \verb@inline verbatim@ \\
+\verb#//SmallCaps//# & \textsc{SmallCaps} \\
+
+\end{tabular}
+
+\end{center}
+
+\begin{advise}
+\item Note that you can also use \# and ! to delimit inline verbatim like so: \verb#\!inline verbatim!# and \verb!\#inline verbatim#!.
+\end{advise}
+\subsubsection{Escaping Special Characters}
+
+You should have noticed that there are certain inline control characters which you might want to escape. Doing so is easy. If any of these characters is followed by a white space they lose their special meaning. The white space immediately following the character is not printed, so in order to print such a character followed by a white space you need to type two spaces.
+
+Here is an example (the dots denote spaces):
+
+\begin{verbatim}
+\.$.*._.\..$..*.._..Yea\end{verbatim}
+\paragraph{$\Rightarrow$} \textbackslash{}\$*\_\textbackslash{}  \$ * \_ Yea
+
+\subsubsection{Hyperlinks, Labels, and References}
+
+\begin{center}
+\begin{tabular}{ll}
+\verb#\[http://www.example.org/]# & \ensuremath{\Rightarrow} \url{http://www.example.org/} \\
+\multicolumn{2}{l}{Backslash and brackets insert a hyperlink.} \\
+ \\
+\verb#\[http://www.example.org/ Website]# & \ensuremath{\Rightarrow} \href{http://www.example.org/}{ Website} \\
+\multicolumn{2}{l}{Everything after the first whitespace is treated as description.} \\
+ \\
+\verb#\{http://www.example.org/}# & \ensuremath{\Rightarrow} \url{http://www.example.org/} \\
+\multicolumn{2}{l}{Square brackets basically work the same\ensuremath{\dots}} \\
+ \\
+\verb#\{http://www.example.org/ Website}# & \ensuremath{\Rightarrow} \href{http://www.example.org/}{\texttt{http://www.example.org/} --  Website} \\
+\multicolumn{2}{l}{\ensuremath{\dots}but they print the link in any case.} \\
+ \\
+\verb#label sec:document-structure# &  \\
+\multicolumn{2}{l}{Labels can be set using the command \emph{label \textless name\textgreater } \ensuremath{\dots}} \\
+ \\
+\verb#See section \<sec:document-structure># & \ensuremath{\Rightarrow} See section \ref{sec:document-structure} \\
+\multicolumn{2}{l}{\ensuremath{\dots}and referenced using backslash and angle brackets.} \\
+ \\
+\verb#See page \(sec:include-directive)# & \ensuremath{\Rightarrow} See page \pageref{sec:include-directive} \\
+\multicolumn{2}{l}{Pages can be references using parenthesis.} \\
+
+\end{tabular}
+
+\end{center}
+
+\newpage
+\subsubsection{Footnotes and Endnotes}
+
+\label{sec:footnotes-and-endnotes}
+Footnotes\footnote{This is a footnote} are declared like hyperlinks: \verb#\^This is a footnote^#. If you want the footnote to contain a hyperlink as well, use two circumflex at the beginning: \verb#\^^http://www.example.org/ Further reading, example.org, 2010.^# \footnote{\href{http://www.example.org/}{\texttt{http://www.example.org/} --  Further reading, example.org, 2010.}}
+
+To turn the footnotes in your document into endnotes use the global declaration \verb#@endnotes# (with at). You can then use the \verb#endnotes# (no at) command to insert the list of endnotes.
+
+\begin{figure}[h!]
+\centering
+\caption{A sample document with endnotes, labels, and references}
+\begin{lstlisting}
+@title
+    Sample Document with Endnotes
+
+@authors
+    Donald Duck
+    Daisy Duck
+
+@endnotes
+
+@abstract
+    A demo with endnotes, labels, and references.
+
+newpage
+tableofcontents
+
+newpage
+=   Section One
+label sec:one
+
+    This is section one\^^http://www.example.org/
+    See example.org for further information^.
+
+=   Section Two
+label sec:two
+
+    This is\^yes it is^ section two. Have you
+    read section \<sec:one> already?
+
+appendix
+=   First appendix
+
+    Lorem ipsum dolor sit amet.
+
+=   Second appendix
+
+    Bilden Sie ganze Sätze man!
+
+endnotes\end{lstlisting}
+\end{figure}
+
+\newpage
+\subsection{Embedding \text{\LaTeX}}
+
+\label{sec:embedding-latex}
+If you feel the need to embed real \text{\LaTeX} code into your document, you can easily do so via \verb#.latex#. You can also include \text{\LaTeX} from another file using \verb@#latex <file>@.
+
+Since simplex takes care of the head and meta data of your document it is not possible to include latex commands outside \verb#\begin{document}# and \verb#\end{document}# using this technique. Instead the global declaration \verb#@preamble# can be used (for example for including additional packages and the like).
+
+\begin{figure}[h!]
+\centering
+\caption{A sample document with embedded LaTeX}
+\begin{lstlisting}
+@title The Title
+
+@preamble
+    \usepackage{setspace}
+    \doublespacing
+
+=   Sample document
+
+.latex
+    Here there goes pure latex code.
+    \thispagestyle{plain}
+.\end{lstlisting}
+\begin{advise}
+\item Note that the commands demoed here are available in simplex too: \verb#@doublespacing# and \verb#thispagestyle plain#.
+\end{advise}
+\end{figure}
+
+\subsection{Comments}
+
+\label{sec:comments}
+You can comment out a paragraph by marking it \verb#%#. Larger passages of comments can be declared using \verb#.comment#.
+
+\begin{figure}[h!]
+\centering
+\caption{A sample document with comments in it}
+\begin{lstlisting}
+%   A comment
+=   Not a comment (a heading)
+
+.comment
+    Comment
+
+    Also comment
+
+==  Subsection (terminates .comment)\end{lstlisting}
+\end{figure}
+
+\newpage
+\section{Advanced features}
+
+\subsection{Graphics / Images}
+
+Images can be included using the \verb#image# command:
+
+\begin{lstlisting}
+image image.png\end{lstlisting}
+The size and rotation of images can be controlled using these commands:
+
+\begin{itemize}
+\item[\textbf{image-width}]  Sets the width for all following images to the given width. Example: \verb#image-width 8cm#. Note that the values given here are passed to pdflatex literally, thus it is possible to use values like \verb#\textwidth# here. \\  Example: \verb#image-width \textwidth#.
+\item[\textbf{image-height}]  analog to \verb#image-width#.
+\item[\textbf{image-size}]  Sets both width and heigth for all following images. \\  Example: \verb#image-size 16cm 9cm#.
+\item[\textbf{image-angle}]  Sets the rotation of an image.
+\item[\textbf{image-trim}]  Trims the following images by the given lengths. \\  The arguments are \emph{left bottom right top} (i.e. counter clockwise). \\  Example: \verb#image-trim 1cm 0cm 2cm 1cm#
+\item[\textbf{image-defaults}]  Clears all image directives.
+\end{itemize}
+\begin{advise}
+\item It is worth noting that image directives apply to all following images, not only the next image. Thus \verb#image-angle 180# will rotate all following images upside down. Use \verb#image-defaults# to clear the given commands.
+\item Supported image types are \textbf{png}, \textbf{jpg}, and \textbf{pdf}.
+\end{advise}
+\begin{figure}[h!]
+\centering
+\caption{Example image-inclusions}
+\begin{lstlisting}
+image-height 5cm
+image-angle 170
+
+columns 3
+image zebra.jpg
+image elephant.jpg
+image-angle 350
+image zebra.jpg
+endcolumns\end{lstlisting}
+\end{figure}
+
+
+
+\begin{multicols}{3}
+
+\includegraphics[height=5cm,angle=170]{zebra.jpg}
+
+\includegraphics[height=5cm,angle=170]{elephant.jpg}
+
+
+\includegraphics[height=5cm,angle=350]{zebra.jpg}
+
+\end{multicols}
+
+
+}{
+\newpage
+\subsubsection{Builtin \emph{Graphviz} support}
+
+Graphviz graphs can be included directly into a simplex document:
+
+\begin{lstlisting}
+.digraph
+    rankdir=LR;
+
+    A -> M -> B;
+    A -> N -> B;\end{lstlisting}
+is rendered as:     
+
+\begin{verbatim}
+rankdir=LR;
+margin=0;
+
+A -> M -> B;
+A -> N -> B;\end{verbatim}
+\begin{advise}
+\item Note that the image-directives apply on graphviz graphs too.
+\item \verb#.digraph# is drawn using dot.
+\item \verb#.graph# is drawn using neato.
+\end{advise}
+\begin{multicols}{4}
+
+\begin{lstlisting}
+image-angle -30
+.graph
+    margin=0;
+
+    A -- Center;
+    B -- Center;
+    C -- Center;
+    D -- Center;
+    E -- Center;
+    X -- E -- Y;\end{lstlisting}
+\vfill
+\columnbreak
+
+
+\begin{verbatim}
+margin=0;
+
+A -- Center;
+B -- Center;
+C -- Center;
+D -- Center;
+E -- Center;
+X -- E -- Y;\end{verbatim}
+\end{multicols}
+
+\newpage
+\subsection{Multi column layout}
+
+Text can be distributed over multiple columns via the \verb#columns# command. \verb#columns# are terminated by the \verb#endcolumns# command.
+
+\begin{lstlisting}
+columns 2
+    Nam dui ligula...
+endcolumns\end{lstlisting}
+\begin{multicols}{2}
+
+\lipsum[2]
+\end{multicols}
+
+Text can be forced to continue in the next column using the \verb#colbreak# command. Here is an example using two images:
+
+\begin{multicols}{2}
+
+\begin{lstlisting}
+image-height 4cm
+columns 2
+center
+image bushes.jpg
+image duck.jpg
+colbreak
+image zebra.jpg
+image elephant.jpg
+endcolumns\end{lstlisting}
+\vfill
+\columnbreak
+
+\hfill
+\\ 
+
+\begin{advise}
+\item this also demonstrates the usefulness of the image commands applying to all following images.
+\end{advise}
+\end{multicols}
+
+\ensuremath{\dots}which produces the following rendering:
+
+
+
+\begin{multicols}{2}
+
+\centering
+\includegraphics[height=4cm]{bushes.jpg}
+
+\includegraphics[height=4cm]{duck.jpg}
+
+\vfill
+\columnbreak
+
+\includegraphics[height=4cm]{zebra.jpg}
+
+\includegraphics[height=4cm]{elephant.jpg}
+
+\end{multicols}
+
+\newpage
+\subsection{Figures}
+
+Figures (like \verb#\begin{figure}# in \text{\LaTeX}) can be inserted using the \verb#figure# and \verb#endfigure# commands. A caption can be set using the \verb#caption# command.
+
+\begin{lstlisting}
+figure
+image-width \textwidth
+caption This is an example figure
+image bushes.jpg
+endfigure\end{lstlisting}
+
+
+\begin{figure}[h!]
+\centering
+\caption{This is an example figure}
+\includegraphics[width=\textwidth]{bushes.jpg}
+
+\end{figure}
+
+\newpage
+\section{Tables}
+
+\label{sec:tables}
+All table commands start with \verb#>#. Every \verb#># declares a cell. \verb#>+# starts a new table row. \verb#>-# starts a new table row and paints a horizontal line. \verb#>=# starts a new table row and paints a double horizontal line. A table format (just like in \verb#\begin{tabular}{format}#) can be given with \verb#>@#.
+
+\begin{figure}[h!]
+\centering
+\caption{Simple sample tables}
+\begin{multicols}{4}
+
+\begin{center}
+\begin{tabular}{lll}
+1 & 2 & 3 \\
+4 & 5 & 6 \\
+7 & 8 & 9 \\
+
+\end{tabular}
+
+\end{center}
+
+\vfill
+\columnbreak
+
+\begin{center}
+\begin{tabular}{l|c||r}
+1 & 2 & 3 \\
+4 & 5 & 6 \\
+7 & 8 & 9 \\
+
+\end{tabular}
+
+\end{center}
+
+\vfill
+\columnbreak
+
+\begin{center}
+\begin{tabular}{l|c||r}
+\hline 
+1 & 2 & 3 \\
+4 & 5 & 6 \\
+7 & 8 & 9 \\ \hline
+
+\end{tabular}
+
+\end{center}
+
+\vfill
+\columnbreak
+
+\begin{center}
+\begin{tabular}{|l|c||r|}
+\hline 
+1 & 2 & 3 \\ \hline
+4 & 5 & 6 \\ \hline \hline
+7 & 8 & 9 \\ \hline
+
+\end{tabular}
+
+\end{center}
+
+\end{multicols}
+
+The Code to create these four tables can be seen below:
+
+\begin{multicols}{4}
+
+\begin{lstlisting}
+>   1
+>   2
+>   3
+>+
+>   4
+>   5
+>   6
+>+
+>   7
+>   8
+>   9\end{lstlisting}
+\vfill
+\columnbreak
+
+\begin{lstlisting}
+>@  l|c||r
+>   1
+>   2
+>   3
+>+
+>   4
+>   5
+>   6
+>+
+>   7
+>   8
+>   9\end{lstlisting}
+\vfill
+\columnbreak
+
+\begin{lstlisting}
+>@  l|c||r
+>-
+>   1
+>   2
+>   3
+>+
+>   4
+>   5
+>   6
+>+
+>   7
+>   8
+>   9
+>-\end{lstlisting}
+\vfill
+\columnbreak
+
+\begin{lstlisting}
+>@  |l|c||r|
+>-
+>   1
+>   2
+>   3
+>-
+>   4
+>   5
+>   6
+>=
+>   7
+>   8
+>   9
+>-\end{lstlisting}
+\end{multicols}
+
+\end{figure}
+
+\subsection{Kinds of Cells}
+
+Cells can have different kinds of content. A hashbang (\#) designates a cell having verbatim content. An exclamation mark (!) designates a header cell (that is: having a \textbf{bold} type face). A dollar sign (\$) designates a cell having math content.
+
+\begin{figure}[h!]
+\centering
+\caption{A sample table with different kinds of cells}
+\begin{multicols}{2}
+
+\begin{lstlisting}
+>@  |c|c|
+>-
+>$  \sum_{i=1}^n n^2
+>!  Heading
+>-
+>#  Verbatim \yeah <=> \yeah
+>   Ordinary cell.
+>-\end{lstlisting}
+\vfill
+\columnbreak
+
+\begin{center}
+\begin{tabular}{|c|c|}
+\hline 
+$\ensuremath{\sum}_{i=1}^n n^2$ & {\bfseries Heading} \\ \hline
+\verb#Verbatim \yeah <=> \yeah# & Ordinary cell. \\ \hline
+
+\end{tabular}
+
+\end{center}
+
+\end{multicols}
+
+\end{figure}
+
+\begin{advise}
+\item This way tables can be used to create complex layouts, for example equations. See section \ref{sec:typesetting-equations-using-tables} for an advanced example.
+\end{advise}
+\newpage
+\subsection{Alignment of Cells}
+
+The alignment of cells can be changed per column (using \verb#>@#) or per cell. All you need to do is to include \verb#L#, \verb#R#, or \verb#C# (for \underline{L}eft, \underline{R}ight, or \underline{C}enter respectively) in the cell definition:
+
+\begin{figure}[h!]
+\centering
+\caption{A table demoing custom alignment of cells}
+\begin{multicols}{3}
+
+\begin{lstlisting}
+>@  clr
+>!  Heading 1
+>!  Heading 2
+>!  Heading 3
+>=
+>   A
+>   B
+>   C
+>-
+>   D
+>   E
+>   F
+>-
+>L  Le
+>R  Ri
+>C  Ce
+>=\end{lstlisting}
+\vfill
+\columnbreak
+
+\begin{center}
+\begin{tabular}{clr}
+{\bfseries Heading 1} & {\bfseries Heading 2} & {\bfseries Heading 3} \\ \hline \hline
+A & B & C \\ \hline
+D & E & F \\ \hline
+\multicolumn{1}{l}{Le} & \multicolumn{1}{r}{Ri} & \multicolumn{1}{c}{Ce} \\ \hline \hline
+
+\end{tabular}
+
+\end{center}
+
+\vfill
+\columnbreak
+
+\hfill
+\vfill
+\end{multicols}
+
+\end{figure}
+
+Note that this will redefine the cell apart from the table declaration (given via \verb#>@  clr#). Thus if you specified vertical borders in \verb#>@# you will have to specify them in the cell again. This is possible by putting a bar (\textbar ) left and/or right to the new cell definition:
+
+\begin{figure}[h!]
+\centering
+\caption{A table demoing formatting of custom cells}
+\begin{multicols}{3}
+
+\begin{lstlisting}
+>@  |c|l|r|
+>!  Heading 1
+>!  Heading 2
+>!  Heading 3
+>=
+>   A
+>   B
+>   C
+>-
+>|L| Le
+>R| Ri
+>C| Ce
+>=\end{lstlisting}
+\vfill
+\columnbreak
+
+\begin{center}
+\begin{tabular}{|c|l|r|}
+\hline 
+{\bfseries Heading 1} & {\bfseries Heading 2} & {\bfseries Heading 3} \\ \hline
+A & B & C \\ \hline
+\multicolumn{1}{|l|}{Le} & \multicolumn{1}{r|}{Ri} & \multicolumn{1}{c|}{Ce} \\ \hline
+
+\end{tabular}
+
+\end{center}
+
+\vfill
+\columnbreak
+
+\hfill
+\vfill
+\end{multicols}
+
+\end{figure}
+
+\newpage
+\subsection{Text in Tables}
+
+Tables in \text{\LaTeX}are not as easy as, say, HTML tables. Especially a problem are cells containing multiline text (which, by default, is not wrapped). Thus you have to declare a text column (using \verb#>@#). The column specifier is \verb#p#. You will also have to declare the width of the column, like so: \verb#p{4cm}.#
+
+\begin{figure}[h!]
+\centering
+\caption{An example table with multiline text}
+\begin{multicols}{3}
+
+\begin{lstlisting}
+>@  |r|p{6cm}|
+>-
+>!  Head
+>!  Yet another
+>-
+>   1337
+>   ...
+>-\end{lstlisting}
+\vfill
+\columnbreak
+
+\begin{center}
+\begin{tabular}{|r|p{6cm}|}
+\hline 
+{\bfseries Head} & {\bfseries Yet another} \\ \hline
+1337   & Nullam quis risus eget urna mollis ornare vel eu leo. Integer posuere erat a ante venenatis dapibus posuere velit aliquet. \\ \hline
+
+\end{tabular}
+
+\end{center}
+
+\vfill
+\columnbreak
+
+\hfill
+\vfill
+\end{multicols}
+
+\end{figure}
+
+There is also a more flexible \verb#tabular#-environment, called \verb#tabluarx#. Is supports columns which contain text and adjust themselves accordingly. You will still have to designate a column as text column, but you do not need to specify the width. Simplex will turn your table into a \verb#tabularx#-table automatically if you define the table using \verb#>X# instead of \verb#>@#. The column specifier for a \verb#tabularx#-text-column is \verb#X#.
+
+\begin{figure}[h!]
+\centering
+\caption{An example X-table}
+\begin{multicols}{2}
+
+\begin{lstlisting}
+>X  |r|X|
+>-
+>!  Head
+>!  Yet another
+>-
+>   1337  
+>   Nullam quis risus eget urna
+    mollis ornare vel eu leo. Integer posuere erat
+    a ante venenatis dapibus posuere velit aliquet.
+>-\end{lstlisting}
+\vfill
+\columnbreak
+
+\begin{center}
+\begin{tabularx}{\linewidth}{|r|X|}
+\hline 
+{\bfseries Head} & {\bfseries Yet another} \\ \hline
+1337   & Nullam quis risus eget urna mollis ornare vel eu leo. Integer posuere erat a ante venenatis dapibus posuere velit aliquet. \\ \hline
+
+\end{tabularx}
+
+\end{center}
+
+\end{multicols}
+
+\end{figure}
+
+However, \verb#>X# tables have shortcomings of their own. For example you can not use inline verbatim code in a cell inside a \verb#tabularx#-table.
+
+\newpage
+\subsection{Rows spanning multiple columns}
+
+It is possible to let a row span multiple columns by simply adding the number of columns the row should span in the cell definition. Note that this will nullify all column declarations just as \verb#L#, \verb#R#, and \verb#C# do, so you will have to specify borders as necessary. Columns spanning multiple rows are centered by default (you can combine column-spanning numbers and alignment specifiers, like \verb#>|2L|# or \verb#>11C!#).
+
+\begin{figure}[h!]
+\centering
+\caption{A table with a single cell spanning two columns}
+\begin{multicols}{2}
+
+\begin{lstlisting}
+>@  |l|l|
+>-
+>|2|
+    Team sheet
+>-
+>   GK
+>   Paul Robinson
+>+
+...\end{lstlisting}
+\vfill
+\columnbreak
+
+\begin{center}
+\begin{tabular}{|l|l|}
+\hline 
+\multicolumn{2}{|c|}{Team sheet} \\ \hline
+GK & Paul Robinson \\
+LB & Lucus Radebe \\
+DC & Michael Duberry \\
+DC & Dominic Matteo \\
+RB & Dider Domi \\
+MC & David Batty \\
+MC & Eirik Bakke \\
+MC & Jody Morris \\
+FW & Jamie McMaster \\
+ST & Alan Smith \\
+ST & Mark Viduka \\ \hline
+
+\end{tabular}
+
+\end{center}
+
+\end{multicols}
+
+\end{figure}
+
+\subsection{Columns spanning multiple rows}
+
+\begin{figure}[h!]
+\centering
+\caption{A table showing how to span multiple rows and columns}
+\begin{multicols}{2}
+
+\begin{lstlisting}
+>@  |l|l|l|
+>-
+>|3|
+    Team sheet
+>-
+>   Goalkeeper
+>   GK
+>   Paul Robinson
+>-
+>,4 Defenders
+>   LB
+>   Lucus Radabe
+...\end{lstlisting}
+\vfill
+\columnbreak
+
+\begin{center}
+\begin{tabular}{|l|l|l|}
+\hline 
+\multicolumn{3}{|c|}{Team sheet} \\ \hline
+Goalkeeper & GK & Paul Robinson \\ \hline
+\multirow{4}{*}{Defenders} & LB & Lucus Radabe \\
+ & DC & Michael Duberry \\
+ & DC & Dominic Matteo \\
+ & RB & Didier Domi \\ \hline
+\multirow{3}{*}{Midfielders} & MC & David Batty \\
+ & MC & Eirik Bakke \\
+ & MC & Jody Morris \\ \hline
+Forward & FW & Jamie McMaster \\ \hline
+\multirow{2}{*}{Strikers} & ST & Alan Smith \\
+ & ST & Mark Viduka \\ \hline
+
+\end{tabular}
+
+\end{center}
+
+\end{multicols}
+
+\end{figure}
+
+\newpage
+\subsection{Colored Cells}
+
+\begin{figure}[h!]
+\centering
+\caption{Four coloured cells in a table}
+\begin{multicols}{2}
+
+\begin{lstlisting}
+>@  cc
+>red
+    A
+>blue
+    B
+>+
+>green
+    C
+>yellow
+    D\end{lstlisting}
+\vfill
+\columnbreak
+
+\begin{center}
+\begin{tabular}{cc}
+\cellcolor{red}A & \cellcolor{blue}B \\
+\cellcolor{green}C & \cellcolor{yellow}D \\
+
+\end{tabular}
+
+\end{center}
+
+\end{multicols}
+
+\end{figure}
+
+\begin{figure}[h!]
+\centering
+\caption{A very colorful table}
+\begin{multicols}{2}
+
+\begin{lstlisting}
+>@  |c|c|c|c|
+>-
+>red
+>2yellow|
+>red
+>-
+>yellow,2
+>2,2| Table
+>yellow,2
+>+
+>yellow
+>C
+>C|
+>yellow
+>-
+>red
+>2yellow|
+>red
+>-\end{lstlisting}
+\vfill
+\columnbreak
+
+\begin{center}
+\begin{tabular}{|c|c|c|c|}
+\hline 
+\cellcolor{red} & \multicolumn{2}{c|}{\cellcolor{yellow}} & \cellcolor{red} \\ \hline
+\multirow{2}{*}{\cellcolor{yellow}} & \multicolumn{2}{c|}{\multirow{2}{*}{Table}} & \multirow{2}{*}{\cellcolor{yellow}} \\
+\cellcolor{yellow} & \multicolumn{1}{c}{} & \multicolumn{1}{c|}{} & \cellcolor{yellow} \\ \hline
+\cellcolor{red} & \multicolumn{2}{c|}{\cellcolor{yellow}} & \cellcolor{red} \\ \hline
+
+\end{tabular}
+
+\end{center}
+
+\end{multicols}
+
+\end{figure}
+
+\subsection{ASCII-Art Tables}
+
+\begin{figure}[h!]
+\centering
+\caption{An ASCII-Art Table}
+\begin{multicols}{2}
+
+\begin{lstlisting}
+.table
+    +-----+----+----+----+
+    |   7 |  8 |  1 | 19 |
+    +-----+----+----+----+
+    | 172 | 19 | 42 | 20 |
+    +-----+----+----+----+
+    | 420 |  4 | 17 | 64 |
+    +-----+----+----+----+\end{lstlisting}
+\vfill
+\columnbreak
+
+\begin{center}
+\begin{tabular}{|c|c|c|c|c}
+\hline 
+   7  &   8  &   1  &  19  \\ \hline
+ 172  &  19  &  42  &  20  \\ \hline
+ 420  &   4  &  17  &  64  \\ \hline
+
+\end{tabular}
+
+\end{center}
+
+\end{multicols}
+
+\end{figure}
+
+\newpage
+\subsection{Typesetting Equations using Tables}
+
+\label{sec:typesetting-equations-using-tables}
+\begin{center}
+\begin{tabular}{clcl | l}
+$\ensuremath{\Leftrightarrow}$ & $x^2 + bx + c$ & $=$ & $0$ & isolate $x$: $-c$ \\
+$\ensuremath{\Leftrightarrow}$ & $x^2 + bx$ & $=$ & $-c$ & $+\left(\frac b 2\right)^2$ \emph{(completing the square)} \\
+$\ensuremath{\Leftrightarrow}$ & $x^2 + bx + \left(\frac b 2\right)^2$ & $=$ & $-c +\left(\frac b 2\right)^2$ & binomial formula reverse \\
+$\ensuremath{\Leftrightarrow}$ & $\left( x + \frac b 2 \right)^2$ & $=$ & $\left(\frac b 2\right)^2 - c$ & $\sqrt{\text{~}}$ \\
+$\ensuremath{\Leftrightarrow}$ & $x + \frac b 2$ & $=$ & $\ensuremath{\pm}\sqrt{\left(\frac b 2\right)^2 - c}$ & $-\frac b 2$ \\
+$\ensuremath{\Leftrightarrow}$ & $x$ & $=$ & $-\frac b 2 \ensuremath{\pm}\sqrt{\left(\frac b 2\right)^2 - c}$ \\
+
+\end{tabular}
+
+\end{center}
+
+\begin{lstlisting}
+>@  clcl | l
+
+>$  <=>
+>$  x^2 + bx + c
+>$  =
+>$  0
+>   isolate $x$: $-c$
+
+>+
+
+>$  <=>
+>$  x^2 + bx
+>$  =
+>$  -c
+>  $+\left(\frac b 2\right)^2$ *(completing the square)*
+
+>+
+
+>$  <=>
+>$  x^2 + bx + \left(\frac b 2\right)^2
+>$  =
+>$  -c +\left(\frac b 2\right)^2
+>   binomial formula reverse
+
+>+
+
+>$  <=>
+>$  \left( x + \frac b 2 \right)^2
+>$  =
+>$  \left(\frac b 2\right)^2 - c
+>$  \sqrt{\text{\nbsp}}
+
+>+
+
+>$  <=>
+>$  x + \frac b 2
+>$  =
+>$  \pm \sqrt{\left(\frac b 2\right)^2 - c}
+>$  -\frac b 2
+
+>+
+
+>$  <=>
+>$  x
+>$  =
+>$  -\frac b 2 \pm \sqrt{\left(\frac b 2\right)^2 - c}\end{lstlisting}
+\newpage
+\appendix
+\section{Blocks}
+
+\begin{center}
+\begin{tabular}{rm{10cm}}
+\multicolumn{2}{c}{{\bfseries Document Structure}} \\ \hline
+\verb#=# & \multirow{3}{*}{Headings  } \\
+\verb#==# &  \\
+\verb#===# &  \\ \hline
+\verb#!!# & Chapters    \\ \hline
+\verb#!!!# & Parts \\ \hline
+\verb#:=# & \multirow{2}{*}{Paragraphs with a defining word at the start of the line.} \\
+\verb#:-# &  \\ \hline
+
+\end{tabular}
+
+\end{center}
+
+
+
+\begin{center}
+\begin{tabular}{rm{10cm}}
+\multicolumn{2}{c}{{\bfseries Lists \& Items}} \\ \hline
+\verb#*# & Unnumbered items (like \emph{itemize}). \\ \hline
+\verb#+# & \multirow{2}{*}{Numbered items (like \emph{enumerate}).} \\
+\verb#-# &  \\ \hline
+\verb#:# & \multirow{2}{*}{Items with a defining word at the start of the line.} \\
+\verb#::# &  \\ \hline
+\verb#-># & Advise items. \\ \hline
+
+\end{tabular}
+
+\end{center}
+
+
+
+\begin{center}
+\begin{tabular}{lm{10cm}}
+\multicolumn{2}{c}{{\bfseries Tables}} \\ \hline
+\verb#># & A table cell. See "Tables" for more information. \\ \hline
+\verb#>+# & Next row, no line \\ \hline
+\verb#>-# & Next row, single line \\ \hline
+\verb#>=# & Next row, double line \\ \hline
+\verb#>^# & Turns the table into a \emph{figure} with a \emph{caption} above. \\ \hline
+\verb#>_# & Turns the table into a \emph{figure} with a \emph{caption} below. \\ \hline
+\verb#>@# & The table definition (like in LaTeX). \\ \hline
+\verb#>X# & The table definition, also turns the table into a \emph{tabularx} table. \\ \hline
+
+\end{tabular}
+
+\end{center}
+
+
+
+\begin{center}
+\begin{tabular}{lm{10cm}}
+\multicolumn{2}{c}{{\bfseries Others}} \\ \hline
+\verb#.# & A paragraph (like no control command at all, useful for explicitly creating a paragraph for example in order to terminate a table). \\ \hline
+\verb#=># & A paragraph introduced by \ensuremath{\Rightarrow}. \\ \hline
+\verb#<=# & A paragraph introduced by \ensuremath{\Leftarrow}. \\ \hline
+\verb#<=># & A paragraph introduced by \ensuremath{\Leftrightarrow}. \\ \hline
+\verb#=!># & A paragraph introduced by \ensuremath{\nRightarrow}. \\ \hline
+\verb#<!=# & A paragraph introduced by \ensuremath{\nLeftarrow}. \\ \hline
+\verb#<!># & A paragraph introduced by \ensuremath{\nLeftrightarrow}. \\ \hline
+
+\end{tabular}
+
+\end{center}
+
+\newpage
+\section{Special blocks}
+
+\begin{advise}
+\item Note: By exchanging the dot (\verb#.#) with a hashbang (\verb@#@) you can load data from a file and treat it like the corresponding special block (i.e. \verb@#code myfile.java@ will include the contents of \emph{myfile.java} and treat it as a \verb#.code# block).
+\end{advise}
+\begin{itemize}
+\item[\textbf{.ascii}]  An alias for \verb#.verbatim#.
+\item[\textbf{.code}]  Verbatim text, formatted as source code.
+\item[\textbf{.code\$}]  Like \verb#.code# but allows for mathescapes (\verb#$...$#).
+\item[\textbf{.comment}]  Does not include its contents into the document.
+\item[\textbf{.digraph}]  Creates a graphviz \verb#digraph# (a \underline{di}rected graph) and renders it using \verb#dot#.
+\item[\textbf{.ditaa}]  Renders an ASCII-art diagram using \verb#ditaa# (requires \verb#java# and \verb#ditaa.jar#).
+\item[\textbf{.equation}]  Inserts raw math tex, like \verb#.latex# with \verb#\begin{equation}#.
+\item[\textbf{.gnuplot}]  Plots a figure using \verb#gnuplot#. The block is the gnuplot script; a \verb#jpeg# terminal and output file are set automatically.
+\item[\textbf{.graph}]  Creates a graphviz \verb#graph# and renders it using \verb#neato#.
+\item[\textbf{.haskell}]  Like \verb#.code#, but loads definitions for \emph{Haskell}.
+\item[\textbf{.java}]  Like \verb#.code#, but loads definitions for \emph{Java}.
+\item[\textbf{.latex}]  Inserts raw latex code.
+\item[\textbf{.math}]  Inserts raw math tex, like \verb#.latex# with \verb#\begin{displaymath}#.
+\item[\textbf{.mermaid}]  Renders a diagram using the mermaid CLI \verb#mmdc#.
+\item[\textbf{.php}]  Like \verb#.code#, but loads definitions for \emph{PHP}.
+\item[\textbf{.plantuml}]  Renders a UML diagram using \emph{PlantUML}. The block is wrapped in \verb#@startuml ... @enduml# automatically (requires \verb#java# and \verb#plantuml.jar#).
+\item[\textbf{.python}]  Like \verb#.code#, but loads definitions for \emph{Python}.
+\item[\textbf{.table}]  Parses an ASCII table and renders it using LaTeX.
+\item[\textbf{.verbatim}]  Inserts verbatim text (like \verb#\begin{verbatim}#).
+\end{itemize}
+\subsection{Shortcuts}
+
+\begin{itemize}
+\item[\textbf{.\#}]  Like \verb#.code#.
+\item[\textbf{.@}]  Like \verb#.code$#.
+\item[\textbf{.\%}]  Like \verb#.comment#.
+\item[\textbf{.\$}]  Like \verb#.math#.
+\item[\textbf{.!}]  Like \verb#.verbatim#.
+\end{itemize}
+\begin{advise}
+\item Note that replacing the dot with a hashbang works here too. Thus \verb@## file.txt@ will in fact include file.txt as code, \verb@#! file.txt@ as verbatim text, and so on. 
+\end{advise}
+\subsection{\#include Directive}
+
+\label{sec:include-directive}
+\begin{itemize}
+\item[\textbf{\#include}]  Literally includes the contents of the file. Usage: \verb@#include filename@. This works like the include-command for the c preprocessor. Note that no other features of cpp are available in simplex.
+\item[\textbf{\#image}]  An alias for the ordinary command \verb#image#. There is a slight difference: Like in \#include, the file name may be given in quotation marks: \\ \\  \verb!#image "picture.png"! -- works! \\  \verb!image "picture.png"! -- won't work (quots will be regarded                           as part of the filename)
+\end{itemize}
+\newpage
+\section{Declarations}
+
+\begin{itemize}
+\item[\textbf{@abstract}]  Used to declare an abstract of the current document.
+\item[\textbf{@address}]  Your address if this is a \verb#@letter#.
+\item[\textbf{@article}]  Declares the document to be an article. This will cause the \verb#article# document class to be used.
+\item[\textbf{@authors}]   A list of authors of the document. Each line corresponds to one author. Note that there is no single \verb#@author# declaration.
+\item[\textbf{@book}]  Declares the document to be a book. This will cause the \verb#book# document class to be used.
+\item[\textbf{@cfoot}]  Useful with \verb#@pagestyle fancy#. The text to be used in the center part of the foot. Use \verb#\break# to insert line breaks in here.
+\item[\textbf{@chead}]  Useful with \verb#@pagestyle fancy#. The text to be used in the center part of the head. Use \verb#\break# to insert line breaks in here.
+\item[\textbf{@cjk}]  Turns on CJK / Chinese support. The document is built with \emph{XeLaTeX} using the \verb#ctex# package. Combine with \verb#@preamble# and \verb#fontspec# to select CJK fonts.
+\item[\textbf{@closing}]  The closing text if this is a \verb#@letter#. Defaults to "Yours Faithfully".
+\item[\textbf{@css}]  Only for \verb#html# output: the name of a custom stylesheet (\verb#\CSSFilename#) to be used by the generated HTML.
+\item[\textbf{@date}]  Sets the date of the document. If none is given, \verb#\today# is assumed.
+\item[\textbf{@doublespacing}]  Turns on double spacing. This is useful for drafts in order to correct things.
+\item[\textbf{@draft}]  Declares the document as a draft. This will, inter alia, cause images not to be included -- which in turn will reduce build times.
+\item[\textbf{@endnotes}]  Turns all footnotes into endnotes. Use in conjunction with \verb#endnotes# command to actually insert the endnotes (like \verb#tableofcontents#).
+\item[\textbf{@filedepth}]  Only for \verb#html# output: how deep the document is split into separate HTML files (sets lwarp's \verb#FileDepth# counter).
+\item[\textbf{@fontsize}]  The standard font size in this document. Defaults to 12pt.
+\item[\textbf{@landscape}]  Sets \verb#landscape# mode (90 degree rotated).
+\item[\textbf{@language}]  Specifies the language of the document. Translates directly into \verb#\usepage[LANGUAGE]{babal}# in the preamble, where LANGUAGE is the value of the \verb#@language# declaration. Values are for example \verb#ngerman#, \verb#frenchb#, or \verb#francais#.
+\item[\textbf{}] @letter Uses the \verb#letter# document class. You should use it together with \verb#recipient#, \verb#address#, \verb#signature#, \verb#opening#, and \verb#closing#.
+\item[\textbf{@lfoot}]  Useful with \verb#@pagestyle fancy#. The text to be used in the left part of the foot. Use \verb#\break# to insert line breaks in here.
+\item[\textbf{@lhead}]   Useful with \verb#@pagestyle fancy#. The text to be used in the left part of the head. Use \verb#\break# to insert line breaks in here.
+\item[\textbf{@margin-bottom}]  The bottom margin of each page.
+\item[\textbf{@margin-left}]  The left margin of each page.
+\item[\textbf{@margin-right}]  The right margin of each page.
+\item[\textbf{@margin-top}]  The top margin of each page.
+\item[\textbf{@margins}]  Sets the margins of the documents. A white-space separated list of lengths. The first value is the top-margin and then clockwise.
+\item[\textbf{@newpagesections}]  Automatically insert \verb#newpage# commands before new top level sections.
+\item[\textbf{@nofilesectionnames}]  Only for \verb#html# output: do not use section names when naming the generated HTML files (clears lwarp's \verb#FileSectionNames#).
+\item[\textbf{@opening}]  The opening text if this is a \verb#@letter#. Defaults to "Dear Sir or Madam,".
+\item[\textbf{@pagestyle}]  For example \verb#@pagestyle fancy#. Declares the global pagestyle (in contrast: the \verb#pagestyle# command will declare the pagestyle locally).
+\item[\textbf{@preamble}]  Inserts raw \text{\LaTeX}into the head of the document (which is normally not accessible from within a simplex document).
+\item[\textbf{@recipient}]  The address of the recipient if this is a \verb#@letter#.
+\item[\textbf{@report}]  Uses the \verb#report# document class.
+\item[\textbf{@rfoot}]  Useful with \verb#@pagestyle fancy#. The text to be used in the right part of the foot. Use \verb#\break# to insert line breaks in here.
+\item[\textbf{@rhead}]  Useful with \verb#@pagestyle fancy#. The text to be used in the right part of the head. Use \verb#\break# to insert line breaks in here.
+\item[\textbf{@scrartcl}]  Uses the \verb#scrartcl# document class.
+\item[\textbf{@sidetocdepth}]  Only for \verb#html# output: the depth of the side table of contents (sets lwarp's \verb#SideTOCDepth# counter).
+\item[\textbf{@slides}]  Used the \verb#slides# document class (this affects the paper size) -- useful for creating presentations.
+\item[\textbf{@signature}]  Your name if this is a \verb#@letter#. Used in the address as sender and in the closing as signature.
+\item[\textbf{@title}]  The title of the document. Line breaks in here will be actual line breaks in the target pdf.
+\item[\textbf{@tocdepth}]  To what depth headings should be part of the table of contents. Defaults to 3.
+\end{itemize}
+\newpage
+\section{Lengths}
+
+\begin{itemize}
+\item[\textbf{baselineskip}]  The normal vertical distance between lines in a paragraph.
+\item[\textbf{baselinestretch}]  Multiplies @baselineskip.
+\item[\textbf{columnsep}]  The distance between columns.
+\item[\textbf{columnseprule}]  \ensuremath{\dots}
+\item[\textbf{columnwidth}]  The width of the column.
+\item[\textbf{evensidemargin}]  The margin for 'even' pages (think of a printed booklet).
+\item[\textbf{headheight}]  \ensuremath{\dots}
+\item[\textbf{oddsidemargin}]  The margin for 'odd' pages (think of a printed booklet).
+\item[\textbf{paperheight}]  The width of the page.
+\item[\textbf{paperwidth}]  The height of the page.
+\item[\textbf{parindent}]  The normal paragraph indentation.
+\item[\textbf{parskip}]  The extra vertical space between paragraphs.
+\item[\textbf{tabcolsep}]  The default separation between columns in a tabular environment.
+\item[\textbf{textfloatsep}]  \ensuremath{\dots}
+\item[\textbf{textheight}]  The height of the text-box.
+\item[\textbf{textwidth}]  The width of the text-box.
+\item[\textbf{topmargin}]  The size of the top margin.
+\end{itemize}
+\newpage
+\section{Commands}
+
+\begin{itemize}
+\item[\textbf{appendix}]  Starts the appendix. Sections from this point on will be counted using letters. Does not insert an appendix heading.
+\item[\textbf{bfseries}]  Like \verb#\bfseries# in \text{\LaTeX}. Prints the following text in \textbf{bold}. Use \verb#reset# or \verb#normalfont# to terminate.
+\item[\textbf{bold}]  Alias for \verb#\bfseries#. Prints the following text in \textbf{bold}. Use \verb#reset# or \verb#normalfont# to terminate.
+\item[\textbf{caption}]  Declares a caption for the current figure. Only works within \verb#figure#.
+\item[\textbf{center}]  Centers the text from this point on.
+\item[\textbf{colbreak}]  Starts a new column within \verb#columns#.
+\item[\textbf{columns}]  Start columnized text. \\ Usage: \emph{columns \textless how-many-columns\textgreater }
+\item[\textbf{em}]  Like \verb#\em# in \text{\LaTeX}.
+\item[\textbf{endcolumns}]  Terminates \verb#columns#.
+\item[\textbf{endfigure}]  Terminates \verb#figure#.
+\item[\textbf{endignore}]  Terminates \verb#ignore#.
+\item[\textbf{endnoinclude}]  Terminates \verb#noinclude#.
+\item[\textbf{endnotes}]  Insert the list of endnotes, also creates a section with heading.
+\item[\textbf{figure}]  Starts a figure (like \verb#\begin{figure}#). Takes an optional parameter which specifies the placement of the figure. If you omit it, \verb#h!# is assumed. If you want to explicitly leave it blank, specify \verb#auto#. \\ All possible values are: \emph{h, t, b, p, H, !} (may be combined). \\ Examples: \verb#figure htb#, \verb#figure auto#, \verb#figure h!#
+\item[\textbf{figures}]  Insert a list of figures here.
+\item[\textbf{float-barrier}]  \verb#figure#s will not float beneath this command.
+\item[\textbf{footnotesize}]  Like \verb#\footnotesize# in \text{\LaTeX}.
+\item[\textbf{hfill}]  Like \verb#\hfill# in \text{\LaTeX}.
+\item[\textbf{huge}]  Like \verb#\huge# in \text{\LaTeX}.
+\item[\textbf{Huge}]  Like \verb#\Huge# in \text{\LaTeX}.
+\item[\textbf{ignore}]  Ignores the document upto the next \verb#endignore#.
+\item[\textbf{image-angle}]  Sets the rotation of the following images. \\ Usage: \emph{image-angle \textless angle\textgreater }
+\item[\textbf{image-defaults}]  Resets all image properties.
+\item[\textbf{image-height}]  Sets the height of the following images. \\ Usage: \emph{image-height \textless height\textgreater }
+\item[\textbf{image-page}]  In case of a multi-pdf file, selects which page should be included.
+\item[\textbf{image-scale}]  Scales images by the given factor.
+\item[\textbf{image-size}]  Sets both image-height and image-width at once. \\ Usage: \emph{image-size \textless width\textgreater  \textless height\textgreater }
+\item[\textbf{image-trim}]  Crop the included image. \\ Usage: \emph{image-trim \textless left\textgreater  \textless bottom\textgreater  \textless right\textgreater  \textless top\textgreater }
+\item[\textbf{image-width}]  Sets the width of the following images. \\ Usage: \emph{image-width \textless width\textgreater }
+\item[\textbf{image}]  Inserts the specified image, for example \verb#image myfile.png#. Works like \verb#\includegraphics# in \text{\LaTeX}. Dimensions and other additional arguments can be set using the \verb#image-...# commands. Note that the same limitations apply as for pdflatex and includegraphics in general (i.e. will only include \textbf{JPG}, \textbf{PNG}, and \textbf{PDF} files).
+\item[\textbf{italic}]  Alias for \verb#\itshape#. Prints the following text in \emph{italics}. Use \verb#reset# or \verb#normalfont# to terminate.
+\item[\textbf{itshape}]  Like \verb#\itshape# in LaTeX. Prints the following text in \emph{italics}. Use \verb#reset# or \verb#normalfont# to terminate.
+\item[\textbf{large}]  Like \verb#\large# in \text{\LaTeX}.
+\item[\textbf{LARGE}]  Like \verb#\LARGE# in \text{\LaTeX}.
+\item[\textbf{Large}]  Like \verb#\Large# in \text{\LaTeX}.
+\item[\textbf{left}]  Aligns the text from this point onward to the left. Note that this command will not justify the text (which \text{\LaTeX}does by default). Use \verb#reset# for this.
+\item[\textbf{lipsum}]  Includes sample text of lorem ipsum.
+\item[\textbf{mdseries}]  Like \verb#\mdseries# in \text{\LaTeX}.
+\item[\textbf{newpage}]  Like \verb#\newpage# in \text{\LaTeX}.
+\item[\textbf{noinclude}]  The following part of the document (up to the next \verb#endnoinclude#) won't be processed when included using \verb@#include@ (see \ref{sec:include-directive}).
+\item[\textbf{noindent}]  Like \verb#\noindent# in \text{\LaTeX}.
+\item[\textbf{normalfont}]  Like \verb#\normalfont# in \text{\LaTeX}.
+\item[\textbf{normalsize}]  Like \verb#\normalsize# in \text{\LaTeX}.
+\item[\textbf{pagebreak}]  Alias for \verb#\newpage#.
+\item[\textbf{pagenumbering}]  Restart the page numbering here with the given style. \\ Possible values are: \verb#arabic#, \verb#roman#, \verb#Roman#, \verb#alph#, \verb#Alph#
+\item[\textbf{pagestyle}]  Like \verb#\pagestyle# in LaTeX. Sets the pagestyle for the next pages from this point on to the supplied argument. For example \verb#pagestyle plain# or \verb#pagestyle fancy#.
+\item[\textbf{reset}]  Cancels the effects of \verb#left#, \verb#center#, \verb#right# and applies \verb#normalsize# and \verb#normalfont#.
+\item[\textbf{right}]  Aligns the text from this point onward to the right.
+\item[\textbf{rmfamily}]  Like \verb#\rmfamily# in \text{\LaTeX}.
+\item[\textbf{scriptsize}]  Like \verb#\scriptsize# in \text{\LaTeX}.
+\item[\textbf{scschape}]  Like \verb#\scschape# in \text{\LaTeX}.
+\item[\textbf{sffamily}]  Like \verb#\sffamily# in \text{\LaTeX}.
+\item[\textbf{slshape}]  Like \verb#\slshape# in \text{\LaTeX}.
+\item[\textbf{small}]  Like \verb#\small# in \text{\LaTeX}.
+\item[\textbf{tableofcontents}]  Like \verb#\tableofcontents# in \text{\LaTeX}. Will additionally turn numbering of sections on (which is turned off by default in simplex).
+\item[\textbf{thispagestyle}]  Changes the style of the current page, for example \verb#thispagestyle plain#.
+\item[\textbf{tiny}]  Like \verb#\tiny# in \text{\LaTeX}.
+\item[\textbf{ttfamily}]  Like \verb#\ttfamily# in \text{\LaTeX}.
+\item[\textbf{upshape}]  Like \verb#\upshape# in \text{\LaTeX}.
+\item[\textbf{vfill}]  Like \verb#\vfill# in \text{\LaTeX}.
+\end{itemize}
+\newpage
+\section{Symbols}
+
+\begin{verbatim}
+\A  \B  \C  \D  \E  \F  \G  \H  \I  \J  \K  \L  \M
+\N  \O  \P  \Q  \R  \S  \T  \U  \V  \W  \X  \Y  \Z\end{verbatim}
+\ensuremath{\mathbb{A}} \ensuremath{\mathbb{B}} \ensuremath{\mathbb{C}} \ensuremath{\mathbb{D}} \ensuremath{\mathbb{E}} \ensuremath{\mathbb{F}} \ensuremath{\mathbb{G}} \ensuremath{\mathbb{H}} \ensuremath{\mathbb{I}} \ensuremath{\mathbb{J}} \ensuremath{\mathbb{K}} \ensuremath{\mathbb{L}} \ensuremath{\mathbb{M}} \ensuremath{\mathbb{N}} \ensuremath{\mathbb{O}} \ensuremath{\mathbb{P}} \ensuremath{\mathbb{Q}} \ensuremath{\mathbb{R}} \ensuremath{\mathbb{S}} \ensuremath{\mathbb{T}} \ensuremath{\mathbb{U}} \ensuremath{\mathbb{V}} \ensuremath{\mathbb{W}} \ensuremath{\mathbb{X}} \ensuremath{\mathbb{Y}} \ensuremath{\mathbb{Z}}
+
+\begin{verbatim}
+\Ac  \Bc  \Cc  \Dc  \Ec  \Fc  \Gc  \Hc  \Ic  \Jc  \Kc  \Lc  \Mc
+\Nc  \Oc  \Pc  \Qc  \Rc  \Sc  \Tc  \Uc  \Vc  \Wc  \Xc  \Yc  \Zc\end{verbatim}
+\ensuremath{\mathcal{A}} \ensuremath{\mathcal{B}} \ensuremath{\mathcal{C}} \ensuremath{\mathcal{D}} \ensuremath{\mathcal{E}} \ensuremath{\mathcal{F}} \ensuremath{\mathcal{G}} \ensuremath{\mathcal{H}} \ensuremath{\mathcal{I}} \ensuremath{\mathcal{J}} \ensuremath{\mathcal{K}} \ensuremath{\mathcal{L}} \ensuremath{\mathcal{M}} \ensuremath{\mathcal{N}} \ensuremath{\mathcal{O}} \ensuremath{\mathcal{P}} \ensuremath{\mathcal{Q}} \ensuremath{\mathcal{R}} \ensuremath{\mathcal{S}} \ensuremath{\mathcal{T}} \ensuremath{\mathcal{U}} \ensuremath{\mathcal{V}} \ensuremath{\mathcal{W}} \ensuremath{\mathcal{X}} \ensuremath{\mathcal{Y}} \ensuremath{\mathcal{Z}}
+
+\begin{verbatim}
+\Af  \Bf  \Cf  \Df  \Ef  \Ff  \Gf  \Hf  \If  \Jf  \Kf  \Lf  \Mf
+\Nf  \Of  \Pf  \Qf  \Rf  \Sf  \Tf  \Uf  \Vf  \Wf  \Xf  \Yf  \Zf\end{verbatim}
+\ensuremath{\mathfrak{A}} \ensuremath{\mathfrak{B}} \ensuremath{\mathfrak{C}} \ensuremath{\mathfrak{D}} \ensuremath{\mathfrak{E}} \ensuremath{\mathfrak{F}} \ensuremath{\mathfrak{G}} \ensuremath{\mathfrak{H}} \ensuremath{\mathfrak{I}} \ensuremath{\mathfrak{J}} \ensuremath{\mathfrak{K}} \ensuremath{\mathfrak{L}} \ensuremath{\mathfrak{M}} \ensuremath{\mathfrak{N}} \ensuremath{\mathfrak{O}} \ensuremath{\mathfrak{P}} \ensuremath{\mathfrak{Q}} \ensuremath{\mathfrak{R}} \ensuremath{\mathfrak{S}} \ensuremath{\mathfrak{T}} \ensuremath{\mathfrak{U}} \ensuremath{\mathfrak{V}} \ensuremath{\mathfrak{W}} \ensuremath{\mathfrak{X}} \ensuremath{\mathfrak{Y}} \ensuremath{\mathfrak{Z}}
+
+\subsection{Magic Symbols}
+
+\begin{advise}
+\item Magic Symbols are those whose values change by context.
+\end{advise}
+\begin{itemize}
+\item[\textbf{\textbackslash{}lastpage}]  Inserts the number of the last page.
+\item[\textbf{\textbackslash{}thepage}]  Inserts the number of the current page.
+\item[\textbf{\textbackslash{}thesection}]  Inserts the number of the current section.
+\item[\textbf{\textbackslash{}thechapter}]  Inserts the number of the current chapter.
+\item[\textbf{\textbackslash{}today}]  Inserts the current date.
+\end{itemize}
+\subsection{Special Symbols}
+
+\begin{advise}
+\item Special Symbols do not need to be introduced by a backslash. They are recognized and substituted in math mode as well as in text.
+\end{advise}
+\begin{center}
+\begin{tabular}{cc|cc|cc|cc|cc|cc}
+\verb#<=# & \ensuremath{\Leftarrow} & \verb#=># & \ensuremath{\Rightarrow} & \verb#<=># & \ensuremath{\Leftrightarrow} & \verb#!=# & \ensuremath{\neq} & \verb#(-)# & \ensuremath{\ominus} & \verb#[-]# & \ensuremath{\boxminus} \\
+\verb#<==# & \ensuremath{\Longleftarrow} & \verb#==># & \ensuremath{\Longrightarrow} & \verb#<==># & \ensuremath{\Longleftrightarrow} & \verb#===# & \ensuremath{\equiv} & \verb#(+)# & \ensuremath{\oplus} & \verb#[+]# & \ensuremath{\boxplus} \\
+\verb#<!=# & \ensuremath{\nLeftarrow} & \verb#=!># & \ensuremath{\nRightarrow} & \verb#<!># & \ensuremath{\nLeftrightarrow} & \verb#~># & \ensuremath{\leadsto} & \verb#(x)# & \ensuremath{\otimes} & \verb#[x]# & \ensuremath{\boxtimes} \\
+\verb#<-# & \ensuremath{\leftarrow} & \verb#-># & \ensuremath{\rightarrow} & \verb#<-># & \ensuremath{\leftrightarrow} & \verb#<-<# & \ensuremath{\rightarrowtail} & \verb#(.)# & \ensuremath{\odot} & \verb#[.]# & \ensuremath{\boxdot} \\
+\verb#<--# & \ensuremath{\longleftarrow} & \verb#--># & \ensuremath{\longrightarrow} & \verb#<--># & \ensuremath{\longleftrightarrow} & \verb#>-># & \ensuremath{\leftarrowtail} & \verb#(*)# & \ensuremath{\circledast} & \verb#|--># & \ensuremath{\longmapsto} \\
+\verb#<!-# & \ensuremath{\nleftarrow} & \verb#-!># & \ensuremath{\nrightarrow} & \verb#_|_# & \ensuremath{\bot} & \verb#|=# & \ensuremath{\models} & \verb#(/)# & \ensuremath{\oslash} & \verb#<--|# & \ensuremath{\longmapsfrom} \\
+\verb#<-|# & \ensuremath{\mapsfrom} & \verb#|-># & \ensuremath{\mapsto} & \verb#<=|# & \ensuremath{\Mapsfrom} & \verb#|=># & \ensuremath{\Mapsto} & \verb#<==|# & \ensuremath{\Longmapsfrom} & \verb#|==># & \ensuremath{\Longmapsto} \\
+
+\end{tabular}
+
+\end{center}
+
+\newpage
+\subsection{All Symbols}
+
+\centering
+\begin{multicols}{2}
+
+\verb#\Bbbk# \ensuremath{\Bbbk}
+
+\verb#\Box# \ensuremath{\Box}
+
+\verb#\Bumpeq# \ensuremath{\Bumpeq}
+
+\verb#\Cap# \ensuremath{\Cap}
+
+\verb#\Cup# \ensuremath{\Cup}
+
+\verb#\Delta# \ensuremath{\Delta}
+
+\verb#\Diamond# \ensuremath{\Diamond}
+
+\verb#\Downarrow# \ensuremath{\Downarrow}
+
+\verb#\Finv# \ensuremath{\Finv}
+
+\verb#\Game# \ensuremath{\Game}
+
+\verb#\Gamma# \ensuremath{\Gamma}
+
+\verb#\Im# \ensuremath{\Im}
+
+\verb#\Join# \ensuremath{\Join}
+
+\verb#\Lambda# \ensuremath{\Lambda}
+
+\verb#\Leftarrow# \ensuremath{\Leftarrow}
+
+\verb#\Leftrightarrow# \ensuremath{\Leftrightarrow}
+
+\verb#\Lleftarrow# \ensuremath{\Lleftarrow}
+
+\verb#\Longleftarrow# \ensuremath{\Longleftarrow}
+
+\verb#\Longleftrightarrow# \ensuremath{\Longleftrightarrow}
+
+\verb#\Longrightarrow# \ensuremath{\Longrightarrow}
+
+\verb#\Lsh# \ensuremath{\Lsh}
+
+\verb#\Omega# \ensuremath{\Omega}
+
+\verb#\Phi# \ensuremath{\Phi}
+
+\verb#\Pi# \ensuremath{\Pi}
+
+\verb#\Psi# \ensuremath{\Psi}
+
+\verb#\Re# \ensuremath{\Re}
+
+\verb#\Rightarrow# \ensuremath{\Rightarrow}
+
+\verb#\Rsh# \ensuremath{\Rsh}
+
+\verb#\Sigma# \ensuremath{\Sigma}
+
+\verb#\Subset# \ensuremath{\Subset}
+
+\verb#\Supset# \ensuremath{\Supset}
+
+\verb#\Theta# \ensuremath{\Theta}
+
+\verb#\Uparrow# \ensuremath{\Uparrow}
+
+\verb#\Updownarrow# \ensuremath{\Updownarrow}
+
+\verb#\Upsilon# \ensuremath{\Upsilon}
+
+\verb#\Vdash# \ensuremath{\Vdash}
+
+\verb#\Vert# \ensuremath{\Vert}
+
+\verb#\Vvdash# \ensuremath{\Vvdash}
+
+\verb#\Xi# \ensuremath{\Xi}
+
+\verb#\aleph# \ensuremath{\aleph}
+
+\verb#\alpha# \ensuremath{\alpha}
+
+\verb#\amalg# \ensuremath{\amalg}
+
+\verb#\angle# \ensuremath{\angle}
+
+\verb#\approx# \ensuremath{\approx}
+
+\verb#\approxeq# \ensuremath{\approxeq}
+
+\verb#\ast# \ensuremath{\ast}
+
+\verb#\asymp# \ensuremath{\asymp}
+
+\verb#\backepsilon# \ensuremath{\backepsilon}
+
+\verb#\backprime# \ensuremath{\backprime}
+
+\verb#\backsim# \ensuremath{\backsim}
+
+\verb#\backsimeq# \ensuremath{\backsimeq}
+
+\verb#\barwedge# \ensuremath{\barwedge}
+
+\verb#\because# \ensuremath{\because}
+
+\verb#\beta# \ensuremath{\beta}
+
+\verb#\beth# \ensuremath{\beth}
+
+\verb#\between# \ensuremath{\between}
+
+\verb#\bigcap# \ensuremath{\bigcap}
+
+\verb#\bigcirc# \ensuremath{\bigcirc}
+
+\verb#\bigcup# \ensuremath{\bigcup}
+
+\verb#\bigodot# \ensuremath{\bigodot}
+
+\verb#\bigoplus# \ensuremath{\bigoplus}
+
+\verb#\bigotimes# \ensuremath{\bigotimes}
+
+\verb#\bigsqcup# \ensuremath{\bigsqcup}
+
+\verb#\bigstar# \ensuremath{\bigstar}
+
+\verb#\bigtriangledown# \ensuremath{\bigtriangledown}
+
+\verb#\bigtriangleup# \ensuremath{\bigtriangleup}
+
+\verb#\biguplus# \ensuremath{\biguplus}
+
+\verb#\bigvee# \ensuremath{\bigvee}
+
+\verb#\bigwedge# \ensuremath{\bigwedge}
+
+\verb#\blacklozenge# \ensuremath{\blacklozenge}
+
+\verb#\blacksquare# \ensuremath{\blacksquare}
+
+\verb#\blacktriangle# \ensuremath{\blacktriangle}
+
+\verb#\blacktriangledown# \ensuremath{\blacktriangledown}
+
+\verb#\blacktriangleleft# \ensuremath{\blacktriangleleft}
+
+\verb#\blacktriangleright# \ensuremath{\blacktriangleright}
+
+\verb#\bot# \ensuremath{\bot}
+
+\verb#\bowtie# \ensuremath{\bowtie}
+
+\verb#\boxdot# \ensuremath{\boxdot}
+
+\verb#\boxminus# \ensuremath{\boxminus}
+
+\verb#\boxplus# \ensuremath{\boxplus}
+
+\verb#\boxtimes# \ensuremath{\boxtimes}
+
+\verb#\bullet# \ensuremath{\bullet}
+
+\verb#\bumpeq# \ensuremath{\bumpeq}
+
+\verb#\cap# \ensuremath{\cap}
+
+\verb#\cdot# \ensuremath{\cdot}
+
+\verb#\cdots# \ensuremath{\cdots}
+
+\verb#\centerdot# \ensuremath{\centerdot}
+
+\verb#\chi# \ensuremath{\chi}
+
+\verb#\circ# \ensuremath{\circ}
+
+\verb#\circeq# \ensuremath{\circeq}
+
+\verb#\circlearrowleft# \ensuremath{\circlearrowleft}
+
+\verb#\circlearrowright# \ensuremath{\circlearrowright}
+
+\verb#\circledS# \ensuremath{\circledS}
+
+\verb#\circledast# \ensuremath{\circledast}
+
+\verb#\circledcirc# \ensuremath{\circledcirc}
+
+\verb#\circleddash# \ensuremath{\circleddash}
+
+\verb#\clubsuit# \ensuremath{\clubsuit}
+
+\verb#\complement# \ensuremath{\complement}
+
+\verb#\cong# \ensuremath{\cong}
+
+\verb#\coprod# \ensuremath{\coprod}
+
+\verb#\cup# \ensuremath{\cup}
+
+\verb#\curlyeqprec# \ensuremath{\curlyeqprec}
+
+\verb#\curlyeqsucc# \ensuremath{\curlyeqsucc}
+
+\verb#\curlyvee# \ensuremath{\curlyvee}
+
+\verb#\curlywedge# \ensuremath{\curlywedge}
+
+\verb#\curvearrowleft# \ensuremath{\curvearrowleft}
+
+\verb#\curvearrowright# \ensuremath{\curvearrowright}
+
+\verb#\dagger# \ensuremath{\dagger}
+
+\verb#\daleth# \ensuremath{\daleth}
+
+\verb#\dashleftarrow# \ensuremath{\dashleftarrow}
+
+\verb#\dashrightarrow# \ensuremath{\dashrightarrow}
+
+\verb#\dashv# \ensuremath{\dashv}
+
+\verb#\ddagger# \ensuremath{\ddagger}
+
+\verb#\ddots# \ensuremath{\ddots}
+
+\verb#\delta# \ensuremath{\delta}
+
+\verb#\diagdown# \ensuremath{\diagdown}
+
+\verb#\diagup# \ensuremath{\diagup}
+
+\verb#\diamond# \ensuremath{\diamond}
+
+\verb#\diamondsuit# \ensuremath{\diamondsuit}
+
+\verb#\digamma# \ensuremath{\digamma}
+
+\verb#\div# \ensuremath{\div}
+
+\verb#\divideontimes# \ensuremath{\divideontimes}
+
+\verb#\doteq# \ensuremath{\doteq}
+
+\verb#\doteqdot# \ensuremath{\doteqdot}
+
+\verb#\dotplus# \ensuremath{\dotplus}
+
+\verb#\doublebarwedge# \ensuremath{\doublebarwedge}
+
+\verb#\downarrow# \ensuremath{\downarrow}
+
+\verb#\downdownarrows# \ensuremath{\downdownarrows}
+
+\verb#\downharpoonleft# \ensuremath{\downharpoonleft}
+
+\verb#\downharpoonright# \ensuremath{\downharpoonright}
+
+\verb#\ell# \ensuremath{\ell}
+
+\verb#\emptyset# \ensuremath{\emptyset}
+
+\verb#\epsilon# \ensuremath{\epsilon}
+
+\verb#\eqcirc# \ensuremath{\eqcirc}
+
+\verb#\eqslantgtr# \ensuremath{\eqslantgtr}
+
+\verb#\eqslantless# \ensuremath{\eqslantless}
+
+\verb#\equiv# \ensuremath{\equiv}
+
+\verb#\eta# \ensuremath{\eta}
+
+\verb#\eth# \ensuremath{\eth}
+
+\verb#\exists# \ensuremath{\exists}
+
+\verb#\fallingdotseq# \ensuremath{\fallingdotseq}
+
+\verb#\flat# \ensuremath{\flat}
+
+\verb#\forall# \ensuremath{\forall}
+
+\verb#\frown# \ensuremath{\frown}
+
+\verb#\gamma# \ensuremath{\gamma}
+
+\verb#\geq# \ensuremath{\geq}
+
+\verb#\geqq# \ensuremath{\geqq}
+
+\verb#\geqslant# \ensuremath{\geqslant}
+
+\verb#\gg# \ensuremath{\gg}
+
+\verb#\ggg# \ensuremath{\ggg}
+
+\verb#\gimel# \ensuremath{\gimel}
+
+\verb#\gnapprox# \ensuremath{\gnapprox}
+
+\verb#\gneq# \ensuremath{\gneq}
+
+\verb#\gneqq# \ensuremath{\gneqq}
+
+\verb#\gnsim# \ensuremath{\gnsim}
+
+\verb#\gtrapprox# \ensuremath{\gtrapprox}
+
+\verb#\gtrdot# \ensuremath{\gtrdot}
+
+\verb#\gtreqless# \ensuremath{\gtreqless}
+
+\verb#\gtreqqless# \ensuremath{\gtreqqless}
+
+\verb#\gtrless# \ensuremath{\gtrless}
+
+\verb#\gtrsim# \ensuremath{\gtrsim}
+
+\verb#\gvertneqq# \ensuremath{\gvertneqq}
+
+\verb#\hbar# \ensuremath{\hbar}
+
+\verb#\heartsuit# \ensuremath{\heartsuit}
+
+\verb#\hookleftarrow# \ensuremath{\hookleftarrow}
+
+\verb#\hookrightarrow# \ensuremath{\hookrightarrow}
+
+\verb#\hslash# \ensuremath{\hslash}
+
+\verb#\iiiint# \ensuremath{\iiiint}
+
+\verb#\iiint# \ensuremath{\iiint}
+
+\verb#\iint# \ensuremath{\iint}
+
+\verb#\imath# \ensuremath{\imath}
+
+\verb#\in# \ensuremath{\in}
+
+\verb#\infty# \ensuremath{\infty}
+
+\verb#\int# \ensuremath{\int}
+
+\verb#\intercal# \ensuremath{\intercal}
+
+\verb#\iota# \ensuremath{\iota}
+
+\verb#\jmath# \ensuremath{\jmath}
+
+\verb#\kappa# \ensuremath{\kappa}
+
+\verb#\lambda# \ensuremath{\lambda}
+
+\verb#\langle# \ensuremath{\langle}
+
+\verb#\lceil# \ensuremath{\lceil}
+
+\verb#\ldots# \ensuremath{\ldots}
+
+\verb#\leadsto# \ensuremath{\leadsto}
+
+\verb#\leftarrow# \ensuremath{\leftarrow}
+
+\verb#\leftarrowtail# \ensuremath{\leftarrowtail}
+
+\verb#\leftharpoondown# \ensuremath{\leftharpoondown}
+
+\verb#\leftharpoonup# \ensuremath{\leftharpoonup}
+
+\verb#\leftleftarrows# \ensuremath{\leftleftarrows}
+
+\verb#\leftrightarrow# \ensuremath{\leftrightarrow}
+
+\verb#\leftrightarrows# \ensuremath{\leftrightarrows}
+
+\verb#\leftrightharpoons# \ensuremath{\leftrightharpoons}
+
+\verb#\leftrightsquigarrow# \ensuremath{\leftrightsquigarrow}
+
+\verb#\leftthreetimes# \ensuremath{\leftthreetimes}
+
+\verb#\leq# \ensuremath{\leq}
+
+\verb#\leqq# \ensuremath{\leqq}
+
+\verb#\leqslant# \ensuremath{\leqslant}
+
+\verb#\lessapprox# \ensuremath{\lessapprox}
+
+\verb#\lessdot# \ensuremath{\lessdot}
+
+\verb#\lesseqgtr# \ensuremath{\lesseqgtr}
+
+\verb#\lessgtr# \ensuremath{\lessgtr}
+
+\verb#\lesssim# \ensuremath{\lesssim}
+
+\verb#\lfloor# \ensuremath{\lfloor}
+
+\verb#\lhd# \ensuremath{\lhd}
+
+\verb#\ll# \ensuremath{\ll}
+
+\verb#\llcorner# \ensuremath{\llcorner}
+
+\verb#\lll# \ensuremath{\lll}
+
+\verb#\lnapprox# \ensuremath{\lnapprox}
+
+\verb#\lneq# \ensuremath{\lneq}
+
+\verb#\lneqq# \ensuremath{\lneqq}
+
+\verb#\lnsim# \ensuremath{\lnsim}
+
+\verb#\longleftarrow# \ensuremath{\longleftarrow}
+
+\verb#\longleftrightarrow# \ensuremath{\longleftrightarrow}
+
+\verb#\longmapsto# \ensuremath{\longmapsto}
+
+\verb#\longrightarrow# \ensuremath{\longrightarrow}
+
+\verb#\looparrowleft# \ensuremath{\looparrowleft}
+
+\verb#\looparrowright# \ensuremath{\looparrowright}
+
+\verb#\lozenge# \ensuremath{\lozenge}
+
+\verb#\lrcorner# \ensuremath{\lrcorner}
+
+\verb#\ltimes# \ensuremath{\ltimes}
+
+\verb#\lvertneqq# \ensuremath{\lvertneqq}
+
+\verb#\mapsto# \ensuremath{\mapsto}
+
+\verb#\measuredangle# \ensuremath{\measuredangle}
+
+\verb#\mho# \ensuremath{\mho}
+
+\verb#\mid# \ensuremath{\mid}
+
+\verb#\models# \ensuremath{\models}
+
+\verb#\mp# \ensuremath{\mp}
+
+\verb#\mu# \ensuremath{\mu}
+
+\verb#\multimap# \ensuremath{\multimap}
+
+\verb#\nLeftarrow# \ensuremath{\nLeftarrow}
+
+\verb#\nLeftrightarrow# \ensuremath{\nLeftrightarrow}
+
+\verb#\nRightarrow# \ensuremath{\nRightarrow}
+
+\verb#\nVDash# \ensuremath{\nVDash}
+
+\verb#\nabla# \ensuremath{\nabla}
+
+\verb#\natural# \ensuremath{\natural}
+
+\verb#\ncong# \ensuremath{\ncong}
+
+\verb#\nearrow# \ensuremath{\nearrow}
+
+\verb#\neq# \ensuremath{\neq}
+
+\verb#\nexists# \ensuremath{\nexists}
+
+\verb#\ngeq# \ensuremath{\ngeq}
+
+\verb#\ngeqq# \ensuremath{\ngeqq}
+
+\verb#\ngeqslant# \ensuremath{\ngeqslant}
+
+\verb#\ngtr# \ensuremath{\ngtr}
+
+\verb#\ni# \ensuremath{\ni}
+
+\verb#\nleftarrow# \ensuremath{\nleftarrow}
+
+\verb#\nleftrightarrow# \ensuremath{\nleftrightarrow}
+
+\verb#\nleq# \ensuremath{\nleq}
+
+\verb#\nleqq# \ensuremath{\nleqq}
+
+\verb#\nleqslant# \ensuremath{\nleqslant}
+
+\verb#\nless# \ensuremath{\nless}
+
+\verb#\nmid# \ensuremath{\nmid}
+
+\verb#\notin# \ensuremath{\notin}
+
+\verb#\nparallel# \ensuremath{\nparallel}
+
+\verb#\nprec# \ensuremath{\nprec}
+
+\verb#\npreceq# \ensuremath{\npreceq}
+
+\verb#\nrightarrow# \ensuremath{\nrightarrow}
+
+\verb#\nshortmid# \ensuremath{\nshortmid}
+
+\verb#\nshortparallel# \ensuremath{\nshortparallel}
+
+\verb#\nsim# \ensuremath{\nsim}
+
+\verb#\nsubseteq# \ensuremath{\nsubseteq}
+
+\verb#\nsubseteqq# \ensuremath{\nsubseteqq}
+
+\verb#\nsucc# \ensuremath{\nsucc}
+
+\verb#\nsucceq# \ensuremath{\nsucceq}
+
+\verb#\nsupseteq# \ensuremath{\nsupseteq}
+
+\verb#\nsupseteqq# \ensuremath{\nsupseteqq}
+
+\verb#\ntriangleleft# \ensuremath{\ntriangleleft}
+
+\verb#\ntrianglelefteq# \ensuremath{\ntrianglelefteq}
+
+\verb#\ntriangleright# \ensuremath{\ntriangleright}
+
+\verb#\ntrianglerighteq# \ensuremath{\ntrianglerighteq}
+
+\verb#\nu# \ensuremath{\nu}
+
+\verb#\nvDash# \ensuremath{\nvDash}
+
+\verb#\nvdash# \ensuremath{\nvdash}
+
+\verb#\nwarrow# \ensuremath{\nwarrow}
+
+\verb#\odot# \ensuremath{\odot}
+
+\verb#\oint# \ensuremath{\oint}
+
+\verb#\omega# \ensuremath{\omega}
+
+\verb#\ominus# \ensuremath{\ominus}
+
+\verb#\oplus# \ensuremath{\oplus}
+
+\verb#\oslash# \ensuremath{\oslash}
+
+\verb#\otimes# \ensuremath{\otimes}
+
+\verb#\parallel# \ensuremath{\parallel}
+
+\verb#\partial# \ensuremath{\partial}
+
+\verb#\perp# \ensuremath{\perp}
+
+\verb#\phi# \ensuremath{\phi}
+
+\verb#\pi# \ensuremath{\pi}
+
+\verb#\pitchfork# \ensuremath{\pitchfork}
+
+\verb#\pm# \ensuremath{\pm}
+
+\verb#\prec# \ensuremath{\prec}
+
+\verb#\precapprox# \ensuremath{\precapprox}
+
+\verb#\preccurlyeq# \ensuremath{\preccurlyeq}
+
+\verb#\preceq# \ensuremath{\preceq}
+
+\verb#\precnapprox# \ensuremath{\precnapprox}
+
+\verb#\precnsim# \ensuremath{\precnsim}
+
+\verb#\precsim# \ensuremath{\precsim}
+
+\verb#\prime# \ensuremath{\prime}
+
+\verb#\prod# \ensuremath{\prod}
+
+\verb#\propto# \ensuremath{\propto}
+
+\verb#\psi# \ensuremath{\psi}
+
+\verb#\rangle# \ensuremath{\rangle}
+
+\verb#\rceil# \ensuremath{\rceil}
+
+\verb#\rfloor# \ensuremath{\rfloor}
+
+\verb#\rhd# \ensuremath{\rhd}
+
+\verb#\rho# \ensuremath{\rho}
+
+\verb#\rightarrow# \ensuremath{\rightarrow}
+
+\verb#\rightarrowtail# \ensuremath{\rightarrowtail}
+
+\verb#\rightharpoondown# \ensuremath{\rightharpoondown}
+
+\verb#\rightharpoonup# \ensuremath{\rightharpoonup}
+
+\verb#\rightleftarrows# \ensuremath{\rightleftarrows}
+
+\verb#\rightleftharpoons# \ensuremath{\rightleftharpoons}
+
+\verb#\rightrightarrows# \ensuremath{\rightrightarrows}
+
+\verb#\rightsquigarrow# \ensuremath{\rightsquigarrow}
+
+\verb#\rightthreetimes# \ensuremath{\rightthreetimes}
+
+\verb#\risingdotseq# \ensuremath{\risingdotseq}
+
+\verb#\rtimes# \ensuremath{\rtimes}
+
+\verb#\searrow# \ensuremath{\searrow}
+
+\verb#\setminus# \ensuremath{\setminus}
+
+\verb#\sharp# \ensuremath{\sharp}
+
+\verb#\shortmid# \ensuremath{\shortmid}
+
+\verb#\shortparallel# \ensuremath{\shortparallel}
+
+\verb#\sigma# \ensuremath{\sigma}
+
+\verb#\sim# \ensuremath{\sim}
+
+\verb#\simeq# \ensuremath{\simeq}
+
+\verb#\smallfrown# \ensuremath{\smallfrown}
+
+\verb#\smallsmile# \ensuremath{\smallsmile}
+
+\verb#\smile# \ensuremath{\smile}
+
+\verb#\spadesuit# \ensuremath{\spadesuit}
+
+\verb#\sphericalangle# \ensuremath{\sphericalangle}
+
+\verb#\sqcap# \ensuremath{\sqcap}
+
+\verb#\sqcup# \ensuremath{\sqcup}
+
+\verb#\sqsubset# \ensuremath{\sqsubset}
+
+\verb#\sqsubseteq# \ensuremath{\sqsubseteq}
+
+\verb#\sqsupset# \ensuremath{\sqsupset}
+
+\verb#\sqsupseteq# \ensuremath{\sqsupseteq}
+
+\verb#\square# \ensuremath{\square}
+
+\verb#\star# \ensuremath{\star}
+
+\verb#\subset# \ensuremath{\subset}
+
+\verb#\subseteq# \ensuremath{\subseteq}
+
+\verb#\subseteqq# \ensuremath{\subseteqq}
+
+\verb#\subsetneq# \ensuremath{\subsetneq}
+
+\verb#\subsetneqq# \ensuremath{\subsetneqq}
+
+\verb#\succ# \ensuremath{\succ}
+
+\verb#\succapprox# \ensuremath{\succapprox}
+
+\verb#\succcurlyeq# \ensuremath{\succcurlyeq}
+
+\verb#\succeq# \ensuremath{\succeq}
+
+\verb#\succnapprox# \ensuremath{\succnapprox}
+
+\verb#\succnsim# \ensuremath{\succnsim}
+
+\verb#\succsim# \ensuremath{\succsim}
+
+\verb#\sum# \ensuremath{\sum}
+
+\verb#\supset# \ensuremath{\supset}
+
+\verb#\supseteq# \ensuremath{\supseteq}
+
+\verb#\supseteqq# \ensuremath{\supseteqq}
+
+\verb#\supsetneq# \ensuremath{\supsetneq}
+
+\verb#\supsetneqq# \ensuremath{\supsetneqq}
+
+\verb#\surd# \ensuremath{\surd}
+
+\verb#\swarrow# \ensuremath{\swarrow}
+
+\verb#\tau# \ensuremath{\tau}
+
+\verb#\therefore# \ensuremath{\therefore}
+
+\verb#\theta# \ensuremath{\theta}
+
+\verb#\thickapprox# \ensuremath{\thickapprox}
+
+\verb#\thicksim# \ensuremath{\thicksim}
+
+\verb#\times# \ensuremath{\times}
+
+\verb#\top# \ensuremath{\top}
+
+\verb#\triangle# \ensuremath{\triangle}
+
+\verb#\triangledown# \ensuremath{\triangledown}
+
+\verb#\triangleleft# \ensuremath{\triangleleft}
+
+\verb#\trianglelefteq# \ensuremath{\trianglelefteq}
+
+\verb#\triangleq# \ensuremath{\triangleq}
+
+\verb#\triangleright# \ensuremath{\triangleright}
+
+\verb#\trianglerighteq# \ensuremath{\trianglerighteq}
+
+\verb#\twoheadleftarrow# \ensuremath{\twoheadleftarrow}
+
+\verb#\twoheadrightarrow# \ensuremath{\twoheadrightarrow}
+
+\verb#\ulcorner# \ensuremath{\ulcorner}
+
+\verb#\unlhd# \ensuremath{\unlhd}
+
+\verb#\unrhd# \ensuremath{\unrhd}
+
+\verb#\uparrow# \ensuremath{\uparrow}
+
+\verb#\updownarrow# \ensuremath{\updownarrow}
+
+\verb#\upharpoonleft# \ensuremath{\upharpoonleft}
+
+\verb#\upharpoonright# \ensuremath{\upharpoonright}
+
+\verb#\uplus# \ensuremath{\uplus}
+
+\verb#\upsilon# \ensuremath{\upsilon}
+
+\verb#\upuparrows# \ensuremath{\upuparrows}
+
+\verb#\urcorner# \ensuremath{\urcorner}
+
+\verb#\vDash# \ensuremath{\vDash}
+
+\verb#\varepsilon# \ensuremath{\varepsilon}
+
+\verb#\varkappa# \ensuremath{\varkappa}
+
+\verb#\varnothing# \ensuremath{\varnothing}
+
+\verb#\varphi# \ensuremath{\varphi}
+
+\verb#\varpi# \ensuremath{\varpi}
+
+\verb#\varpropto# \ensuremath{\varpropto}
+
+\verb#\varrho# \ensuremath{\varrho}
+
+\verb#\varsigma# \ensuremath{\varsigma}
+
+\verb#\varsubsetneq# \ensuremath{\varsubsetneq}
+
+\verb#\varsubsetneqq# \ensuremath{\varsubsetneqq}
+
+\verb#\varsupsetneq# \ensuremath{\varsupsetneq}
+
+\verb#\varsupsetneqq# \ensuremath{\varsupsetneqq}
+
+\verb#\vartheta# \ensuremath{\vartheta}
+
+\verb#\vartriangle# \ensuremath{\vartriangle}
+
+\verb#\vartriangleleft# \ensuremath{\vartriangleleft}
+
+\verb#\vartriangleright# \ensuremath{\vartriangleright}
+
+\verb#\vdash# \ensuremath{\vdash}
+
+\verb#\vdots# \ensuremath{\vdots}
+
+\verb#\vee# \ensuremath{\vee}
+
+\verb#\veebar# \ensuremath{\veebar}
+
+\verb#\vert# \ensuremath{\vert}
+
+\verb#\wedge# \ensuremath{\wedge}
+
+\verb#\wp# \ensuremath{\wp}
+
+\verb#\wr# \ensuremath{\wr}
+
+\verb#\xi# \ensuremath{\xi}
+
+\verb#\zeta# \ensuremath{\zeta}
+
+\end{multicols}
+
+}{
+\newpage
+\section{New in v0.4.0}
+
+This release adds diagram and plotting blocks, HTML output, CJK support, readable section aliases, and editor tooling.
+
+\subsection{Diagram and plotting blocks}
+
+In addition to the Graphviz blocks (\verb#.digraph#, \verb#.graph#), four new special blocks render their contents to an image which is then included like any other figure:
+
+\begin{itemize}
+\item[\textbf{.gnuplot}]  Runs the block as a \emph{gnuplot} script and includes the resulting plot. A \verb#jpeg# terminal and an output file are set for you, so the block only needs the plotting commands.
+\item[\textbf{.mermaid}]  Renders the block with the \emph{mermaid} command line tool \verb#mmdc#.
+\item[\textbf{.ditaa}]  Renders an ASCII-art diagram with \emph{ditaa}. Requires a Java runtime and \verb#ditaa.jar#.
+\item[\textbf{.plantuml}]  Renders a UML diagram with \emph{PlantUML}. The block is wrapped in \verb#@startuml# / \verb#@enduml# automatically. Requires a Java runtime and \verb#plantuml.jar#.
+\end{itemize}
+\begin{advise}
+\item Graphviz diagrams are now rendered as \emph{JPEG} rather than PDF.
+\end{advise}
+The paths to these tools can be set on the command line with \verb#--gnuplot#, \verb#--mmdc#, \verb#--java#, \verb#--ditaa# and \verb#--plantuml#.
+
+\begin{lstlisting}
+.gnuplot
+    plot sin(x)\end{lstlisting}
+\begin{lstlisting}
+.mermaid
+    graph TD; A-->B; A-->C;\end{lstlisting}
+\subsection{HTML output}
+
+Pass \verb#--type=html# (or \verb#-t html#) to build an HTML version of the document instead of a PDF. The document is compiled with \emph{latexmk} and then converted to HTML with \emph{lwarp}. Four declarations tune the HTML output:
+
+\begin{itemize}
+\item[\textbf{@filedepth}]  How deep the document is split into separate HTML files.
+\item[\textbf{@sidetocdepth}]  The depth of the side table of contents.
+\item[\textbf{@nofilesectionnames}]  Do not use section names when naming HTML files.
+\item[\textbf{@css}]  The name of a custom stylesheet for the generated HTML.
+\end{itemize}
+\subsection{CJK / Chinese support}
+
+Add \verb#@cjk# to a document to enable Chinese / CJK typesetting. The document is then built with \emph{XeLaTeX} using the \verb#ctex# package. Fonts are selected through an \verb#iftex# / \verb#fontspec# mechanism, so with XeLaTeX (or LuaLaTeX) you can choose system fonts from \verb#@preamble#.
+
+\begin{lstlisting}
+@cjk
+
+@title
+    My Chinese Document
+
+.   Once @cjk is set you can write Chinese text directly in
+    your paragraphs and it will be typeset with ctex.\end{lstlisting}
+\subsubsection{ Setting CJK fonts}
+
+By default \verb#ctex# picks a font for you, but you will usually want to choose one explicitly. Since \verb#@preamble# content is inserted after \verb#fontspec#/\verb#ctex# are loaded, you can use \verb#ctex#'s own font commands there: \verb#\setCJKmainfont# for body text, \verb#\setCJKsansfont# for sans-serif, and \verb#\setCJKmonofont# for monospaced (verbatim/code) text. Any font family installed on your system (\verb#fc-list :lang=zh# will show what is available) works.
+
+\begin{lstlisting}
+@cjk
+
+@preamble
+    \setCJKmainfont{Noto Serif CJK SC}
+    \setCJKsansfont{Noto Sans CJK SC}
+    \setCJKmonofont{Noto Sans Mono CJK SC}
+
+@title
+    My Chinese Document
+
+.   Paragraphs are typeset with the main CJK font set above.\end{lstlisting}
+\begin{advise}
+\item \verb#@cjk# always builds with XeLaTeX, never pdflatex, since \verb#fontspec# (and therefore \verb#ctex#'s font commands) require it. If the chosen font is not installed, XeLaTeX will report a "Font \ensuremath{\dots} not found" error rather than silently falling back to another font.
+\end{advise}
+\subsection{Section aliases}
+
+The heading markers now have readable, word-style aliases:
+
+\begin{itemize}
+\item[\textbf{.part}]  Same as \verb#!!!#.
+\item[\textbf{.chapter}]  Same as \verb#!!#.
+\item[\textbf{.section}]  Same as \verb#=#.
+\item[\textbf{.subsection}]  Same as \verb#==#.
+\item[\textbf{.subsubsection}]  Same as \verb#===#.
+\end{itemize}
+\subsection{Editor support}
+
+A \emph{tree-sitter} grammar for Simplex now lives in \verb#tree-sitter-simplex/#, and an Emacs major mode \verb#simplex-ts-mode# (in \verb#emacs/#) provides syntax highlighting, imenu navigation and format-preserving indentation for \verb#.simplex# files. A \emph{Nix} flake is also provided so the whole toolchain can be built reproducibly with \verb#nix build#.
+
+\newpage
+\section{Command Line Usage}
+
+When invoking \verb#simplex# in a terminal, it will automatically process all \verb#*.simplex# files in the current working directory.
+
+You can use the \verb#-w# switch to have simplex watch your directory for changes and automatically processing your files as you edit and save them.
+
+\begin{verbatim}
+simplex [options] [files...]
+
+  -h        --help              Print this help text.
+  -V        --version           Print version information.
+  -v        --verbose           Verbose output.
+  -d        --dry-run           Dry run (do not create any files).
+  -n        --no-clean          Do not clean up after building.
+  -p        --print             Print processed tex to stdout.
+  -c        --crop              Crops the document so that no margin
+                                are left.
+  -f        --force             Forces the creation of output files.
+  -t , -T   --type=             Specify type of output (pdf, png,
+                                tex, html)
+  -x        --pdflatex=         Path to `pdflatex' executable
+  -k        --pdfcrop=          Path to `pdfcrop'
+  -z        --graphviz=         Path to `dot' (graphviz)
+  -g        --gnuplot=          Path to `gnuplot'
+  -m        --convert=          Path to `convert' (ImageMagick)
+            --java=             Path to `java'
+            --mmdc=             Path to `mmdc' (mermaid)
+            --ditaa=            Path to ditaa.jar
+            --plantuml=         Path to plantuml.jar
+  -w[]      --watch[=]          Watch files or folder (optionally
+                                amount of time in ms)
+  -3        --three-times       Execute `pdflatex' three times instead
+                                of the default two times.
+  -s[]      --symbols[=]        Show a list of symboles known to
+                                simplex.
+            --density=, --dpi=  For output type `png' only,
+                                specifies dpi.
+            --quality=          For output type `png' only,
+                                specifies quality.\end{verbatim}
+\newpage
+\section{Installation}
+
+Installation is pretty much straight forward. \verb#simplex# is known to work with the Haskell Platform 2012.2.0.0 and 2012.4.0.0. The Haskell Platform 2012.2.0.0 is also the one included in the most recent Debian distribution (Debian 7.0 "Wheezy" at the time of this writing). \\  \ensuremath{\longrightarrow} \url{http://haskell.org/platform}
+
+If TeX Live is already installed than all you have to do is to install simplex via cabal install, as simplex is available as a package on hackage: \\  \ensuremath{\longrightarrow} \verb#cabal install simplex#.
+
+\subsection{Ubuntu / Debian}
+
+In order to install simplex you need to install the Haskell Platform, which can be done via \\  \ensuremath{\longrightarrow} \verb#apt-get install haskell-platform#
+
+Furthermore you should install TeX Live (or another LaTeX distribution which provides \verb#pdflatex#): \\  \ensuremath{\longrightarrow} \verb#apt-get install texlive texlive-latex-extra texlive-math-extra#
+
+If you want to use graphviz graphs within your simplex documents, you should also install graphviz: \\  \ensuremath{\longrightarrow} \verb#apt-get install graphviz#
+
+Finally: \\  \ensuremath{\longrightarrow} \verb#cabal install simplex#
+
+If the \verb#simplex# executable is not on your path, you might want to add \\ \verb#$HOME/.cabal/bin# to your \verb#$PATH#. \\ to your \verb#PATH#.
+
+\subsection{Mac OS X}
+
+You have to have a LaTeX distribution installed in your Mac OS, such as TeX Live. If you do not, there is an excellent package named \emph{MacTeX} available at the TeX Users Groups Website: \\  \ensuremath{\longrightarrow} \url{http://www.tug.org/mactex/}.
+
+You should also install \verb#graphviz# and \verb#ImageMagick#, both of which are available via brew -- a simple package manager for OS X: \\  \ensuremath{\longrightarrow} \verb#brew install graphviz# \\  \ensuremath{\longrightarrow} \verb#brew install imagemagick#
+
+Finally: \\  \ensuremath{\longrightarrow} \verb#cabal install simplex#
+
+If the \verb#simplex# executable is not on your path, you might want to add \\ \verb#$HOME/Library/Haskell/bin# \\ to your \verb#PATH#.
+
+\newpage
+\subsection{Windows}
+
+In theory it should suffice to have the Haskell Platform and TeX Live installed, but the installation of Simplex will most probably pull in some newer versions of certain Haskell packages which might require a Unix Toolchain on your computer. \emph{Cygwin} is an excellent choice: \\  \ensuremath{\longrightarrow} \url{http://cygwin.com/install.html}
+
+TeX Live is also availbe for Windows. The easiest way to install it is probably the network installer. Inside \verb#install-tl.zip# there is a batch file (\verb#*.bat#) which will download and install all the necessary LaTeX packages to your system: \\  \ensuremath{\longrightarrow} \url{http://www.tug.org/texlive/acquire-netinstall.html}
+
+Finally (in a cygwin terminal): \\  \ensuremath{\longrightarrow} \verb#cabal install simplex#
+
+The \verb#simplex# executable should be on your path now, both in cygwin terminals as well as in ordinary dos prompts, as the Haskell Platform will have added the necessary directories to your \verb#PATH# already.
+
+
+}
+\end{document}

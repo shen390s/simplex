@@ -19,7 +19,6 @@ import System.Directory
 import System.Exit
 import System.IO
 import System.Process
-import GHC.IO.Encoding (mkTextEncoding)
 
 --  common tex units
 
@@ -37,13 +36,11 @@ s ~= rx = isJust (matchRegex (mkRegex rx) s)
 s ~~ rx = matchRegex (mkRegex rx) s
 
 (^=) :: String -> String -> Bool
-s ^= [] = True
+_s ^= [] = True
 (s:ss) ^= (x:xs)
     | s == x = ss ^= xs
 _ ^= _ = False
 
-endsWith s xs = take (length s') (reverse xs) == s'
-    where s' = reverse s
 
 --  control flow
 
@@ -60,7 +57,7 @@ ifElse _    _ y = y
 -- | like @tail@, but returns the empty list for the empty list.
 tail' :: [a] -> [a]
 tail' [] = []
-tail' xs = tail xs
+tail' (_:xs) = xs
 
 -- | same as `tail' . tail'`
 tail'' :: [a] -> [a]
@@ -101,7 +98,7 @@ exec _ cmd args = do
     r <- try $ readProcessRobust cmd args
     return $ either (\e -> Left (127, show (e :: IOException))) handle r
         where
-            handle (ExitFailure 127, out, err) = Left  (127, cmd ++ ": command not found")
+            handle (ExitFailure 127, _out, _err) = Left  (127, cmd ++ ": command not found")
             handle (ExitFailure exc, out, err) = Left  (exc, out ++ err)
             handle (ExitSuccess,     out, err) = Right $ out ++ err
 

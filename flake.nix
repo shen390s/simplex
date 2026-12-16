@@ -25,19 +25,7 @@
 
         # callCabal2nix reads simplex.cabal directly, so dependencies stay
         # in sync with the cabal file automatically.
-        simplexUnwrapped = pkgs.haskell.lib.overrideCabal
-          (haskellPackages.callCabal2nix "simplex" ./. { })
-          (_: {
-            # The sources target an old mtl where Control.Monad.Cont
-            # re-exported liftIO. Modern GHC/mtl no longer does, so bring
-            # liftIO into scope explicitly without touching the tracked source.
-            postPatch = ''
-              substituteInPlace src/simplex.hs \
-                --replace 'import Control.Monad.Cont' \
-                          'import Control.Monad.Cont
-import Control.Monad.IO.Class (liftIO)'
-            '';
-          });
+        simplexUnwrapped = haskellPackages.callCabal2nix "simplex" ./. { };
 
         # Wrap the binary so its runtime tools are always on PATH,
         # regardless of the user's environment.
@@ -86,6 +74,18 @@ import Control.Monad.IO.Class (liftIO)'
             cabal-install
             ghc
           ] ++ runtimeDeps ++ [ pkgs.tree-sitter ];
+        };
+
+        # Lightweight shell for CI and quick test runs: the toolchain and
+        # Haskell dependencies only.  The tests cover the pure pipeline, so
+        # the large runtime tools (texlive, graphviz, ...) are not needed.
+        devShells.ci = haskellPackages.shellFor {
+          packages = _: [ simplexUnwrapped ];
+          nativeBuildInputs = [
+            haskellPackages.cabal-install
+            haskellPackages.ghc
+            pkgs.tree-sitter
+          ];
         };
       });
 }

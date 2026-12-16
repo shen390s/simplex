@@ -1,6 +1,6 @@
 {-# LANGUAGE Haskell2010 #-}
 
-module Simplex.ToTeX (toTeX, docProps) where
+module Simplex.ToTeX (toTeX, docProps, warnings) where
 
 import Simplex.Parser
 import Simplex.Config
@@ -9,15 +9,12 @@ import Simplex.Table
 import Simplex.EscapeTeX
 
 import Data.List (intersperse, nubBy)
-import Data.List.Split
-import Data.Char
 import Data.Maybe
 
 import Text.Regex
 import Text.Printf
 
 import Prelude hiding (lex)
-import Debug.Trace
 
 validUnit = mkRegex (printf "^%s( +plus +%s +minus +%s)? *$" unit unit unit)
     where unit = "([0-9]+(\\.[0-9]+)?|\\.[0-9]+)(" ++ concat (intersperse "|" units) ++ ")"
@@ -37,7 +34,7 @@ gatherDimensions decl = case decl of
     (("margin-right", v) : xs)  -> ("right="  ++ v) : gatherDimensions xs
     (("margin-top", v) : xs)    -> ("top="    ++ v) : gatherDimensions xs
     (("margin-bottom", v) : xs) -> ("bottom=" ++ v) : gatherDimensions xs
-    (("margins", v) : xs)       -> zipWith (++) ["top=", "right=", "bottom=", "left="] $ words v
+    (("margins", v) : _xs)       -> zipWith (++) ["top=", "right=", "bottom=", "left="] $ words v
     (_ : xs)                    -> gatherDimensions xs
     []                          -> []
 
@@ -48,7 +45,7 @@ makeDimensions p
             dim = nubBy (\a b -> pref a == pref b ) $ gatherDimensions p
             pref = fst . break (== '=')
 
-makeFancyHeader p = ""
+makeFancyHeader _p = ""
 
 itemsToTeX :: [Items] -> String
 itemsToTeX = concatMap f
@@ -75,7 +72,21 @@ documentClass cfg props
 
           : "]{" : articleType props : ["}\n"]
 
-docProps doc@(Document blocks props) = props
+docProps _doc@(Document _blocks props) = props
+
+-- | Names of blocks and commands that 'toTeX' renders as red "Unknown ..."
+-- text in the output.  Used to warn on stderr.
+warnings :: Document -> [String]
+warnings (Document blocks _) = concatMap f blocks
+    where
+        f (BAny "%" _) = []
+        f (BAny t _) = ["unknown block: " ++ t]
+        f (BCommand c args)
+            | isJust (lookup c knownLengths) && not (null args) = []
+            | c `elem` knownCommands = []
+            | isJust (lookup c specialCommands) = []
+            | otherwise = ["unknown command: " ++ c]
+        f _ = []
 
 toTeX cfg doc@(Document blocks props) = concat $ preamble $ toTeX' cfg' $ blocks
     where
@@ -93,7 +104,7 @@ toTeX cfg doc@(Document blocks props) = concat $ preamble $ toTeX' cfg' $ blocks
           : "\\fi\n"
           : maybe
                  ""
-                 (\x -> "\\usepackage[heading = true ]{ctex}\n") 
+                 (\_x -> "\\usepackage[heading = true ]{ctex}\n") 
                  (lookup "cjk" props)
           : "\\usepackage[\n"
           : "latexmk\n"
@@ -108,7 +119,7 @@ toTeX cfg doc@(Document blocks props) = concat $ preamble $ toTeX' cfg' $ blocks
                (lookup "sidetocdepth" props)
           : maybe
                ""
-               (\x -> "\\boolfalse{FileSectionNames}\n")
+               (\_x -> "\\boolfalse{FileSectionNames}\n")
                (lookup "nofilesectionnames" props)
           : maybe
                ""
@@ -238,7 +249,7 @@ toTeX cfg doc@(Document blocks props) = concat $ preamble $ toTeX' cfg' $ blocks
 
           : maybe
                 "\\newcommand{\\setkomavar}[2]{} %% FIXME: later\n"
-                (\x -> "")
+                (\_x -> "")
                 (lookup "letter" props)
           : maybe
                 ""
@@ -437,7 +448,7 @@ toTeX' opt (BAny "%" _ : xs)
     = toTeX' opt xs
 
 -- maybe report unknown BAny here
-toTeX' opt (BAny t s : xs)
+toTeX' opt (BAny t _s : xs)
     = "\\textcolor{red}{Unknown Block: " : escapeTeX "}\n\n" t : toTeX' opt xs
 
 toTeX' opt (BParagraph s : xs)
@@ -453,5 +464,8 @@ toTeX' opt (BCommand c args : xs)
     | otherwise = "\\textcolor{red}{Unknown Command: " : escapeTeX "}\n\n" c : toTeX' opt xs
         where c' = lookup c specialCommands
               r  = (fromJust c') opt args
+
+-- blocks the parser never produces today (BImport, a bare BItems Item)
+toTeX' opt (_ : xs) = toTeX' opt xs
 
 

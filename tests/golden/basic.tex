@@ -1,0 +1,75 @@
+\documentclass[a4paper]{article}
+\usepackage{iftex}
+\ifPDFTeX\usepackage{lmodern} % pdflatex or dvi latex
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\else
+\usepackage{fontspec} % XeLaTeX or LuaLaTeX
+\fi
+\usepackage[
+latexmk
+]{lwarp}
+\usepackage{fancyhdr}
+\usepackage{tabularx}
+\usepackage{amsmath}
+\usepackage{amsfonts}
+\usepackage{amssymb}
+\usepackage{stmaryrd}
+\usepackage{verbatim}
+\usepackage{listings}
+\usepackage{multicol}
+\usepackage[usenames,dvipsnames]{color}
+\usepackage[table]{xcolor}
+\usepackage{multirow}
+\usepackage{lastpage}
+\usepackage{graphicx}
+\usepackage[section]{placeins}
+\usepackage{float}
+\usepackage{lipsum}
+\usepackage[colorlinks,pdfpagelabels,pdfstartview=FitH,bookmarksopen=true,bookmarksnumbered=true,linkcolor=black,plainpages=false,hypertexnames=false,citecolor=black,urlcolor=black]{hyperref}
+\lstset{basicstyle=\small\ttfamily,flexiblecolumns=false,basewidth={0.5em,0.45em},numbers=left,numberstyle=\tiny,stepnumber=1,numbersep=5pt,keywordstyle=\slshape,literate={ö}{{\"o}}1
+{ä}{{\"a}}1{ü}{{\"u}}1{Ö}{{\"O}}1
+{Ä}{{\"ä}}1{Ü}{{\"ü}}1}
+\makeatletter
+\def\advise{\par\list\labeladvise
+{\advance\linewidth\@totalleftmargin
+\@totalleftmargin\z@
+\@listi
+\let\small\footnotesize \small\sffamily
+\parsep \z@ \@plus\z@ \@minus\z@
+\topsep6\p@ \@plus1\p@\@minus2\p@
+\def\makelabel##1{\hss\llap{##1}}}}
+\let\endadvise\endlist
+\def\advisespace{\hbox{}\qquad}
+\def\labeladvise{$\to$}
+\makeatother
+\setlength{\columnsep}{20pt}
+\setlength{\textfloatsep}{10pt plus 4pt minus 3pt}
+\setlength{\parskip}{1ex}
+\setlength{\parindent}{0cm}
+\newcommand{\setkomavar}[2]{} %% FIXME: later
+\date{\today}
+
+
+
+\begin{document}
+
+{
+\section*{Title}
+
+Some \emph{bold} text with a literal \_underscore and 50\% \& more.
+
+\subsection*{Sub}
+
+\begin{itemize}
+\item one
+\begin{itemize}
+\item nested
+\end{itemize}
+\item two
+\end{itemize}
+\begin{lstlisting}[language = python]
+print("hi")\end{lstlisting}
+
+}
+\end{document}

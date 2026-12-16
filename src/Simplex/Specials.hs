@@ -5,18 +5,12 @@ module Simplex.Specials (
         newSpec, Spec(..)
     ) where
 
-import Simplex.Config
-import Simplex.ConfigData
 import Simplex.CmdLineOpts
 import Simplex.Parser
 import Simplex.Util
 
-import System.Directory
 import System.Random
 
-import Data.Maybe
-import Data.List
-import Data.List.Split
 
 data Spec = Spec {
         sRemoveFiles :: [String]
@@ -125,7 +119,7 @@ mkGraphDot e file g opts spec c = do
     r <- exec (optVerbose opts) (optGraphviz opts) ["-Tjpeg", "-K" ++ e, file ++ ".dot", "-o" ++ file ++ ".jpeg"]
     return (spec', (either (const "") (const $ file ++ ".jpeg") r))  
 
-mkGraphGnuPlot e file g opts spec c = do
+mkGraphGnuPlot _e file _g opts spec c = do
     let spec' = if (optType opts == "html" )
                 then spec { sRemoveFiles = (file ++ ".gp") : sRemoveFiles spec }
                 else spec { sRemoveFiles = (file ++ ".jpeg") : (file ++ ".gp") : sRemoveFiles spec }
@@ -134,7 +128,7 @@ mkGraphGnuPlot e file g opts spec c = do
     r <- exec (optVerbose opts) (optGnuplot opts) [file ++ ".gp"]
     return (spec', (either (const "") (const $ file ++ ".jpeg") r))
 
-mkGraphMermaid e file g opts spec c = do
+mkGraphMermaid _e file _g opts spec c = do
   let spec' = if (optType opts == "html")
               then spec { sRemoveFiles = (file ++ ".mmd") : sRemoveFiles spec}
               else spec { sRemoveFiles = (file ++ ".png") : (file ++ ".mmd") : sRemoveFiles spec}
@@ -144,7 +138,7 @@ mkGraphMermaid e file g opts spec c = do
 
   return (spec', (either (const "") (const $ file ++ ".png") r))
 
-mkGraphDitaa e file g opts spec c = do
+mkGraphDitaa _e file _g opts spec c = do
   let spec' = if (optType opts == "html")
               then spec { sRemoveFiles = (file ++ ".ditaa") : sRemoveFiles spec}
               else spec { sRemoveFiles = (file ++ ".png") : (file ++ ".ditaa") : sRemoveFiles spec}
@@ -154,7 +148,7 @@ mkGraphDitaa e file g opts spec c = do
 
   return (spec', (either (const "") (const $ file ++ ".png") r))
 
-mkGraphPlantUML e file g opts spec c = do
+mkGraphPlantUML _e file _g opts spec c = do
   let spec' = if (optType opts == "html")
               then spec { sRemoveFiles = (file ++ ".plantuml") : sRemoveFiles spec }
               else spec { sRemoveFiles = (file ++ ".png") : (file ++ ".plantuml") : sRemoveFiles spec }

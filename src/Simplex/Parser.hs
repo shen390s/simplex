@@ -97,18 +97,18 @@ parse = parse' $ Document [] []
 
 parse' :: Document -> [Token] -> Document
 
-parse' (Document blocks prop) s@(TControl ('@':cs) : TBlock b : xs)
+parse' (Document blocks prop) _s@(TControl ('@':cs) : TBlock b : xs)
     = parse' (Document blocks ((cs, b):prop)) xs
 
-parse' doc s@(TCommand cmd args : xs)
+parse' doc _s@(TCommand cmd args : xs)
     = upd doc xs $ BCommand cmd args
 
-parse' doc s@(TControl ('.':cs@(_:_)) : xs)
+parse' doc _s@(TControl ('.':cs@(_:_)) : xs)
     =   let (b, bs) = break (not.isBlock) xs
             concat' = concat . intersperse "\n\n"
-        in  upd doc bs $ BVerbatim cs $ concat' $ map (\(TBlock x) -> x) b
+        in  upd doc bs $ BVerbatim cs $ concat' [x | TBlock x <- b]
 
-parse' doc s@(TControl c@('>':_) : xs)
+parse' doc s@(TControl _c@('>':_) : _xs)
     =   let (t, r) = parseTable s in upd doc r $ BTable t
 
 parse' doc s@(TControl c : TBlock b : xs)
@@ -136,6 +136,10 @@ parse' doc s@(TControl c : TBlock b : xs)
 
 parse' doc (TBlock b : xs)
     = upd doc xs $ BParagraph b
+
+-- a control token without a following block
+parse' doc (TControl c : xs)
+    = upd doc xs $ BAny c ""
 
 parse' (Document blocks prop) []
     = Document (reverse blocks) prop
@@ -183,37 +187,40 @@ parseDescribeItems xs = ([], xs)
 parseItems :: [Token] -> (Items, [Token])
 parseItems (TControl "*" : TBlock b : xs) = parseIt [Items Itemize   [Item b]] xs
 parseItems (TControl "+" : TBlock b : xs) = parseIt [Items Enumerate [Item b]] xs
+parseItems (TControl "-" : TBlock b : xs) = parseIt [Items Enumerate [Item b]] xs
+parseItems xs = (Items Itemize [], xs)
 
-parseIt [Items t it, Items Itemize is] s@(TControl "*" : TBlock b : xs)
+parseIt [Items t it, Items Itemize is] _s@(TControl "*" : TBlock b : xs)
   = parseIt [Items Itemize $ Item b:Items t (reverse it):is] xs
 
-parseIt [Items Itemize is] s@(TControl "*" : TBlock b : xs)
+parseIt [Items Itemize is] _s@(TControl "*" : TBlock b : xs)
   = parseIt [Items Itemize $ Item b:is] xs
 
-parseIt [ix] s@(TControl "**" : TBlock b : xs)
+parseIt [ix] _s@(TControl "**" : TBlock b : xs)
   = parseIt [Items Itemize [Item b], ix] xs
 
-parseIt (Items Itemize is : ix) s@(TControl "**" : TBlock b : xs)
+parseIt (Items Itemize is : ix) _s@(TControl "**" : TBlock b : xs)
   = parseIt (Items Itemize (Item b:is) : ix) xs
 
 
-parseIt [Items t it, Items Enumerate is] s@(TControl [x] : TBlock b : xs)
+parseIt [Items t it, Items Enumerate is] _s@(TControl [x] : TBlock b : xs)
     | elem x "+-" = parseIt [Items Enumerate $ Item b:Items t (reverse it):is] xs
 
-parseIt [Items Enumerate is] s@(TControl [x] : TBlock b : xs)
+parseIt [Items Enumerate is] _s@(TControl [x] : TBlock b : xs)
     | elem x "+-" = parseIt [Items Enumerate $ Item b:is] xs
 
-parseIt [ix] s@(TControl "++" : TBlock b : xs)
+parseIt [ix] _s@(TControl "++" : TBlock b : xs)
   = parseIt [Items Enumerate [Item b], ix] xs
 
-parseIt (Items Enumerate is : ix) s@(TControl "++" : TBlock b : xs)
+parseIt (Items Enumerate is : ix) _s@(TControl "++" : TBlock b : xs)
   = parseIt (Items Enumerate (Item b:is) : ix) xs
 
 
-parseIt ix@(Items t is:xs) s = (reduce ix, s)
+parseIt ix@(Items _t _is:_xs) s = (reduce ix, s)
     where
         reduce (Items t1 i1:Items t2 i2:ix) = reduce (Items t2 (Items t1 (reverse i1) : i2):ix)
         reduce [Items t is] = Items t $ reverse is
+        reduce _ = Items Itemize []
 
 parseIt _ s = (Items Itemize [], s)
 
@@ -241,16 +248,16 @@ parseTable' (opt, rows) (TControl ">^" : TBlock b : xs)
 parseTable' (opt, rows) (TControl ">_" : TBlock b : xs)
   = parseTable' (opt { tableCaptionBottom = Just b }, rows) xs
 
-parseTable' (opt, rows@((t,r):rs)) (TControl ">-" : TBlock b : xs)
+parseTable' (opt, _rows@((_t,r):rs)) (TControl ">-" : TBlock _b : xs)
   = parseTable' (opt, ((NoBorder, []) : (SingleBorder, r) : rs)) xs
 
-parseTable' (opt, rows@((t,r):rs)) (TControl ">=" : TBlock b : xs)
+parseTable' (opt, _rows@((_t,r):rs)) (TControl ">=" : TBlock _b : xs)
   = parseTable' (opt, ((NoBorder, []) : (DoubleBorder, r) : rs)) xs
 
-parseTable' (opt, rows@((t,r):rs)) (TControl ">+" : TBlock b : xs)
+parseTable' (opt, _rows@((_t,r):rs)) (TControl ">+" : TBlock _b : xs)
   = parseTable' (opt, ((NoBorder, []) : (NoBorder, r) : rs)) xs
 
-parseTable' (opt, rows@((t,r):rs)) (TControl ('>':c) : TBlock b : xs)
+parseTable' (opt, _rows@((t,r):rs)) (TControl ('>':c) : TBlock b : xs)
   = parseTable' (opt, ((t, (parseCell c, b):r):rs)) xs
 
 parseTable' (opt, rows) xs
@@ -300,7 +307,7 @@ parseCell c
             | '!' `elem` c = Head
             | otherwise    = Default
 
-    in  Cell color align colSpan rowSpan (head c == '|') (last c == '|') typ
+    in  Cell color align colSpan rowSpan (take 1 c == "|") (take 1 (reverse c) == "|") typ
 
 lex :: String -> [Token]
 -- ^ Lexes a String into Tokens.
@@ -309,7 +316,7 @@ lex xs = lex' 1 0 [] SStart (xs ++ "\n\n")
 lex' :: Int -> Int -> String -> State -> String -> [Token]
 lex' _ _ _ _ [] = []
 
-lex' l c m SStart s@(x:xs)
+lex' l c _m SStart _s@(x:xs)
     | x == ' '          = lex' l (c+1) []  SSpace xs
     | x == '\n'         = lex' (l+1) 0 []  SStart xs
     | x == '\t'         = lex' l (c+1) []  SSymbol xs
@@ -320,49 +327,52 @@ lex' l c m SStart s@(x:xs)
             split ('\n':'\\':xs)
                 | xs ^= "end{code}" = ("", drop 9 xs)
             split (x:xs) = let (r, rs) = split xs in (x:r, rs)
+            split [] = ("", [])
         in  TControl ".haskell" : TBlock haskell : TControl "." : lex' (l+1) 11 "" SSpace simplex
     | otherwise         = lex' l (c+1) [x] SControl xs
 
-lex' l c m SNewline s@(x:xs)
+lex' l c m SNewline _s@(x:xs)
     | x == '\n'         = mkBlock m : lex' (l+1) 0 [] SStart xs
     | x == ' '          = lex' l (c+1) m SSpace xs
     | x == '\t'         = lex' l (c+1) ('\n':m) SSymbol xs
     | isAlpha x         = mkBlock m : lex' l (c+1) [x] SCommand xs
     | otherwise         = mkBlock m : lex' l (c+1) [x] SControl xs
 
-lex' l c m SCommand s@(x:xs)
+lex' l c m SCommand _s@(x:xs)
     | x == '\n'         = TCommand (reverse m) [] : lex' (l+1) 0 [] SStart xs
     | x == ' '          = lexCommand l (c+1) (reverse m) "" [] xs
     | x == '\t'         = lexCommand l (c+1) (reverse m) "" [] xs
     | otherwise         = lex' l (c+1) (x:m) SCommand xs
 
-lex' l c m SControl s@(x:xs)
+lex' l c m SControl _s@(x:xs)
     | x == ' ' && c < 4 = TControl (convertAlias (reverse m)) : lex' l (c+1) [] SControlAfter xs
     | x == ' '          = TControl (convertAlias (reverse m)) : lex' l (c+1) [] SSymbol xs
     | x == '\t'         = TControl (convertAlias (reverse m)) : lex' l (c+1) [] SSymbol xs
     | x == '\n'         = TControl (convertAlias (reverse m)) : lex' (l+1) 0 [] SNewline xs
     | otherwise         = lex' l (c+1) (x:m) SControl xs
 
-lex' l c m SControlAfter s@(x:xs)
+lex' l c _m SControlAfter _s@(x:xs)
     | x == '\n'         = lex' (l+1) 0 [] SNewline xs
     | x == ' ' && c < 4 = lex' l (c+1) [] SControlAfter xs
     | otherwise         = lex' l (c+1) [x] SSymbol xs
 
-lex' l c m SSymbol s@(x:xs)
+lex' l c m SSymbol _s@(x:xs)
     | x == '\n'         = lex' (l+1) 0 m SNewline xs
     | otherwise         = lex' l (c+1) (x:m) SSymbol xs
 
-lex' l c m SSpace s@(x:xs)
+lex' l c m SSpace _s@(x:xs)
     | x == '\n'         = mkBlock m : lex' (l+1) 0 m SStart xs
     | x == ' ' && c < 4 = lex' l (c+1) m SSpace xs
     | x == '\t'         = lex' l (c+1) ('\n':m) SSymbol xs
     | otherwise         = lex' l (c+1) (x:'\n':m) SSymbol xs
 
-lexCommand l c cmd b a s@(x:xs)
+lexCommand l c cmd b a _s@(x:xs)
     | x == ' '          = lexCommand l (c+1) cmd "" (reverse b : a) xs
     | x == '\t'         = lexCommand l (c+1) cmd "" (reverse b : a) xs
     | x == '\n'         = TCommand cmd (reverse $ filter (/= "") (reverse b : a)) : lex' (l+1) 0 [] SStart xs
     | otherwise         = lexCommand l (c+1) cmd (x:b) a xs
+lexCommand _ _ cmd b a []
+    = [TCommand cmd (reverse $ filter (/= "") (reverse b : a))]
 
 mkBlock = TBlock . dropWhile (== '\n') . reverse
 

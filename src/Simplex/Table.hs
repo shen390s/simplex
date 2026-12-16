@@ -25,6 +25,7 @@ mkAsciiTable def = (newTableOpt { tableDef = tDef }, rows)
 
 
 mkTable :: Table -> String
+mkTable (_, []) = ""
 mkTable (opt, rows@((t,r):rs))
   = let
         captionTop = maybe "" id (tableCaptionTop opt)
@@ -42,7 +43,7 @@ mkTable (opt, rows@((t,r):rs))
                     rem False ('{':xs) = rem True xs
                     rem False (x:xs)   = x : rem False xs
                     rem True  ('}':xs) = rem False xs
-                    rem True  (x:xs)   = rem True xs
+                    rem True  (_x:xs)   = rem True xs
                     rem _ _ = ""
 
         numCols = maximum (map (length.snd) rows)
@@ -62,7 +63,7 @@ mkTable (opt, rows@((t,r):rs))
 
         mkCells = concat . intersperse " & " . map mkCell
 
-        mkCell (Cell color Nothing 1 rowSpan l r t, c)
+        mkCell (Cell color Nothing 1 rowSpan _l _r t, c)
           = rowCell color rowSpan t c
         mkCell (Cell color (Just a) colSpan rowSpan l r t, c)
           = "\\multicolumn{" ++ show colSpan ++ "}{" ++ colSpec l r a ++ "}{" ++ rowCell color rowSpan t c ++ "}"

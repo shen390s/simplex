@@ -6,7 +6,7 @@ module Simplex.CmdLineOpts (
     ) where
 
 import System.Console.GetOpt
-import System.Environment (getArgs, getProgName)
+import System.Environment (getArgs)
 
 import Data.Maybe
 

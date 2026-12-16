@@ -3,7 +3,6 @@ module Main (main) where
 import Prelude hiding (lex)
 
 import Simplex.Config
-import Simplex.ConfigData
 import Simplex.CmdLineOpts
 import Simplex.Parser
 import Simplex.Specials
@@ -15,13 +14,12 @@ import Text.Printf
 import Data.List (sort)
 import Data.Maybe
 import Data.Time
-import Data.Text (pack, unpack)
 import Data.List.Utils (replace)
 
 import System.Console.GetOpt (usageInfo)
 import System.Directory
 import System.FilePath
-import System.Environment (getArgs, getProgName)
+import System.Environment (getProgName)
 import System.IO
 import GHC.IO.Encoding (setLocaleEncoding)
 
@@ -29,6 +27,7 @@ import Control.Concurrent
 import Control.Exception
 import Control.Monad
 import Control.Monad.Cont
+import Control.Monad.IO.Class (liftIO)
 
 versionInfo = "Simplex -- Simple LaTeX -- v0.4.0 by Julian Fleischer"
 
@@ -131,7 +130,6 @@ process opts file exit = do
         pdflatex = optPdflatex opts
         pdfcrop  = optPdfcrop opts
         convert  = optConvert opts
-        xelatex  = replace "pdflatex" "xelatex" pdflatex
         lwarpmk  = replace "pdflatex" "lwarpmk" pdflatex
         latexmk  = replace "pdflatex" "latexmk" pdflatex
 
@@ -147,6 +145,7 @@ process opts file exit = do
           where
             error (Exc e) = print "-> " >> println (show e)
             error (Str s) = print "-> " >> println s
+            error Ok = return ()
             error (Err e)
                 | length lns <= 2 = mapM_ (error . Str) (lines e)
                 | otherwise       = mapM_ (error . Str) (filter isErr (lines e))
@@ -172,13 +171,16 @@ process opts file exit = do
 
     let tex = toTeX cfg tok'
 
+    let ws = warnings tok'
+    unless (null ws) $ liftIO $ hPutStrLn stderr ""
+    liftIO $ mapM_ (\w -> hPutStrLn stderr (file ++ ": warning: " ++ w)) ws
     let latexopt = maybe
                    "-latex"
-                   (\x -> "-xelatex")
+                   (\_x -> "-xelatex")
                    (lookup "cjk" (docProps tok'))
     let latex = maybe
                 pdflatex
-                (\x -> "xelatex")
+                (\_x -> "xelatex")
                 (lookup "cjk" (docProps tok'))
     print' "."
 
