@@ -33,6 +33,9 @@
 
 ### Fixed
 
+* `nix flake show --all-systems` failed because the pinned nixpkgs no longer
+  supports `x86_64-darwin`. The flake now lists its systems explicitly
+  (`x86_64-linux`, `aarch64-linux`, `aarch64-darwin`).
 * A list starting with `-` crashed with a pattern match failure. It is now a
   numbered list, like `+`.
 * Crashes on a control token without a block, on an empty table cell and on an

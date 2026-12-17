@@ -7,7 +7,11 @@
   };
 
   outputs = { self, nixpkgs, flake-utils }:
-    flake-utils.lib.eachDefaultSystem (system:
+    # The pinned nixpkgs (unstable) no longer supports x86_64-darwin, and
+    # evaluating it makes `nix flake show --all-systems` fail, so the systems
+    # are listed explicitly instead of using flake-utils' default list.  To
+    # support x86_64-darwin again, pin the nixpkgs-26.05-darwin branch.
+    flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" "aarch64-darwin" ] (system:
       let
         pkgs = import nixpkgs { inherit system; };
         haskellPackages = pkgs.haskellPackages;
