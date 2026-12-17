@@ -1,0 +1,308 @@
+# The Simplex language: current behavior
+
+This describes what Simplex does today (v0.4.0 plus the unreleased changes on
+`develop`), so that we can review what to keep and what to change.
+
+How it was made: from reading `Parser.hs`, `EscapeTeX.hs`, `ToTeX.hs`,
+`Config.hs` and the manual, and by running small inputs through the built
+executable. Statements marked **[run]** were checked by running them. The rest
+comes from the code and the manual. Things that look questionable are marked
+**(R#)** and collected in "Points to review" at the end.
+
+## 1. The model: a thin layer over TeX
+
+Simplex does not build a document tree and typeset it. It translates the text
+to LaTeX in one pass and lets TeX do the work, and it keeps TeX's way of
+working:
+
+* The whole body is wrapped in a TeX group: the output has the form
+  `\begin{document} { ... } \end{document}` **[run]**.
+* Many commands are **declarations**, not functions. They take effect from the
+  point where they appear until the group ends, like `\bfseries` or `\centering`
+  in TeX. `bold`, `italic`, `center`, `left`, `right`, the size commands
+  (`small`, `large`, ...), the font commands and the `image-*` commands work
+  this way. `reset` ends the current group and starts a new one (it emits
+  `}{`), and also closes an open `columns`.
+* Opening/closing pairs mirror TeX environments: `columns n` ... `endcolumns`,
+  `figure` ... `endfigure`. Opening a `figure` while one is open closes the
+  previous one.
+* Settings persist: `image-width 5cm` applies to every following image until
+  `image-defaults`.
+* Unknown things are not fatal. They are printed in red in the document and
+  reported on stderr; the build goes on.
+* Raw TeX can be inserted (`.latex`, `@preamble`) and is passed through
+  unchanged.
+
+Processing order: read file -> lex -> load `#include` and hashbang files ->
+parse into blocks -> run diagram tools for diagram blocks -> translate to
+LaTeX -> run the TeX engine (see `Simplex.Build`).
+
+## 2. Lines and blocks (the lexer)
+
+The language is line oriented. The first character of a line decides what the
+line is.
+
+| First character of the line | Meaning |
+|---|---|
+| a letter (any Unicode letter) | a **command line**: `name arg arg ...` |
+| a space or tab | **text** (indented) |
+| nothing (blank line) | ends the current block |
+| anything else | a **control symbol** (`=`, `.`, `*`, `>`, `@title`, `#include`, `%`, ...) |
+
+**Control symbol lines.** The symbol runs up to the first space, tab or end of
+line. The text after it is the block's text. Spaces right after the symbol
+are skipped up to column 4, and any spaces beyond that are kept as part of the
+text **[run]**. So `.   text` and `.      text` differ by three spaces, and a long
+symbol such as `.section` (8 characters) keeps all its following spaces:
+`.section   S` gives `\section*{  S}` **(R9)**. A symbol glued to its text
+(`=Title`) is just an unknown symbol **[run]**.
+
+**Text lines.** Indented lines belong to the block above them. Consecutive
+indented lines form one block, and the line breaks stay inside the block text
+until it is typeset: in running text they become spaces, in code and verbatim
+blocks they are kept **[run]**. Indented text with no control symbol before
+it is a paragraph **[run]**. A blank line ends a block; several blank lines
+count as one.
+
+**Command lines.** The first word is the command, the following words
+(separated by spaces or tabs, no quoting) are its arguments. A command line is
+one line only. Extra arguments to a command that takes none are ignored
+(`newpage now please` is `\newpage`) **[run]** **(R12)**.
+
+**A heading takes the text under it.** `=   Title` followed directly by an
+indented line, with no blank line between, makes the second line part of the
+heading **[run]**. The manual states this deliberately.
+
+**Line endings.** Only `\n` is recognised. With Windows line endings the `\r`
+stays in the text, and every empty line becomes an unknown block `^M`
+**[run]** **(R1)**.
+
+**Non-ASCII at the start of a line.** A line that starts with a non-ASCII
+letter (for example Chinese text at column 0) is a command line and produces
+"Unknown Command" **[run]** **(R2)**.
+
+## 3. Block types
+
+A *block* starts with a control symbol (or a command word) and ends at the
+next block start or blank line.
+
+| Symbol | Block | LaTeX result |
+|---|---|---|
+| (indented text only), `.` | paragraph | the text |
+| `=`, `==`, `===` | section, subsection, subsubsection | `\section*{}` etc. (numbered `\section{}` if the document has a `tableofcontents` command; `@newpagesections` starts each section on a new page) |
+| `!!`, `!!!` | chapter, part | `\chapter{}`, `\part{}` (always numbered, unlike sections) |
+| `.section` `.subsection` `.subsubsection` `.chapter` `.part` | word aliases for the symbols above | same |
+| `:=`, `:-` | paragraph / subparagraph with a defining word (text up to the first colon) | `\paragraph{Word}`, `\subparagraph{\underline{Word}}` **[run]** |
+| `*`, `**` | bullet list, nested one level | `itemize` |
+| `+`, `++` | numbered list, nested one level | `enumerate` |
+| `-` | same as `+` (numbered) | `enumerate` **[run]** |
+| `:` | description list (`word: text`) | `description` with `\item[word]` |
+| `::` | description list shown as bullets with bold words | `itemize` with `\item[\textbf{word}]` **[run]** |
+| `->` | advice item | custom `advise` environment |
+| `=>` | implication paragraph | `\paragraph{$\Rightarrow$} text` |
+| `>`... | table cell (see section 7) | `tabular` |
+| `.name` | verbatim/code/diagram block (section 4) | depends on `name` |
+| `#name file` | like `.name`, with the content read from a file | |
+| `@name` | document directive (section 6) | |
+| `%` | comment paragraph | nothing |
+| anything else | unknown block | red "Unknown Block: ..." and a warning |
+
+Lists: a list is a run of consecutive list items. Only two levels exist
+(`*`/`**`, `+`/`++`). A line starting with `***` is an unknown block **[run]**
+**(R5)**. Another block between items ends the list, and the next item starts
+a new list **[run]**.
+
+## 4. Verbatim, code, raw and generated blocks
+
+`.name` collects the text of all following blocks (joined by a blank line)
+until the next control symbol or command. A bare `.` ends such a block and
+starts a paragraph.
+
+| `.name` | Result |
+|---|---|
+| `verbatim`, `!`, `ascii` | `verbatim` |
+| `code`, `#`, `code$`, `@` | `lstlisting` (`@` and `.@` allow math escapes) |
+| `python`, `java`, `php`, `haskell`, `c`, `cpp`, `sql`, `xml`, `html`, `perl`, `ruby`, `bash`, `tex` | `lstlisting` for that language |
+| `latex` | raw LaTeX, unchanged **[run]** |
+| `math`, `$` | `displaymath`; `equation`: `equation` (symbols are substituted, the rest is raw TeX) |
+| `table` | an ASCII-art table, converted to a `tabular` |
+| `comment`, `%` | the lines as TeX comments (`%...`) **[run]** |
+| `digraph`, `graph`, `neato`, `dot` | Graphviz image |
+| `gnuplot`, `mermaid`, `ditaa`, `plantuml` | image from the external tool |
+| `error` | red error text (used for failures) |
+| any other name | `verbatim`, silently **[run]** **(R14)** |
+
+`#name file` and `#include`:
+
+* `#code file`, `#! file` and so on read the file and treat it like the block
+  `.code` / `.!`. A missing file becomes a red "Exception: ..." text **[run]**.
+* `#include file` splices the tokens of another Simplex file in place. `#image
+  file` is `image file` with an optional quoted name. A file that includes
+  itself loops forever **[run]** **(R15)**.
+* `ignore` ... `endignore` drops everything between them; `noinclude` ...
+  `endnoinclude` drops it inside included files only. These work on the
+  token stream, before parsing.
+
+## 5. Commands
+
+A command line `name args`. Commands come from tables in `Config.hs`:
+
+* **Plain TeX commands** (no arguments): `newpage vfill hfill noindent
+  tableofcontents appendix normalsize normalfont` and the size and font
+  declarations (`tiny ... Huge`, `rmfamily`, `bfseries`, `itshape`, ...). The
+  output is `\name`.
+* **Simplex commands**: `bold italic center left right` (declarations),
+  `columns n`, `colbreak`, `endcolumns`, `figure`, `caption text`, `endfigure`,
+  `figures` (list of figures), `endnotes`, `label name`, `lipsum [range]`,
+  `image file`, `image-width/-height/-size/-angle/-scale/-page/-trim`,
+  `image-defaults`, `pagestyle`, `thispagestyle`, `pagenumbering`,
+  `float-barrier`, `pagebreak`, `reset`.
+* **Length commands**: `parindent`, `parskip`, `textwidth`, ... give
+  `\setlength{\name}{value}`. The value is **not** checked **[run]**
+  (`parskip banana` is passed to TeX) **(R6)**; the same setting through a
+  `@` directive is checked.
+* An unknown command word is red "Unknown Command: ..." plus a warning
+  **[run]**. Any text at column 0 that starts with a letter is a command, so a
+  paragraph must be indented or start with `.` **(R2)**.
+
+## 6. Directives (`@name`)
+
+`@name value` or `@name` followed by an indented block gives the document a
+property. They are global: they work anywhere in the file, and a later
+directive replaces an earlier one with the same name **[run]**. A directive
+without a value is a flag (`@landscape`, `@cjk`).
+
+| Used for | Directives |
+|---|---|
+| title page | `title`, `authors`, `date`, `abstract` |
+| document class and options | `article` `book` `report` `slides` `scrartcl` (flag), `fontsize` (`11pt`), `draft`, `landscape`, `language` (babel), `cjk` |
+| page layout | `margins` (top right bottom left), `margin-left`, `margin-right`, `margin-top`, `margin-bottom`, the length names (`parindent`, ...) |
+| headers and footers | `pagestyle`, `chead`, `lhead`, `rhead`, `cfoot`, `lfoot`, `rfoot` |
+| other | `tocdepth`, `endnotes`, `doublespacing`, `newpagesections`, `preamble` (raw LaTeX in the preamble) |
+| letters | `letter`, `recipient`, `opening`, `closing`, `address`, `signature`, `subject` |
+| HTML only | `filedepth`, `sidetocdepth`, `nofilesectionnames`, `css` |
+
+Values of `fontsize`, `tocdepth`, `filedepth`, `sidetocdepth`, `pagestyle`,
+`language` and `css` are checked. A bad value is dropped with a warning.
+
+## 7. Tables
+
+Every `>` line is a table cell, so a table is a run of `>` blocks. `>+` starts
+a new row, `>-` a new row with a line, `>=` with a double line. `>@ spec` gives
+the column spec (as in `tabular`), `>X spec` makes it a `tabularx`, `>^` and
+`>_` make it a figure with the caption above or below. A table ends at any other
+block; `.` ends it explicitly. Cell prefixes: `L R C` alignment, a colour name,
+`!` header, `$` math, `#` verbatim, `N` column span, `,N` row span, `N,M` both
+**[run]**. A cell may start or end with `|` to add a left or right border. The
+column spec is derived when none is given **[run]**. `.table` converts an ASCII-art table.
+
+## 8. Inline syntax (inside the text of a block)
+
+Text is rewritten left to right by `escapeTeX`, which looks at the next
+characters and applies the first matching rule. There is no tree and no
+nesting logic.
+
+| Written | Result |
+|---|---|
+| `*text*` | `\emph{text}` |
+| `**text**` | `\textbf{text}` |
+| `_text_` | `\underline{text}` |
+| `//text//` | `\textsc{text}` |
+| `$math$` | `$math$` (symbols inside are substituted, the rest is raw TeX) |
+| `\[url]`, `\[url text]` | `\url`, `\href` |
+| `\{url}`, `\{url text}` | link that also prints the URL |
+| `\<label>`, `\(label)` | `\ref`, `\pageref` |
+| `\^note^` | `\footnote{note}` |
+| `\#text#`, `\!text!`, `\@text@` | `\verb` with that delimiter |
+| `\name` | a known symbol (`\alpha`, `\LaTeX`, 400+ names) as `\ensuremath{\name}`; unknown names print a backslash and the name **[run]** |
+| `\ ` (backslash, space) | a literal backslash |
+| `* `, `** `, `_ `, `// `, `$ ` | the character itself (escaped where TeX needs it, so `$ ` gives `\$`); the space after it is dropped |
+| `% & # { } ~ ^ \| < >` | escaped to print themselves |
+| a newline inside text | a space |
+
+Rules to know:
+
+* **There is no general backslash escape.** `\*` prints a backslash and then
+  a literal star. The escape is "marker followed by a space" **[run]**.
+* **Unclosed markers run to the end of the block**, like an unclosed TeX
+  group: `*open` becomes `\emph{open ...}` to the block end, with no warning
+  **[run]**.
+* **Nesting works only for different markers.** `*em _u_ x*` works. Nesting
+  the same character fails: `**bold *em* more**` gives broken output, and
+  `//a/b//` loses the text after the slash **[run]** **(R3)**.
+* **Special symbols are replaced everywhere in text**, not only in math, and
+  without a backslash: `->`, `<-`, `=>`, `<=`, `>=`, `!=`, `===`, `...`, `|=`,
+  `~>`, `(x)`, `(+)`, `(-)`, `(.)`, `(*)`, `[x]`, `[+]`, `[-]`, `[.]`, the
+  Unicode `<=`/`>=`, Greek letters, and `ä ö ü Ä Ö Ü ø å æ`. The manual
+  documents this. The effect: `f(x)` becomes `f` followed by a circled times
+  sign, also inside `$...$` and inside URLs, where `->` in a link target is
+  replaced too **[run]** **(R4)**.
+* Other Unicode (`é`, Chinese) passes through unchanged **[run]**. So some
+  accented letters are converted to TeX macros and others are not **(R10)**.
+* Inside `.code`, `.verbatim` and the other verbatim blocks nothing is
+  rewritten **[run]**.
+
+## 9. Diagnostics today
+
+| Situation | What happens |
+|---|---|
+| unknown command | red text in the document, warning with `file:line` |
+| unknown block symbol | same (the symbol is shown, but through the inline rules, so `***` is printed as `\textbf{}`) **(R5)** |
+| bad `@` directive value | dropped, warning (no line number) |
+| missing `#include` / `#code` file | red "Exception" text in the document, no warning |
+| unclosed inline marker | no message |
+| misspelled `.name` verbatim block | becomes `verbatim`, no message **(R14)** |
+| invalid length in a length command | passed to TeX, no message **(R6)** |
+| crash on bad numbers | `columns x` and a bad cell span crash with `read: no parse` **(R16)** |
+
+## 10. Points to review
+
+Each point says what happens, why it may matter, and options. For all of
+them, remember the principle: keep TeX's way of working (groups,
+declarations, forgiving output) and never crash.
+
+* **R1. Windows line endings.** `\r` is kept and every blank line becomes an
+  unknown block. TeX itself treats CR LF as an end of line. Option: normalise
+  line endings in the lexer.
+* **R2. Non-ASCII letter at column 0 starts a command.** Chinese or accented
+  text at column 0 becomes "Unknown Command". Options: only ASCII letters
+  start a command; or keep as is and document it.
+* **R3. Same-character nesting and `/` inside small caps.** Produces broken
+  LaTeX. Options: parse the delimiters properly (longest marker first,
+  inner markers of other kinds allowed), keeping "unclosed runs to the end of
+  the block".
+* **R4. Special symbols in running text, math and URLs.** `f(x)`, `[x]` and
+  `->` are replaced, which damages ordinary text, math and links. Options: keep
+  but do not substitute inside `$...$` and link targets; require that `(x)`
+  style shortcuts are not preceded by a letter or digit; or make the
+  shortcut set opt-in (`@symbols`).
+* **R5. More than two list levels.** `***` is an unknown block and its name is
+  printed as markup. Options: allow any depth (count the markers); at least
+  print the unknown symbol literally.
+* **R6. Length commands are not checked.** Directives are. Option: check both
+  and warn, but still pass the value to TeX (TeX-like).
+* **R7. Backslash is not an escape.** `\*` prints a backslash and a star.
+  Options: keep (it is documented), or add `\*`-style escapes.
+* **R8. A heading swallows the indented text below it.** It is documented,
+  and it is what makes the syntax work. Keep.
+* **R9. Spaces after a control symbol are kept beyond column 4**, so aliases
+  such as `.section   S` get leading spaces. Option: trim the text of
+  headings.
+* **R10. Mixed Unicode handling.** `ä` is converted to `\text{\"a}`, `é` is
+  not. With UTF-8 engines the conversions are unnecessary. Option: leave the
+  letters to the engine.
+* **R11. Directives are global, anywhere, last one wins.** Fine, but worth
+  documenting. Option: warn when one is overridden.
+* **R12. Extra arguments to commands are ignored.** `newpage now please`.
+  Option: warn.
+* **R13. Declarations and groups.** `bold` stays in effect until `reset`,
+  `columns` until `endcolumns`/`reset`. It is the TeX behavior we want to
+  keep. Missing: a warning when a group is still open at the end of the
+  document (TeX itself reports this).
+* **R14. Misspelled `.name` blocks** silently become `verbatim`. Option:
+  warn about unknown block names.
+* **R15. `#include` cycles hang.** A bug. Fix: detect the cycle, warn, skip.
+* **R16. `read` crashes.** `columns x` and bad table spans. A bug. Fix: parse
+  safely and fall back with a warning.
+* **R17. Missing-file includes are not warned about** (only shown in red in
+  the output). Option: add the stderr warning with the position.

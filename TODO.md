@@ -2,8 +2,16 @@
 
 ## Design principle: behave like TeX
 
-Simplex keeps TeX's forgiving behaviour. Everything below has to respect this.
+Simplex is a thin layer over TeX and keeps TeX's way of working. Everything
+below has to respect this. `doc/DSL-current-behavior.md` describes the
+current behavior in detail; its "Points to review" are tracked in section 2.
 
+* The body is one TeX group. Declaration commands (`bold`, `center`, `italic`,
+  the size and font commands, `image-*`) stay in effect until `reset` or the end
+  of the group, and paired commands (`columns`/`endcolumns`,
+  `figure`/`endfigure`) mirror TeX environments. This model stays; Simplex does
+  not grow into a language with scoped functions and values.
+* Raw TeX can always be inserted and is passed through unchanged.
 * Malformed or unknown input degrades gracefully. It never aborts the build
   of a document and never crashes the program.
 * An unclosed marker keeps its effect to the end of the paragraph, the way an
@@ -38,6 +46,13 @@ Simplex keeps TeX's forgiving behaviour. Everything below has to respect this.
 The language is defined in three places that can disagree: the Haskell lexer
 and parser, the manual, and the tree-sitter grammar.
 
+- [ ] Review the points R1 to R17 in `doc/DSL-current-behavior.md` and decide
+      each one (keep, change, document). Open ones that look like bugs:
+      Windows line endings (R1), `f(x)` and `->` replaced in text, math and
+      URLs (R4), same-character nesting such as `**bold *em* x**` and
+      `//a/b//` (R3), more than two list levels (R5).
+- [ ] Warn when a declaration group is still open at the end of the document
+      (an unclosed `columns` or `figure`), as TeX does (R13).
 - [ ] Totality: the fuzz test above (no crash, no hang).
 - [ ] Escaping completeness: plain text containing `# $ % & ~ _ ^ \ { }` and
       other punctuation always yields LaTeX that compiles. Batch-compile
