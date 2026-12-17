@@ -24,3 +24,5 @@ jobs:
           git diff --exit-code tree-sitter-simplex/src
       - name: Run tree-sitter corpus tests
         run: nix develop .#ci --command bash -c 'cd tree-sitter-simplex && tree-sitter test'
+      - name: Compare the grammar with the Haskell parser, and fuzz it
+        run: nix develop .#ci --command bash tree-sitter-simplex/test/compare/run.sh 300 1

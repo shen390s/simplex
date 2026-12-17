@@ -20,6 +20,8 @@
 ; --- Verbatim / special blocks ----------------------------------------------
 (verbatim_marker) @keyword
 (verbatim body: (block) @markup.raw.block)
+; a `%` comment paragraph is not typeset
+(comment) @comment
 ; cells with a `$` or `#` spec hold raw math or verbatim text
 (raw_cell_content (raw_text) @markup.raw)
 (include_directive) @keyword.import

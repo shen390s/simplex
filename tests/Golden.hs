@@ -236,6 +236,11 @@ unitTests =
     , ("four dashes inside a list are still a list item",
             "\\item d" `isInfixOf` translate "-   a\n--  b\n--- c\n---- d\n"
             && not ("\\rule" `isInfixOf` translate "-   a\n--  b\n--- c\n---- d\n"))
+    , ("a rule right after a list ends the list",
+            "\\rule{0.8\\linewidth}{0.7pt}" `isInfixOf` translate "*   a\n\n----\n\n.   after\n"
+            && "\\rule{0.8\\linewidth}{0.7pt}" `isInfixOf` translate "-   a\n--- b\n----\n"
+            && not ("\\begin{enumerate}\n\\item \n" `isInfixOf` translate "*   a\n\n----\n\n.   after\n")
+            && length (filter (== "\\begin{itemize}") (lines (translate "*   a\n\n----\n\n.   after\n"))) == 1)
     , ("unknown block names are shown as written",
             "Unknown Block: ?\\_x\\_" `isInfixOf` translate "?_x_  text\n"
             && "frob\\_n" `isInfixOf` translate "frob_n 1\n")

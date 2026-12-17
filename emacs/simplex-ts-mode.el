@@ -154,6 +154,10 @@ that insert fresh indentation; it is not used to reformat existing lines."
    '((property_name) @font-lock-preprocessor-face)
 
    :language 'simplex
+   :feature 'comment
+   '((comment) @font-lock-comment-face)
+
+   :language 'simplex
    :feature 'heading
    '((heading (heading_marker) @simplex-ts-marker-face)
      (heading title: (inline_text) @font-lock-function-name-face))
@@ -413,7 +417,7 @@ the common case of forgetting to reinstall after editing the grammar."
 
 (defconst simplex-ts-mode--protected-node-types
   '("verbatim" "property" "include" "table" "table_cell" "table_def"
-    "table_caption" "table_rule" "command" "horizontal_rule")
+    "table_caption" "table_rule" "command" "horizontal_rule" "comment")
   "Tree-sitter node types whose text must never be reflowed.
 
 Bodies/values here are verbatim (code, raw declaration values, table
@@ -673,7 +677,7 @@ see `treesit-install-language-grammar'"))
   ;; Font-lock.
   (setq-local treesit-font-lock-settings simplex-ts-mode--font-lock-settings)
   (setq-local treesit-font-lock-feature-list
-              '((property heading command)
+              '((property heading command comment)
                 (markup verbatim definition link)
                 (marker symbol)
                 (delimiter)))

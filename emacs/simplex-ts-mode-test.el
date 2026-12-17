@@ -47,6 +47,8 @@
           ">   a\n>\n>red\n>$  \\sum_{i=1}^n n^2\n>#  *\n>-  \n>   b\n\n"
           ".code\n    int x;\n\n"
           "----\n\n"
+          "%   a comment paragraph\n\n"
+          ".section   Aliased heading\n\n"
           ".   an *unclosed marker\n")
   (simplex-ts-mode)
   (font-lock-ensure)
@@ -66,6 +68,10 @@
   (check "code block body uses the verbatim face"
          (has-face 'simplex-ts-verbatim-face "int x"))
   (check "horizontal rule marker highlighted" (has-face 'simplex-ts-marker-face "----"))
+  (check "comment paragraph uses the comment face"
+         (has-face 'font-lock-comment-face "a comment paragraph"))
+  (check "word alias heading is a heading, not verbatim"
+         (has-face 'simplex-ts-marker-face ".section"))
   (check "imenu builds an index"
          (and (condition-case e (funcall imenu-create-index-function)
                 (error (princ (format "    imenu error: %S\n" e)) nil))

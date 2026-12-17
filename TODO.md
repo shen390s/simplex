@@ -60,15 +60,13 @@ and parser, the manual, and the tree-sitter grammar.
 - [ ] Documentation against implementation: every block, command, symbol and
       directive in the code is in the manual, and the other way round. Turn
       the command and block tables into the single source for both.
-- [ ] Grammar agreement: run the tree-sitter corpus and the examples through
-      both the tree-sitter grammar and the Haskell parser and compare the
-      block structure. Status: every `.simplex` file in the repository parses
-      without error nodes, the corpus has 26 tests, and the Emacs mode has
-      batch tests (`emacs/run-tests.sh`). What is still not compared: the
-      block structure of the two parsers on the same input (only "no error
-      nodes" is checked). Known, deliberate differences are listed in
-      `tree-sitter-simplex/README.md` ("Limitations"): list items are flat, the
-      ASCII symbol shortcuts are not parsed, a lone CR is not supported.
+- [x] Grammar agreement: the tree-sitter grammar and the Haskell parser find
+      the same blocks (kind and line) in the repository's files and in
+      generated documents, and the grammar has no error nodes on them. Run
+      `tree-sitter-simplex/test/compare/run.sh` (it is also a CI step). It
+      also feeds junk input to the grammar to check that it never crashes or
+      hangs. Deliberate differences are listed in
+      `tree-sitter-simplex/README.md` ("Limitations").
 - [ ] Run `emacs/run-tests.sh` in CI (needs Emacs with tree-sitter in the CI
       shell).
 - [ ] Write one short grammar (EBNF) of the language in `doc/`, and check the

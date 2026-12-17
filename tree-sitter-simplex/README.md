@@ -84,9 +84,23 @@ reference for what a document means.
 * **Table cell specs are one token.** `>C|`, `>yellow,2` and `>2yellow|` are not
   split into alignment, colour, and spans.
 
+* **A heading alias with its title on the next line is not supported.** `=`
+  alone, then the title on an indented line, works; `.section` alone does not
+  (it is read as a verbatim block). The alias token has to be followed by
+  white space so that `.sectionx` stays a verbatim block.
+* **Unknown control symbols** (`?   text`) are error nodes. The Haskell parser
+  shows them as a red "Unknown Block".
+* **Lists that mix kinds at deeper levels** (an item `++` under a `*` list
+  after a blank line) are one nested list for the Haskell parser and two lists
+  here. Lists of one kind agree.
+
 ## Tests
 
 * `tree-sitter test` runs the corpus in `test/corpus`.
+* `test/compare/run.sh` checks that this grammar and the Haskell parser find
+  the same blocks (kind and line) in the repository's files and in generated
+  documents, that the grammar reports no error nodes on them, and that junk
+  input never crashes or hangs the parser. Run it in `nix develop .#ci`.
 * `../emacs/run-tests.sh` compiles the grammar and runs the Emacs mode tests in
   batch mode (needs Emacs 29+ with tree-sitter).
 

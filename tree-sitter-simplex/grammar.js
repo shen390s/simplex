@@ -87,21 +87,43 @@ module.exports = grammar({
       $.verbatim,
       $.table,
       $.horizontal_rule,
+      $.comment,
       $.include,
       $.command,
       $.paragraph,
     ),
 
-    // Headings: = / == / === (sections) and !! / !!! (chapter / part).
+    // Headings: = / == / === (sections) and !! / !!! (chapter / part), and the
+    // word aliases .section .subsection .subsubsection .chapter .part.  The
+    // aliases have a higher precedence than the verbatim marker `.name`.
     heading: $ => prec.right(seq(
       field('marker', alias(
-        choice('=', '==', '===', '!!', '!!!'),
+        choice(
+          '=', '==', '===', '!!', '!!!',
+          // The alias must be followed by white space (which is part of the
+          // token), or `.sectionx` would be read as `.section` and an `x`.
+          token(prec(1, /\.(part|chapter|section|subsection|subsubsection)[ \t]/)),
+        ),
         $.heading_marker,
       )),
-      field('title', $.inline_text),
-      $._newline,
-      optional($._block_end),
+      choice(
+        seq(
+          field('title', $.inline_text),
+          $._newline,
+          optional(choice($.block, $._block_end)),
+        ),
+        seq($._newline, $.block),
+      ),
     )),
+
+    // A comment paragraph: `%` and its text, which is not typeset.
+    comment: $ => prec.right(seq(
+      alias('%', $.comment_marker),
+      optional(field('text', $.comment_text)),
+      $._newline,
+      optional(field('body', $.block)),
+    )),
+    comment_text: $ => /[^\r\n]+/,
 
     // Special arrow paragraphs: => <= <=> =!> <!= <!>
     paragraph_arrow: $ => prec.right(seq(
@@ -117,56 +139,71 @@ module.exports = grammar({
     // `:=` define paragraph (word: text) and `:-` remark paragraph.
     define: $ => prec.right(seq(
       ':=',
-      field('term', $.term),
-      optional(seq(':', field('text', $.inline_text))),
-      $._newline,
-      optional($.block),
+      choice(
+        seq(
+          field('term', $.term),
+          optional(seq(':', field('text', $.inline_text))),
+          $._newline,
+          optional($.block),
+        ),
+        seq($._newline, $.block),
+      ),
     )),
 
     remark: $ => prec.right(seq(
       ':-',
-      field('term', $.term),
-      optional(seq(':', field('text', $.inline_text))),
-      $._newline,
-      optional($.block),
+      choice(
+        seq(
+          field('term', $.term),
+          optional(seq(':', field('text', $.inline_text))),
+          $._newline,
+          optional($.block),
+        ),
+        seq($._newline, $.block),
+      ),
     )),
 
     term: $ => /(\\:|[^:\r\n])+/,
 
     // Advise items: one or more `->` lines.
     advise: $ => prec.right(repeat1($.advise_item)),
-    advise_item: $ => seq(
+    advise_item: $ => prec.right(seq(
       '->',
       field('text', $.block_or_line),
-    ),
+      optional($._block_end),
+    )),
 
     // Itemize: `*`, `**`, `***`, ... The number of stars is the nesting depth.
     itemize: $ => prec.right(repeat1($.item_bullet)),
-    item_bullet: $ => seq(
+    item_bullet: $ => prec.right(seq(
       field('marker', alias(token(/\*+/), $.item_marker)),
       field('text', $.block_or_line),
-    ),
+      optional($._block_end),
+    )),
 
     // Enumerate: `+`, `++`, ... and `-`, `--`, ... (`-` is numbered, like `+`).
     // The four-dash rule `----` is a separate token with a higher precedence.
     enumerate: $ => prec.right(repeat1($.item_number)),
-    item_number: $ => seq(
+    item_number: $ => prec.right(seq(
       field('marker', alias(token(choice(/\++/, /-+/)), $.item_marker)),
       field('text', $.block_or_line),
-    ),
+      optional($._block_end),
+    )),
 
     // Description lists: `:` (single) and `::` (describe items).
     description: $ => prec.right(repeat1($.description_item)),
-    description_item: $ => seq(
+    description_item: $ => prec.right(seq(
       ':',
       field('text', $.block_or_line),
-    ),
+      optional($._block_end),
+    )),
 
     describe_items: $ => prec.right(repeat1($.describe_item)),
-    describe_item: $ => seq(
+    describe_item: $ => prec.right(seq(
       '::',
       field('text', $.block_or_line),
-    ),
+      optional($._block_end),
+    )),
 
     // ---------------------------------------------------------------------
     // Verbatim / special blocks: `.name` + indented block.
@@ -177,7 +214,8 @@ module.exports = grammar({
       field('kind', $.verbatim_marker),
       optional(field('args', $.inline_args)),
       $._newline,
-      optional(field('body', $.block)),
+      optional($._block_end),
+      repeat(field('body', $.block)),
     )),
 
     verbatim_marker: $ => token(choice(
@@ -210,22 +248,25 @@ module.exports = grammar({
       $.table_cell,       // > / >! / >$ / >#  and cell specifiers
     ),
 
-    table_def: $ => seq(
+    table_def: $ => prec.right(seq(
       field('marker', alias(choice('>@', '>X'), $.table_marker)),
       field('format', $.inline_text),
       $._newline,
-    ),
+      optional($._block_end),
+    )),
 
-    table_caption: $ => seq(
+    table_caption: $ => prec.right(seq(
       field('marker', alias(choice('>^', '>_'), $.table_marker)),
       field('text', $.inline_text),
       $._newline,
-    ),
+      optional($._block_end),
+    )),
 
-    table_rule: $ => seq(
+    table_rule: $ => prec.right(seq(
       field('marker', alias(choice('>+', '>-', '>='), $.table_rule_marker)),
       $._newline,
-    ),
+      optional($._block_end),
+    )),
 
     // A cell: `>` optionally followed by a spec such as `!`, `$`, `#`, `L`,
     // `R`, `C`, digits, colours (`red`), spans (`2,3`), and border bars `|`.
@@ -234,19 +275,20 @@ module.exports = grammar({
     // `#` makes the content raw text (math or verbatim), as in the Haskell
     // cell types, so it is not read as inline markup: `>$ \sum_{i=1}^n`,
     // `>#  *`.
-    table_cell: $ => seq(
+    table_cell: $ => prec.right(seq(
       '>',
       choice(
         seq(
           field('spec', alias($.raw_cell_spec, $.cell_spec)),
-          choice(field('content', $.raw_cell_content), $._newline),
+          choice(field('content', $.raw_cell_content), seq($._newline, optional($.block))),
         ),
         seq(
           optional(field('spec', $.cell_spec)),
-          choice(field('content', $.block_or_line), $._newline),
+          choice(field('content', $.block_or_line), seq($._newline, optional($.block))),
         ),
       ),
-    ),
+      optional($._block_end),
+    )),
 
     raw_cell_content: $ => prec.right(choice(
       seq($.raw_text, $._newline, optional($.block)),
@@ -272,10 +314,11 @@ module.exports = grammar({
       $.block,
     )),
 
-    horizontal_rule: $ => seq(
-      alias(token(prec(1, '----')), $.rule_marker),
-      $._newline,
-    ),
+    horizontal_rule: $ => seq(alias($._rule_line, $.rule_marker)),
+
+    // `----` and the end of its line, as one token: longer than the list
+    // marker `----` of `---- text`, so only a line of four dashes is a rule.
+    _rule_line: $ => token(prec(1, /----[ \t\r]*\n/)),
 
     // ---------------------------------------------------------------------
     // Bare commands (column-0 alphabetic line): `newpage`, `lipsum 2`, ...

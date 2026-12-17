@@ -1,0 +1,232 @@
+================================================================================
+Comment paragraph
+================================================================================
+%   a comment
+
+.   after
+
+--------------------------------------------------------------------------------
+
+(document
+  (comment
+    (comment_marker)
+    (comment_text))
+  (paragraph
+    (inline_text
+      (inline
+        (text)))))
+
+================================================================================
+Word aliases of the heading markers, and a longer name that is verbatim
+================================================================================
+.section   A
+
+.chapter   B
+
+.sectionx
+    body
+
+--------------------------------------------------------------------------------
+
+(document
+  (heading
+    (heading_marker)
+    (inline_text
+      (inline
+        (text))))
+  (heading
+    (heading_marker)
+    (inline_text
+      (inline
+        (text))))
+  (verbatim
+    (verbatim_marker)
+    (block)))
+
+================================================================================
+A verbatim block takes all the indented blocks that follow
+================================================================================
+.code
+    a
+
+    b
+
+.   para
+
+--------------------------------------------------------------------------------
+
+(document
+  (verbatim
+    (verbatim_marker)
+    (block)
+    (block))
+  (paragraph
+    (inline_text
+      (inline
+        (text)))))
+
+================================================================================
+Verbatim marker with text, then a blank line, then the body
+================================================================================
+.#  text
+
+    body
+
+=   Heading
+
+--------------------------------------------------------------------------------
+
+(document
+  (verbatim
+    (verbatim_marker)
+    (inline_args)
+    (block))
+  (heading
+    (heading_marker)
+    (inline_text
+      (inline
+        (text)))))
+
+================================================================================
+Lists go on across blank lines
+================================================================================
+*   a
+
+*   b
+
++   c
+
+->  one
+
+->  two
+
+--------------------------------------------------------------------------------
+
+(document
+  (itemize
+    (item_bullet
+      (item_marker)
+      (block_or_line
+        (inline_text
+          (inline
+            (text)))))
+    (item_bullet
+      (item_marker)
+      (block_or_line
+        (inline_text
+          (inline
+            (text))))))
+  (enumerate
+    (item_number
+      (item_marker)
+      (block_or_line
+        (inline_text
+          (inline
+            (text))))))
+  (advise
+    (advise_item
+      (block_or_line
+        (inline_text
+          (inline
+            (text)))))
+    (advise_item
+      (block_or_line
+        (inline_text
+          (inline
+            (text)))))))
+
+================================================================================
+A rule ends a list, and four dashes with text are an item
+================================================================================
+*   a
+
+----
+
+----  text
+
+--------------------------------------------------------------------------------
+
+(document
+  (itemize
+    (item_bullet
+      (item_marker)
+      (block_or_line
+        (inline_text
+          (inline
+            (text))))))
+  (horizontal_rule
+    (rule_marker))
+  (enumerate
+    (item_number
+      (item_marker)
+      (block_or_line
+        (inline_text
+          (inline
+            (text)))))))
+
+================================================================================
+A table goes on across blank lines, and a cell may have its text below
+================================================================================
+>   1
+>-
+
+>|2|
+    Team sheet
+>-
+
+--------------------------------------------------------------------------------
+
+(document
+  (table
+    (table_cell
+      (block_or_line
+        (inline_text
+          (inline
+            (text)))))
+    (table_rule
+      (table_rule_marker))
+    (table_cell
+      (cell_spec)
+      (block))
+    (table_rule
+      (table_rule_marker))))
+
+================================================================================
+A heading takes the indented line right below it
+================================================================================
+=   Title
+    more title
+
+.   para
+
+--------------------------------------------------------------------------------
+
+(document
+  (heading
+    (heading_marker)
+    (inline_text
+      (inline
+        (text)))
+    (block))
+  (paragraph
+    (inline_text
+      (inline
+        (text)))))
+
+================================================================================
+A heading or a definition with its text on the next line
+================================================================================
+=
+    Title
+
+:=
+    Word: text
+
+--------------------------------------------------------------------------------
+
+(document
+  (heading
+    (heading_marker)
+    (block))
+  (define
+    (block)))

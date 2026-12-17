@@ -44,7 +44,15 @@
   other way round) and raw table cells. It now has batch tests,
   `emacs/run-tests.sh`.
 * A line of four dashes (`----`) is a horizontal rule. The block existed in
-  the output code and in the grammar, but the parser never produced it.
+  the output code and in the grammar, but the parser never produced it. A rule
+  right after a list ends the list; `---- text` is still a list item.
+* Checking the tree-sitter grammar against the Haskell parser (they now find
+  the same blocks in the repository's files and in generated documents) found
+  and fixed these grammar gaps: `%` comment paragraphs, the word aliases
+  `.section` etc., verbatim blocks that take all following indented blocks,
+  lists, advice and tables that go on across blank lines, a heading that takes
+  the indented line below it, and a heading or `:=` with its text on the
+  next line. The check is `tree-sitter-simplex/test/compare/run.sh`.
 * Files with Windows (CR LF) or old Mac (CR) line endings are read correctly.
   Before, every empty line became an unknown block.
 * Nested inline markers: `**bold *em* more**`, `*em **b** x*` and `//a/b//`

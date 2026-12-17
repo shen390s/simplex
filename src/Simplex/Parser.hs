@@ -207,6 +207,10 @@ parseDescribeItems (TControl "::" : TBlock b : xs)
     in  ((parseItem b):l, r)
 parseDescribeItems xs = ([], xs)
 
+-- | A line of four dashes and nothing else is a horizontal rule, not an item.
+isRule :: String -> String -> Bool
+isRule c b = c == "----" && all isSpace b
+
 -- | A list item marker: one or more of the same character, @*@, @+@ or @-@.
 -- The number of characters is the nesting depth.  @-@ is numbered, like @+@.
 listMarker :: String -> Maybe (ItemType, Int)
@@ -227,7 +231,7 @@ parseItems = go []
     where
         -- the open lists, innermost first, with their items in reverse
         go stack toks@(TControl c : TBlock b : rest)
-            | Just (t, d) <- listMarker c = item stack toks t d b rest
+            | Just (t, d) <- listMarker c, not (isRule c b) = item stack toks t d b rest
         go stack toks = (finish stack, toks)
 
         item [] _ t _ b rest = go [(t, [Item b])] rest
