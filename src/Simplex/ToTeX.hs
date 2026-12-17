@@ -463,7 +463,7 @@ toTeX' opt (BVerbatim "table" l : xs)
     = toTeX' opt (BTable (mkAsciiTable l) : xs)
 
 toTeX' opt (BVerbatim "error" l : xs)
-    = "\\textcolor{red}{Exception: " : escapeTeX "}\n\n" l : toTeX' opt xs
+    = "\\textcolor{red}{Exception: " : plainTeX l : "}\n\n" : toTeX' opt xs
 
 toTeX' opt (BVerbatim "$" l : xs)
     = "\\begin{displaymath}\n" : safeTeX l : "\\end{displaymath}\n" : toTeX' opt xs
@@ -488,7 +488,7 @@ toTeX' opt (BAny "%" _ : xs)
 
 -- maybe report unknown BAny here
 toTeX' opt (BAny t _s : xs)
-    = "\\textcolor{red}{Unknown Block: " : escapeTeX "}\n\n" t : toTeX' opt xs
+    = "\\textcolor{red}{Unknown Block: " : plainTeX t : "}\n\n" : toTeX' opt xs
 
 toTeX' opt (BParagraph s : xs)
     = escapeTeX "\n\n" s : toTeX' opt xs
@@ -500,7 +500,7 @@ toTeX' opt (BCommand c (x:_) : xs)
 toTeX' opt (BCommand c args : xs)
     | c `elem` knownCommands = ('\\' : c) : "\n" : toTeX' opt xs
     | isJust c' = snd r : "\n" : toTeX' (fst r) xs
-    | otherwise = "\\textcolor{red}{Unknown Command: " : escapeTeX "}\n\n" c : toTeX' opt xs
+    | otherwise = "\\textcolor{red}{Unknown Command: " : plainTeX c : "}\n\n" : toTeX' opt xs
         where c' = lookup c specialCommands
               r  = (fromJust c') opt args
 

@@ -33,6 +33,20 @@
 
 ### Fixed
 
+* Files with Windows (CR LF) or old Mac (CR) line endings are read correctly.
+  Before, every empty line became an unknown block.
+* Nested inline markers: `**bold *em* more**`, `*em **b** x*` and `//a/b//`
+  no longer give broken LaTeX. An unclosed marker still runs to the end of
+  its block, as before.
+* The bracket shortcuts `(x)`, `[x]`, `(+)`, ... are no longer replaced by
+  symbols right after a letter, digit, closing bracket or `\symbol`, so
+  `f(x)` stays `f(x)` in text and in math. Link targets are never rewritten
+  (`->` or `(x)` inside a URL used to be replaced).
+* Lists nest to any depth (`***`, `****`, ..., `+++`, ...). A list may also
+  start with a deeper marker.
+* Unknown block symbols, unknown command names and error messages from
+  external tools are shown exactly as written. Before, `***` was shown as
+  `\textbf{}` and an `_` in a message started an underline.
 * `nix flake show --all-systems` failed because the pinned nixpkgs no longer
   supports `x86_64-darwin`. The flake now lists its systems explicitly
   (`x86_64-linux`, `aarch64-linux`, `aarch64-darwin`).

@@ -73,9 +73,9 @@ one line only. Extra arguments to a command that takes none are ignored
 indented line, with no blank line between, makes the second line part of the
 heading **[run]**. The manual states this deliberately.
 
-**Line endings.** Only `\n` is recognised. With Windows line endings the `\r`
-stays in the text, and every empty line becomes an unknown block `^M`
-**[run]** **(R1)**.
+**Line endings.** CR LF, a lone CR and LF are all line ends; they are
+converted to LF before lexing, also in files loaded with `#code` and similar
+**[run]** **(R1, fixed)**.
 
 **Non-ASCII at the start of a line.** A line that starts with a non-ASCII
 letter (for example Chinese text at column 0) is a command line and produces
@@ -93,9 +93,9 @@ next block start or blank line.
 | `!!`, `!!!` | chapter, part | `\chapter{}`, `\part{}` (always numbered, unlike sections) |
 | `.section` `.subsection` `.subsubsection` `.chapter` `.part` | word aliases for the symbols above | same |
 | `:=`, `:-` | paragraph / subparagraph with a defining word (text up to the first colon) | `\paragraph{Word}`, `\subparagraph{\underline{Word}}` **[run]** |
-| `*`, `**` | bullet list, nested one level | `itemize` |
-| `+`, `++` | numbered list, nested one level | `enumerate` |
-| `-` | same as `+` (numbered) | `enumerate` **[run]** |
+| `*`, `**`, `***`, ... | bullet list; more characters, deeper level | `itemize` |
+| `+`, `++`, ... | numbered list; more characters, deeper level | `enumerate` |
+| `-`, `--`, ... | same as `+`, `++` (numbered) | `enumerate` **[run]** |
 | `:` | description list (`word: text`) | `description` with `\item[word]` |
 | `::` | description list shown as bullets with bold words | `itemize` with `\item[\textbf{word}]` **[run]** |
 | `->` | advice item | custom `advise` environment |
@@ -107,10 +107,16 @@ next block start or blank line.
 | `%` | comment paragraph | nothing |
 | anything else | unknown block | red "Unknown Block: ..." and a warning |
 
-Lists: a list is a run of consecutive list items. Only two levels exist
-(`*`/`**`, `+`/`++`). A line starting with `***` is an unknown block **[run]**
-**(R5)**. Another block between items ends the list, and the next item starts
-a new list **[run]**.
+Lists: a list is a run of consecutive list items. The marker is one or more
+of the same character, and the number of characters is the depth: `*`, `**`,
+`***`, ... (bullets), `+`, `++`, ... and `-`, `--`, ... (numbered). An item
+may go at most one level deeper than the item before it; a bigger jump is
+treated as one level deeper, so no empty list is produced. A list may start
+with a deeper marker, which is then treated as the first level. A different
+kind of item at the first level ends the list and starts a new one; at a
+deeper level it starts a sibling list of that kind. Another block between
+items ends the list, and the next item starts a new list **[run]**
+**(R5, fixed)**.
 
 ## 4. Verbatim, code, raw and generated blocks
 
@@ -227,16 +233,21 @@ Rules to know:
 * **Unclosed markers run to the end of the block**, like an unclosed TeX
   group: `*open` becomes `\emph{open ...}` to the block end, with no warning
   **[run]**.
-* **Nesting works only for different markers.** `*em _u_ x*` works. Nesting
-  the same character fails: `**bold *em* more**` gives broken output, and
-  `//a/b//` loses the text after the slash **[run]** **(R3)**.
-* **Special symbols are replaced everywhere in text**, not only in math, and
-  without a backslash: `->`, `<-`, `=>`, `<=`, `>=`, `!=`, `===`, `...`, `|=`,
-  `~>`, `(x)`, `(+)`, `(-)`, `(.)`, `(*)`, `[x]`, `[+]`, `[-]`, `[.]`, the
-  Unicode `<=`/`>=`, Greek letters, and `ä ö ü Ä Ö Ü ø å æ`. The manual
-  documents this. The effect: `f(x)` becomes `f` followed by a circled times
-  sign, also inside `$...$` and inside URLs, where `->` in a link target is
-  replaced too **[run]** **(R4)**.
+* **Nesting.** Bold closes at the next `**`, small caps at the next `//`,
+  and emphasis at the next single `*`, skipping over a complete `**...**`
+  inside it. So `**bold *em* more**`, `*em **b** x*`, `*em _u_ x*` and
+  `//a/b//` all work **[run]** **(R3, fixed)**. Not supported: a span that
+  ends exactly where another one ends, such as `**bold *em***`, and a `//`
+  inside small caps (it ends the span).
+* **Special symbols are replaced in text and in math**, without a backslash:
+  `->`, `<-`, `=>`, `<=`, `>=`, `!=`, `===`, `...`, `|=`, `~>`, `(x)`, `(+)`,
+  `(-)`, `(.)`, `(/)`, `(*)`, `[x]`, `[+]`, `[-]`, `[.]`, the Unicode
+  `<=`/`>=`, Greek letters, and `ä ö ü Ä Ö Ü ø å æ`. The manual documents
+  this. The bracket shortcuts (`(x)`, `[+]`, ...) are not replaced when they
+  directly follow a letter, a digit, a closing bracket or a `\symbol`, so
+  `f(x)`, `a[x]`, `g(x)(y)` and `\alpha(x)` stay as written. They are still
+  replaced when standing alone, as in `a (x) b`. Link targets
+  (`\[url]`, `\{url}`, `\^^url^`) are never rewritten **[run]** **(R4, fixed)**.
 * Other Unicode (`é`, Chinese) passes through unchanged **[run]**. So some
   accented letters are converted to TeX macros and others are not **(R10)**.
 * Inside `.code`, `.verbatim` and the other verbatim blocks nothing is
@@ -247,7 +258,7 @@ Rules to know:
 | Situation | What happens |
 |---|---|
 | unknown command | red text in the document, warning with `file:line` |
-| unknown block symbol | same (the symbol is shown, but through the inline rules, so `***` is printed as `\textbf{}`) **(R5)** |
+| unknown block symbol | same; the symbol and the command name are shown exactly as written, not through the inline rules **(R5, fixed)** |
 | bad `@` directive value | dropped, warning (no line number) |
 | missing `#include` / `#code` file | red "Exception" text in the document, no warning |
 | unclosed inline marker | no message |
@@ -261,24 +272,26 @@ Each point says what happens, why it may matter, and options. For all of
 them, remember the principle: keep TeX's way of working (groups,
 declarations, forgiving output) and never crash.
 
-* **R1. Windows line endings.** `\r` is kept and every blank line becomes an
-  unknown block. TeX itself treats CR LF as an end of line. Option: normalise
-  line endings in the lexer.
+* **R1. Windows line endings. Fixed.** CR LF and CR are now line ends, like
+  TeX treats them. Before, `\r` stayed in the text and every blank line became an
+  unknown block.
 * **R2. Non-ASCII letter at column 0 starts a command.** Chinese or accented
   text at column 0 becomes "Unknown Command". Options: only ASCII letters
   start a command; or keep as is and document it.
-* **R3. Same-character nesting and `/` inside small caps.** Produces broken
-  LaTeX. Options: parse the delimiters properly (longest marker first,
-  inner markers of other kinds allowed), keeping "unclosed runs to the end of
-  the block".
-* **R4. Special symbols in running text, math and URLs.** `f(x)`, `[x]` and
-  `->` are replaced, which damages ordinary text, math and links. Options: keep
-  but do not substitute inside `$...$` and link targets; require that `(x)`
-  style shortcuts are not preceded by a letter or digit; or make the
-  shortcut set opt-in (`@symbols`).
-* **R5. More than two list levels.** `***` is an unknown block and its name is
-  printed as markup. Options: allow any depth (count the markers); at least
-  print the unknown symbol literally.
+* **R3. Same-character nesting and `/` inside small caps. Fixed.** See the
+  nesting rules in section 8. An unclosed marker still runs to the end of the
+  block. Limits: `**bold *em***` (spans ending together) and `//` inside small
+  caps.
+* **R4. Special symbols in running text, math and URLs. Fixed for the common
+  cases.** Bracket shortcuts after a word or closing bracket and everything
+  in link targets are left alone. Still replaced: a standalone `(x)` in
+  prose, and the arrow and relation shortcuts (`->`, `<=`, `!=`, ...)
+  everywhere in text and math, as documented. Option for later: make the
+  shortcut set switchable (`@symbols`).
+* **R5. More than two list levels. Fixed.** Lists nest to any depth (see
+  section 3), and unknown block symbols and command names are printed as
+  written. The same literal escaping now also applies to the text of tool
+  errors.
 * **R6. Length commands are not checked.** Directives are. Option: check both
   and warn, but still pass the value to TeX (TeX-like).
 * **R7. Backslash is not an escape.** `\*` prints a backslash and a star.

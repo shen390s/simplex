@@ -21,7 +21,7 @@ import System.IO
 import Simplex.Build
 import Simplex.CmdLineOpts (OutType (..), Opts (..), defOpts, outExt, parseOutType)
 import Simplex.ConfigData (Config (..), defaultConfig)
-import Simplex.EscapeTeX (escapeTeX)
+import Simplex.EscapeTeX (escapeTeX, plainTeX)
 import Simplex.Parser (Pos (..), lex, lexLocated, parse, parseLocated)
 import Simplex.Specials (Plan (..), plan, rendererFor)
 import Simplex.ToTeX (directiveWarnings, toTeX, warnings)
@@ -169,6 +169,72 @@ unitTests =
     , ("html output loads lwarp, other output does not",
             "{lwarp}" `isInfixOf` toTeX defaultConfig { oHtml = True } (parse (lex "= T\n\nx\n"))
             && not ("lwarp" `isInfixOf` translate "= T\n\nx\n"))
+    -- R1: line endings
+    , ("CR LF and CR line endings give the same output as LF",
+            translate "=   T\r\n\r\n.   a\r\n    b\r\n\r\n*   x\r\n"
+            == translate "=   T\n\n.   a\n    b\n\n*   x\n"
+            && translate "=   T\r\r.   a\r" == translate "=   T\n\n.   a\n"
+            && not ('\r' `elem` translate ".   a\r\n    b\r\n"))
+    , ("CR LF files have no unknown blocks",
+            null (warnings (parse (lex "=   T\r\n\r\n.   a\r\n"))))
+    -- R3: nesting of inline markers
+    , ("bold may contain emphasis",
+            "\\textbf{bold \\emph{em} more}" `isInfixOf` translate ".   **bold *em* more**\n")
+    , ("emphasis may contain bold",
+            "\\emph{em \\textbf{b} x}" `isInfixOf` translate ".   *em **b** x*\n")
+    , ("small caps may contain a slash",
+            "\\textsc{a/b}" `isInfixOf` translate ".   //a/b//\n")
+    , ("different markers still nest",
+            "\\emph{em \\underline{u} x}" `isInfixOf` translate ".   *em _u_ x*\n")
+    , ("an unclosed marker runs to the end of the block",
+            "\\emph{open and more}" `isInfixOf` translate ".   *open and more\n\n.   next\n"
+            && "\\textbf{open}" `isInfixOf` translate ".   **open\n"
+            && "\\textsc{open}" `isInfixOf` translate ".   //open\n")
+    , ("neighbouring spans stay separate",
+            "\\emph{a} and \\emph{b}" `isInfixOf` translate ".   *a* and *b*\n"
+            && "\\textbf{a} \\textbf{b}" `isInfixOf` translate ".   **a** **b**\n")
+    , ("a marker followed by a space is still literal",
+            "2 *3" `isInfixOf` translate ".   2 * 3\n")
+    -- R4: shortcuts that look like text
+    , ("f(x) stays text",
+            "f(x)" `isInfixOf` translate ".   Call f(x) now\n"
+            && not ("otimes" `isInfixOf` translate ".   Call f(x) now\n"))
+    , ("f(x) stays text in math",
+            "$f(x)$" `isInfixOf` translate ".   $f(x)$\n"
+            && "f(x)" `isInfixOf` translate ".math\n    f(x) = 1\n")
+    , ("brackets after a word or a closing bracket stay text",
+            all (\s -> not ("ensuremath" `isInfixOf` translate (".   " ++ s ++ "\n")))
+                ["a[x]", "g(x)(y)", "v[+]", "n(-)", "h(.)", "p(*)", "q(/)"])
+    , ("a symbol name followed by (x) keeps the argument",
+            "\\ensuremath{\\alpha}(x)" `isInfixOf` translate ".   \\alpha(x)\n")
+    , ("standalone shortcuts are still substituted",
+            "\\ensuremath{\\otimes}" `isInfixOf` translate ".   a (x) b\n"
+            && "\\ensuremath{\\boxplus}" `isInfixOf` translate ".   a [+] b\n"
+            && "\\ensuremath{\\rightarrow}" `isInfixOf` translate ".   a -> b\n")
+    , ("links are not rewritten",
+            "\\href{http://a.b/c->d/(x)}" `isInfixOf` translate ".   \\[http://a.b/c->d/(x) link]\n"
+            && "\\url{http://a.b/c->d}" `isInfixOf` translate ".   \\{http://a.b/c->d}\n")
+    -- R5: lists of any depth, and literal error messages
+    , ("lists nest to any depth",
+            length (filter (== "\\begin{itemize}") (lines (translate "*   a\n**  b\n*** c\n**** d\n"))) == 4)
+    , ("a list may go up several levels at once",
+            "\\end{itemize}\n\\end{itemize}\n\\item d" `isInfixOf` translate "*   a\n**  b\n*** c\n*   d\n")
+    , ("a jump of several levels goes one level deeper",
+            length (filter (== "\\begin{itemize}") (lines (translate "*   a\n**** b\n"))) == 2)
+    , ("a list may start with a deeper marker",
+            "\\begin{itemize}" `isInfixOf` translate "**  a\n"
+            && null (warnings (parse (lex "**  a\n"))))
+    , ("another kind of item at the first level starts a new list",
+            length (filter (== "\\begin{enumerate}") (lines (translate "*   a\n+   b\n"))) == 1
+            && length (filter (== "\\begin{itemize}") (lines (translate "*   a\n+   b\n"))) == 1)
+    , ("another kind of item at a deeper level nests as a sibling list",
+            length (filter (== "\\begin{enumerate}") (lines (translate "*   a\n**  b\n++  c\n"))) == 1)
+    , ("unknown block names are shown as written",
+            "Unknown Block: ?\\_x\\_" `isInfixOf` translate "?_x_  text\n"
+            && "frob\\_n" `isInfixOf` translate "frob_n 1\n")
+    , ("plainTeX escapes every TeX special",
+            plainTeX "a_b*c** {x} 100% #1 &c $d ~ ^ \\ < > |" ==
+                "a\\_b*c** \\{x\\} 100\\% \\#1 \\&c \\$d \\textasciitilde{} \\textasciicircum{} \\textbackslash{} \\textless{} \\textgreater{} \\textbar{}")
     , ("html output loads xcolor once, with its options",
             "\\usepackage[usenames,dvipsnames,table]{xcolor}" `isInfixOf`
                 toTeX defaultConfig { oHtml = True } (parse (lex "= T\n\nx\n"))

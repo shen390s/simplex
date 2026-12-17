@@ -129,6 +129,11 @@ parse' doc _s@(TControl ('.':cs@(_:_)) : xs)
 parse' doc s@(TControl _c@('>':_) : _xs)
     =   let (t, r) = parseTable s in upd doc r $ BTable t
 
+-- a list item marker (*, **, +, ++, -, ...) starts a list
+parse' doc s@(TControl c : TBlock _ : _)
+    | isJust (listMarker c)
+    = let (l, r) = parseItems s in upd doc r $ BItems l
+
 parse' doc s@(TControl c : TBlock b : xs)
     =   case c of
             "."   -> upd doc xs $ BParagraph b
@@ -141,10 +146,6 @@ parse' doc s@(TControl c : TBlock b : xs)
 
             ":="  -> upd doc xs $ mkDefine b
             ":-"  -> upd doc xs $ mkRemark b
-
-            "*"   -> let (l, r) = parseItems s in upd doc r $ BItems l
-            "+"   -> let (l, r) = parseItems s in upd doc r $ BItems l
-            "-"   -> let (l, r) = parseItems s in upd doc r $ BItems l
 
             ":"   -> let (l, r) = parseDescription s in upd doc r $ BDescription l
             "::"  -> let (l, r) = parseDescribeItems s in upd doc r $ BDescribeItems l
@@ -202,45 +203,52 @@ parseDescribeItems (TControl "::" : TBlock b : xs)
     in  ((parseItem b):l, r)
 parseDescribeItems xs = ([], xs)
 
+-- | A list item marker: one or more of the same character, @*@, @+@ or @-@.
+-- The number of characters is the nesting depth.  @-@ is numbered, like @+@.
+listMarker :: String -> Maybe (ItemType, Int)
+listMarker c@(x:_)
+    | all (== x) c = case x of
+        '*' -> Just (Itemize, length c)
+        '+' -> Just (Enumerate, length c)
+        '-' -> Just (Enumerate, length c)
+        _   -> Nothing
+listMarker _ = Nothing
+
+-- | Parses a run of list items into a nested list.  A marker may go at most
+-- one level deeper than the item before it (deeper jumps are clamped, so no
+-- empty list is made).  A different kind of item at the first level ends the
+-- list; at a deeper level it starts a new list of that kind.
 parseItems :: [Token] -> (Items, [Token])
-parseItems (TControl "*" : TBlock b : xs) = parseIt [Items Itemize   [Item b]] xs
-parseItems (TControl "+" : TBlock b : xs) = parseIt [Items Enumerate [Item b]] xs
-parseItems (TControl "-" : TBlock b : xs) = parseIt [Items Enumerate [Item b]] xs
-parseItems xs = (Items Itemize [], xs)
-
-parseIt [Items t it, Items Itemize is] _s@(TControl "*" : TBlock b : xs)
-  = parseIt [Items Itemize $ Item b:Items t (reverse it):is] xs
-
-parseIt [Items Itemize is] _s@(TControl "*" : TBlock b : xs)
-  = parseIt [Items Itemize $ Item b:is] xs
-
-parseIt [ix] _s@(TControl "**" : TBlock b : xs)
-  = parseIt [Items Itemize [Item b], ix] xs
-
-parseIt (Items Itemize is : ix) _s@(TControl "**" : TBlock b : xs)
-  = parseIt (Items Itemize (Item b:is) : ix) xs
-
-
-parseIt [Items t it, Items Enumerate is] _s@(TControl [x] : TBlock b : xs)
-    | elem x "+-" = parseIt [Items Enumerate $ Item b:Items t (reverse it):is] xs
-
-parseIt [Items Enumerate is] _s@(TControl [x] : TBlock b : xs)
-    | elem x "+-" = parseIt [Items Enumerate $ Item b:is] xs
-
-parseIt [ix] _s@(TControl "++" : TBlock b : xs)
-  = parseIt [Items Enumerate [Item b], ix] xs
-
-parseIt (Items Enumerate is : ix) _s@(TControl "++" : TBlock b : xs)
-  = parseIt (Items Enumerate (Item b:is) : ix) xs
-
-
-parseIt ix@(Items _t _is:_xs) s = (reduce ix, s)
+parseItems = go []
     where
-        reduce (Items t1 i1:Items t2 i2:ix) = reduce (Items t2 (Items t1 (reverse i1) : i2):ix)
-        reduce [Items t is] = Items t $ reverse is
-        reduce _ = Items Itemize []
+        -- the open lists, innermost first, with their items in reverse
+        go stack toks@(TControl c : TBlock b : rest)
+            | Just (t, d) <- listMarker c = item stack toks t d b rest
+        go stack toks = (finish stack, toks)
 
-parseIt _ s = (Items Itemize [], s)
+        item [] _ t _ b rest = go [(t, [Item b])] rest
+        item stack toks t d b rest
+            | d' > depth = go ((t, [Item b]) : stack) rest
+            | otherwise  = case closeTo d' stack of
+                stack'@((t', is) : up)
+                    | t' == t   -> go ((t', Item b : is) : up) rest
+                    | d' == 1   -> (finish stack', toks)
+                    | otherwise -> go ((t, [Item b]) : close stack') rest
+                [] -> go [(t, [Item b])] rest
+            where
+                depth = length stack
+                d'    = max 1 (min d (depth + 1))
+
+        close ((t, is) : (t2, is2) : up) = (t2, Items t (reverse is) : is2) : up
+        close stack = stack
+
+        closeTo d stack
+            | length stack > d = closeTo d (close stack)
+            | otherwise        = stack
+
+        finish stack = case closeTo 1 stack of
+            ((t, is) : _) -> Items t (reverse is)
+            []            -> Items Itemize []
 
 
 parseItem i
@@ -340,7 +348,16 @@ type Located = (Pos, Token)
 lexLocated :: FilePath -> String -> [Located]
 -- ^ Lexes a String into Tokens that know the line they start on.  The line
 -- of a paragraph is the line that ends it.
-lexLocated file xs = [ (Pos file l, t) | (l, t) <- lex' 1 0 [] SStart (xs ++ "\n\n") ]
+lexLocated file xs =
+    [ (Pos file l, t) | (l, t) <- lex' 1 0 [] SStart (normalizeNewlines xs ++ "\n\n") ]
+
+-- | Makes every kind of line ending (CR LF, CR or LF) a plain LF, as TeX
+-- treats them all as the end of a line.
+normalizeNewlines :: String -> String
+normalizeNewlines ('\r':'\n':xs) = '\n' : normalizeNewlines xs
+normalizeNewlines ('\r':xs)      = '\n' : normalizeNewlines xs
+normalizeNewlines (x:xs)         = x : normalizeNewlines xs
+normalizeNewlines []             = []
 
 lex' :: Int -> Int -> String -> State -> String -> [(Int, Token)]
 lex' _ _ _ _ [] = []
@@ -428,7 +445,7 @@ loadHashbang :: String -> String -> IO (String, String)
 loadHashbang c b = do
     try (readFile (trimReference b)) >>= return . either
         (\e -> ("error", show (e :: IOException)))
-        (\d -> (c, d))
+        (\d -> (c, normalizeNewlines d))
 
 
 loadIncludes :: Bool -> [Located] -> IO [Located]

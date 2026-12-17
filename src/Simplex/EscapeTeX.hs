@@ -1,7 +1,7 @@
 {-# LANGUAGE Haskell2010 #-}
 
 module Simplex.EscapeTeX (
-        escapeTeX, escapeTeX', safeTeX
+        escapeTeX, escapeTeX', safeTeX, plainTeX
     ) where
 
 import Simplex.Config
@@ -18,7 +18,7 @@ known w
 escapeTeX :: String -> String -> String
 
 escapeTeX t xs
-    | a /= "" = a ++ escapeTeX t b
+    | a /= "" = a ++ (if endsWord xs then keepShortcut (escapeTeX t) b else escapeTeX t b)
         where (a, b) = ensureTeX xs
 
 escapeTeX t ('$':' ':xs) = '\\' : '$' : escapeTeX t xs
@@ -29,7 +29,7 @@ escapeTeX t ('\\':' ':xs) = "\\textbackslash{}" ++ escapeTeX t xs
 
 escapeTeX t ('\\':'^':'^':xs) = let (m, ms) = break (== '^') xs
                                     (n, ns) = break (== ' ') m
-                                    url = safeTeX n
+                                    url = n
                                 in  "\\footnote{" ++ (
                                         if null ns then "\\url{" ++ url ++ "}"
                                                    else "\\href{" ++ url ++ "}{\\texttt{" ++ url ++ "} -- " ++ escapeTeX "}" ns
@@ -40,14 +40,14 @@ escapeTeX t ('\\':'^':xs) = let (m, ms) = break (== '^') xs
 
 escapeTeX t ('\\':'[':xs) = let (m, ms) = break (== ']') xs
                                 (n, ns) = break (== ' ') m
-                                url = safeTeX n
+                                url = n
                             in  (if null ns then "\\url{" ++ url ++ "}"
                                             else "\\href{" ++ url ++ "}{" ++ escapeTeX "}" ns)
                                 ++ escapeTeX t (tail' ms)
 
 escapeTeX t ('\\':'{':xs) = let (m, ms) = break (== '}') xs
                                 (n, ns) = break (== ' ') m
-                                url = safeTeX n
+                                url = n
                             in  (if null ns then "\\url{" ++ url ++ "}"
                                             else "\\href{" ++ url ++ "}{\\texttt{" ++ url ++ "} -- " ++ escapeTeX "}" ns)
                                 ++ escapeTeX t (tail' ms)
@@ -67,16 +67,20 @@ escapeTeX t ('_':xs) = let (m, ms) = break (== '_') xs
                        in "\\underline{" ++ escapeTeX "" m ++ '}' : escapeTeX t (tail' ms)
 
 escapeTeX t ('/':'/':' ':xs) = '/' : '/' : escapeTeX t xs
-escapeTeX t ('/':'/':xs) = let (m, ms) = break (== '/') xs
-                       in "\\textsc{" ++ escapeTeX "" m ++ '}' : escapeTeX t (tail'' ms)
+escapeTeX t ('/':'/':xs) = let (m, ms) = splitPair '/' xs
+                       in "\\textsc{" ++ escapeTeX "" m ++ '}' : escapeTeX t ms
 
 escapeTeX t ('*':'*':' ':xs) = '*' : '*' : escapeTeX t xs
-escapeTeX t ('*':'*':xs) = let (m, ms) = break (== '*') xs
-                       in "\\textbf{" ++ escapeTeX "" m ++ '}' : escapeTeX t (tail'' ms)
+escapeTeX t ('*':'*':xs) = let (m, ms) = splitPair '*' xs
+                       in "\\textbf{" ++ escapeTeX "" m ++ '}' : escapeTeX t ms
 
 escapeTeX t ('*':' ':xs) = '*' : escapeTeX t xs
-escapeTeX t ('*':xs) = let (m, ms) = break (== '*') xs
-                       in "\\emph{" ++ escapeTeX "" m ++ '}' : escapeTeX t (tail' ms)
+escapeTeX t ('*':xs) = let (m, ms) = splitEmph xs
+                       in "\\emph{" ++ escapeTeX "" m ++ '}' : escapeTeX t ms
+
+escapeTeX t (x:xs)
+    | wordChar x, Just (lit, rest) <- protectedShortcut xs
+    = escapeTeX "" [x] ++ lit ++ escapeTeX t rest
 
 escapeTeX t _s@(x:xs)
     | x `elem` "{}%#&" = '\\' : x : escapeTeX t xs
@@ -226,9 +230,78 @@ ensureTeX str = case str of
 
 
 safeTeX s@(x:xs)
-    | a /= "" = a ++ safeTeX b
+    | a /= "" = a ++ (if endsWord s then keepShortcut safeTeX b else safeTeX b)
+    | wordChar x, Just (lit, rest) <- protectedShortcut xs = x : lit ++ safeTeX rest
     | otherwise = x : safeTeX xs
         where (a, b) = ensureTeX s
 safeTeX [] = []
+
+-- | Escapes text for TeX without interpreting any Simplex markup.  Used for
+-- messages (unknown block names, errors of external tools) that have to
+-- appear as they were written.
+plainTeX :: String -> String
+plainTeX = concatMap f
+    where
+        f c | c `elem` "{}%#&$_" = ['\\', c]
+            | c == '~'  = "\\textasciitilde{}"
+            | c == '^'  = "\\textasciicircum{}"
+            | c == '\\' = "\\textbackslash{}"
+            | c == '<'  = "\\textless{}"
+            | c == '>'  = "\\textgreater{}"
+            | c == '|'  = "\\textbar{}"
+            | c == '\n' = " "
+            | otherwise = [c]
+
+-- | Splits text at the first pair of the given character, as in the @**@
+-- that closes a bold span.  The pair is dropped.  Without a closing pair the
+-- span runs to the end of the text, like an unclosed TeX group.
+splitPair :: Char -> String -> (String, String)
+splitPair c s = maybe (s, "") id (go s)
+    where
+        go (a:b:r) | a == c && b == c = Just ([], r)
+        go (a:r) = fmap (\(x, y) -> (a : x, y)) (go r)
+        go [] = Nothing
+
+-- | Splits text at the single star that closes an emphasis.  A bold span
+-- inside (a pair of double stars) is skipped over, so that it can be nested.
+splitEmph :: String -> (String, String)
+splitEmph = go
+    where
+        go ('*':'*':' ':r) = let (a, b) = go r in ("** " ++ a, b)
+        go ('*':'*':r) = case splitPair2 r of
+            Just (inner, rest) -> let (a, b) = go rest in ("**" ++ inner ++ "**" ++ a, b)
+            Nothing            -> let (a, b) = go r in ("**" ++ a, b)
+        go ('*':r) = ([], r)
+        go (c:r)   = let (a, b) = go r in (c : a, b)
+        go []      = ([], [])
+
+        splitPair2 s = case splitPair '*' s of
+            (m, r) | length m == length s -> Nothing
+                   | otherwise            -> Just (m, r)
+
+-- | Characters after which @(x)@ and @[x]@ are an ordinary argument (as in
+-- @f(x)@) and not the circled-times symbol.
+wordChar :: Char -> Bool
+wordChar c = isAlphaNum c || c `elem` ")]}"
+
+-- | The shortcuts made of brackets, which are easily mistaken for text.
+protectedShortcut :: String -> Maybe (String, String)
+protectedShortcut (a:b:c:rest)
+    | [a, b, c] `elem` ["(-)", "(+)", "(.)", "(x)", "(/)", "(*)", "[-]", "[+]", "[.]", "[x]"]
+    = Just ([a, b, c], rest)
+protectedShortcut _ = Nothing
+
+-- | Whether text that was just replaced by a symbol ended in a word, as in
+-- the @\\alpha@ of @\\alpha(x)@.
+endsWord :: String -> Bool
+endsWord (c:_) = c == '\\' || isAlpha c
+endsWord []    = False
+
+-- | Continues with the rest of the text, writing a bracket shortcut at the
+-- start of it literally.
+keepShortcut :: (String -> String) -> String -> String
+keepShortcut k b = case protectedShortcut b of
+    Just (lit, rest) -> lit ++ k rest
+    Nothing          -> k b
 
 
