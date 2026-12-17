@@ -14,6 +14,10 @@
  *   - `@name` + block  -> a global declaration / document property.
  *   - `.name`          -> a special/verbatim block (`.code`, `.math`, ...).
  *   - `>` prefixed     -> table rows and cells.
+ *   - `*`, `**`, `***`, ... / `+`, `++`, ... / `-`, `--`, ... are list items;
+ *     the number of characters is the nesting depth (items are not nested in
+ *     the tree, the marker text carries the depth).
+ *   - CR LF line endings are accepted (a carriage return is white space).
  *
  * Indentation and blank-line boundaries are resolved by the external scanner
  * in src/scanner.c, which produces the tokens declared in `externals`.
@@ -29,7 +33,7 @@ module.exports = grammar({
     $._error_sentinel,
   ],
 
-  extras: $ => [/[ \t]/],
+  extras: $ => [/[ \t\r]/],
 
   word: $ => $._command_name,
 
@@ -65,7 +69,7 @@ module.exports = grammar({
 
     // Arguments that trail a declaration/control marker on the same line,
     // e.g. `@pagestyle fancy`, `@margins 3cm 4.5cm 3cm 4.5cm`, `= Heading`.
-    inline_args: $ => /[^\n]+/,
+    inline_args: $ => /[^\r\n]+/,
 
     // ---------------------------------------------------------------------
     // Blocks introduced by a control marker or a bare command.
@@ -127,7 +131,7 @@ module.exports = grammar({
       optional($.block),
     )),
 
-    term: $ => /(\\:|[^:\n])+/,
+    term: $ => /(\\:|[^:\r\n])+/,
 
     // Advise items: one or more `->` lines.
     advise: $ => prec.right(repeat1($.advise_item)),
@@ -136,17 +140,18 @@ module.exports = grammar({
       field('text', $.block_or_line),
     ),
 
-    // Itemize: `*` (level 1) and `**` (level 2). Also `-` continues enumerate.
+    // Itemize: `*`, `**`, `***`, ... The number of stars is the nesting depth.
     itemize: $ => prec.right(repeat1($.item_bullet)),
     item_bullet: $ => seq(
-      field('marker', alias(choice('*', '**'), $.item_marker)),
+      field('marker', alias(token(/\*+/), $.item_marker)),
       field('text', $.block_or_line),
     ),
 
-    // Enumerate: `+` / `++`, and `-` / `--`.
+    // Enumerate: `+`, `++`, ... and `-`, `--`, ... (`-` is numbered, like `+`).
+    // The four-dash rule `----` is a separate token with a higher precedence.
     enumerate: $ => prec.right(repeat1($.item_number)),
     item_number: $ => seq(
-      field('marker', alias(choice('+', '++', '-', '--'), $.item_marker)),
+      field('marker', alias(token(choice(/\++/, /-+/)), $.item_marker)),
       field('text', $.block_or_line),
     ),
 
@@ -235,7 +240,7 @@ module.exports = grammar({
     // immediately after `>` (e.g. `>$`, `>!`, `>#`) is taken as the cell spec
     // rather than opening inline math/verbatim, which otherwise produces a
     // parse error for `>$` cells.
-    cell_spec: $ => token.immediate(prec(1, /[^\s\n][^\s\n]*/)),
+    cell_spec: $ => token.immediate(prec(3, /[^\s\r\n][^\s\r\n]*/)),
 
     // ---------------------------------------------------------------------
     // Plain paragraph: `.` marker or bare indented text.
@@ -260,7 +265,7 @@ module.exports = grammar({
     ),
 
     _command_name: $ => /[A-Za-z][A-Za-z0-9_-]*/,
-    command_args: $ => /[^\n]+/,
+    command_args: $ => /[^\r\n]+/,
 
     // ---------------------------------------------------------------------
     // Block text (indented, possibly multi-line) vs. a single inline line.
@@ -296,37 +301,38 @@ module.exports = grammar({
       $.footnote,      // \^...^  \^^...^
       $.symbol,        // \alpha etc.
       $.text,
+      $._literal,      // a marker followed by a space is just that character
       $._stray,        // a lone special char that starts no construct
     ),
 
-    bold: $ => seq('**', alias(/[^*\n]+/, $.text_content), '**'),
-    italic: $ => seq('*', alias(/[^*\n]+/, $.text_content), '*'),
-    underline: $ => seq('_', alias(/[^_\n]+/, $.text_content), '_'),
-    smallcaps: $ => seq('//', alias(/[^\/\n]+/, $.text_content), '//'),
-    math: $ => seq('$', alias(/[^$\n]*/, $.math_content), '$'),
+    bold: $ => seq('**', repeat1(choice($.italic, alias(/[^*\r\n]+/, $.text_content))), '**'),
+    italic: $ => seq('*', repeat1(choice($.bold, alias(/[^*\r\n]+/, $.text_content))), '*'),
+    underline: $ => seq('_', alias(/[^_\r\n]+/, $.text_content), '_'),
+    smallcaps: $ => seq('//', alias(/([^\/\r\n]|\/[^\/\r\n])+/, $.text_content), '//'),
+    math: $ => seq('$', alias(/[^$\r\n]*/, $.math_content), '$'),
 
     inline_verb: $ => choice(
-      seq('\\@', alias(/[^@\n]*/, $.verb_content), '@'),
-      seq('\\#', alias(/[^#\n]*/, $.verb_content), '#'),
-      seq('\\!', alias(/[^!\n]*/, $.verb_content), '!'),
+      seq('\\@', alias(/[^@\r\n]*/, $.verb_content), '@'),
+      seq('\\#', alias(/[^#\r\n]*/, $.verb_content), '#'),
+      seq('\\!', alias(/[^!\r\n]*/, $.verb_content), '!'),
     ),
 
     // Footnotes: \^text^  and  \^^url text^
     footnote: $ => choice(
-      seq('\\^^', alias(/[^^\n]*/, $.footnote_content), '^'),
-      seq('\\^', alias(/[^^\n]*/, $.footnote_content), '^'),
+      seq('\\^^', alias(/[^^\r\n]*/, $.footnote_content), '^'),
+      seq('\\^', alias(/[^^\r\n]*/, $.footnote_content), '^'),
     ),
 
     // Hyperlinks: \[url desc]  and  \{url desc}
     link: $ => choice(
-      seq('\\[', alias(/[^\]\n]*/, $.link_content), ']'),
-      seq('\\{', alias(/[^}\n]*/, $.link_content), '}'),
+      seq('\\[', alias(/[^\]\r\n]*/, $.link_content), ']'),
+      seq('\\{', alias(/[^}\r\n]*/, $.link_content), '}'),
     ),
 
     // References: \<label>  (\ref) and  \(label)  (\pageref)
     reference: $ => choice(
-      seq('\\<', alias(/[^>\n]*/, $.ref_label), '>'),
-      seq('\\(', alias(/[^)\n]*/, $.ref_label), ')'),
+      seq('\\<', alias(/[^>\r\n]*/, $.ref_label), '>'),
+      seq('\\(', alias(/[^)\r\n]*/, $.ref_label), ')'),
     ),
 
     // A LaTeX-style symbol command like \alpha, \Rightarrow, \sum.
@@ -335,12 +341,17 @@ module.exports = grammar({
     // A backslash escape of a special character. Excludes the characters that
     // open inline constructs (@ # ! [ { < ( ^) so those rules win, and excludes
     // letters (which form `symbol`). Matches e.g. \$ \* \_ \\ \. \, and \ space.
-    escape: $ => token(prec(1, seq('\\', /[^A-Za-z@#!\[{<(^\n]/))),
+    escape: $ => token(prec(1, seq('\\', /[^A-Za-z@#!\[{<(^\r\n]/))),
 
     // A run of ordinary characters that carry no inline meaning. Stops before
     // any character that could begin another inline construct so those rules
     // get a chance to match.
-    text: $ => token(prec(-1, /[^*_\/$\\\n]+/)),
+    text: $ => token(prec(-1, /[^*_\/$\\\r\n]+/)),
+
+    // `* `, `** `, `_ `, `// ` and `$ `: a marker followed by a space has no
+    // special meaning (the space is dropped when typeset).  Longer than the
+    // plain marker tokens, so it wins over them.
+    _literal: $ => alias(token(prec(2, choice('** ', '* ', '_ ', '// ', '$ '))), $.text),
 
     // A single special character that did not begin a valid inline construct
     // (e.g. a stray `*` or `/`). Lowest priority so real constructs win.

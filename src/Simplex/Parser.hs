@@ -11,7 +11,7 @@ module Simplex.Parser (
 import Simplex.Util
 
 import Data.List (intersperse, elemIndex)
-import Data.Char (isAlpha, isDigit, isLower, isUpper)
+import Data.Char (isAlpha, isDigit, isLower, isSpace, isUpper)
 import Data.Maybe
 
 import Control.Exception
@@ -128,6 +128,10 @@ parse' doc _s@(TControl ('.':cs@(_:_)) : xs)
 
 parse' doc s@(TControl _c@('>':_) : _xs)
     =   let (t, r) = parseTable s in upd doc r $ BTable t
+
+-- a line of four dashes is a horizontal rule
+parse' doc (TControl "----" : TBlock b : xs)
+    | all isSpace b = upd doc xs BLine
 
 -- a list item marker (*, **, +, ++, -, ...) starts a list
 parse' doc s@(TControl c : TBlock _ : _)

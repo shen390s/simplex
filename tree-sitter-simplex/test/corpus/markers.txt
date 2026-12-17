@@ -1,0 +1,181 @@
+================================================================================
+Bullet list of any depth
+================================================================================
+*   a
+**  b
+*** c
+**** d
+*   e
+
+--------------------------------------------------------------------------------
+
+(document
+  (itemize
+    (item_bullet
+      (item_marker)
+      (block_or_line
+        (inline_text
+          (inline
+            (text)))))
+    (item_bullet
+      (item_marker)
+      (block_or_line
+        (inline_text
+          (inline
+            (text)))))
+    (item_bullet
+      (item_marker)
+      (block_or_line
+        (inline_text
+          (inline
+            (text)))))
+    (item_bullet
+      (item_marker)
+      (block_or_line
+        (inline_text
+          (inline
+            (text)))))
+    (item_bullet
+      (item_marker)
+      (block_or_line
+        (inline_text
+          (inline
+            (text)))))))
+
+================================================================================
+Numbered list of any depth, dash is numbered too
+================================================================================
++   a
+++  b
++++ c
+-   d
+--  e
+
+--------------------------------------------------------------------------------
+
+(document
+  (enumerate
+    (item_number
+      (item_marker)
+      (block_or_line
+        (inline_text
+          (inline
+            (text)))))
+    (item_number
+      (item_marker)
+      (block_or_line
+        (inline_text
+          (inline
+            (text)))))
+    (item_number
+      (item_marker)
+      (block_or_line
+        (inline_text
+          (inline
+            (text)))))
+    (item_number
+      (item_marker)
+      (block_or_line
+        (inline_text
+          (inline
+            (text)))))
+    (item_number
+      (item_marker)
+      (block_or_line
+        (inline_text
+          (inline
+            (text)))))))
+
+================================================================================
+Bold inside emphasis and emphasis inside bold
+================================================================================
+.   **bold *em* more** and *em **b** x*
+
+--------------------------------------------------------------------------------
+
+(document
+  (paragraph
+    (inline_text
+      (inline
+        (bold
+          (text_content)
+          (italic
+            (text_content))
+          (text_content)))
+      (inline
+        (text))
+      (inline
+        (italic
+          (text_content)
+          (bold
+            (text_content))
+          (text_content))))))
+
+================================================================================
+Small caps with a single slash inside
+================================================================================
+.   //a/b// and //plain//
+
+--------------------------------------------------------------------------------
+
+(document
+  (paragraph
+    (inline_text
+      (inline
+        (smallcaps
+          (text_content)))
+      (inline
+        (text))
+      (inline
+        (smallcaps
+          (text_content))))))
+
+================================================================================
+A marker followed by a space is literal text
+================================================================================
+.   2 * 3 ** 4 _ 5 // 6 $ 7
+
+--------------------------------------------------------------------------------
+
+(document
+  (paragraph
+    (inline_text
+      (inline
+        (text))
+      (inline
+        (text))
+      (inline
+        (text))
+      (inline
+        (text))
+      (inline
+        (text))
+      (inline
+        (text))
+      (inline
+        (text))
+      (inline
+        (text))
+      (inline
+        (text))
+      (inline
+        (text))
+      (inline
+        (text)))))
+
+================================================================================
+Horizontal rule
+================================================================================
+----
+
+.   after
+
+--------------------------------------------------------------------------------
+
+(document
+  (horizontal_rule
+    (rule_marker))
+  (paragraph
+    (inline_text
+      (inline
+        (text)))))

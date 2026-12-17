@@ -62,7 +62,11 @@ and parser, the manual, and the tree-sitter grammar.
       the command and block tables into the single source for both.
 - [ ] Grammar agreement: run the tree-sitter corpus and the examples through
       both the tree-sitter grammar and the Haskell parser and compare the
-      block structure.
+      block structure. Status: the grammar now follows R1, R3 and R5 and the
+      `----` rule, and has corpus tests for them. Left: about 80 error nodes
+      on the manual, all in table cells (cell specs such as `>C|`, `>blue`,
+      `>#`, `>-` rows); and the grammar does not nest list items or parse the
+      ASCII symbol shortcuts, which the Haskell side does.
 - [ ] Write one short grammar (EBNF) of the language in `doc/`, and check the
       manual and `grammar.js` against it.
 - [ ] Determinism: the same input gives the same output (temporary diagram

@@ -33,6 +33,14 @@
 
 ### Fixed
 
+* The tree-sitter grammar (and with it editor highlighting) follows the
+  language: lists of any depth, nested bold and emphasis, small caps with a
+  slash, markers followed by a space as plain text, CR LF line endings, and
+  the `----` rule. `basic.simplex` and the other small documents now parse
+  without errors. (The manual still has about 80 error nodes, all in table
+  cells.)
+* A line of four dashes (`----`) is a horizontal rule. The block existed in
+  the output code and in the grammar, but the parser never produced it.
 * Files with Windows (CR LF) or old Mac (CR) line endings are read correctly.
   Before, every empty line became an unknown block.
 * Nested inline markers: `**bold *em* more**`, `*em **b** x*` and `//a/b//`

@@ -100,6 +100,7 @@ next block start or blank line.
 | `::` | description list shown as bullets with bold words | `itemize` with `\item[\textbf{word}]` **[run]** |
 | `->` | advice item | custom `advise` environment |
 | `=>` | implication paragraph | `\paragraph{$\Rightarrow$} text` |
+| `----` (exactly four dashes, no text) | horizontal rule | a centred rule line **[run]**. Inside a list, `----` is an ordinary depth-4 item |
 | `>`... | table cell (see section 7) | `tabular` |
 | `.name` | verbatim/code/diagram block (section 4) | depends on `name` |
 | `#name file` | like `.name`, with the content read from a file | |

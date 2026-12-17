@@ -66,9 +66,13 @@
     "named": true,
     "fields": {},
     "children": {
-      "multiple": false,
+      "multiple": true,
       "required": true,
       "types": [
+        {
+          "type": "italic",
+          "named": true
+        },
         {
           "type": "text_content",
           "named": true
@@ -487,9 +491,13 @@
     "named": true,
     "fields": {},
     "children": {
-      "multiple": false,
+      "multiple": true,
       "required": true,
       "types": [
+        {
+          "type": "bold",
+          "named": true
+        },
         {
           "type": "text_content",
           "named": true

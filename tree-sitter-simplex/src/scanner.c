@@ -65,7 +65,12 @@ bool tree_sitter_simplex_external_scanner_scan(void *payload, TSLexer *lexer,
    * Without the EOF case the parser can never reduce such a line and spins,
    * which manifests as a hang / unbounded memory growth. */
   if (valid_symbols[NEWLINE] &&
-      (lexer->lookahead == '\n' || lexer->lookahead == 0)) {
+      (lexer->lookahead == '\n' || lexer->lookahead == '\r' ||
+       lexer->lookahead == 0)) {
+    /* CR LF, a lone CR and LF all end a line. */
+    if (lexer->lookahead == '\r') {
+      advance(lexer);
+    }
     if (lexer->lookahead == '\n') {
       advance(lexer);
     }
@@ -119,7 +124,8 @@ bool tree_sitter_simplex_external_scanner_scan(void *payload, TSLexer *lexer,
         if (!(lexer->lookahead == ' ' || lexer->lookahead == '\t')) {
           break;                   /* column-0 line or EOF: block ends here */
         }
-        while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
+        while (lexer->lookahead == ' ' || lexer->lookahead == '\t' ||
+               lexer->lookahead == '\r') {
           advance(lexer);
         }
         if (lexer->lookahead == '\n' || lexer->lookahead == 0) {

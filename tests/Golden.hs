@@ -229,6 +229,13 @@ unitTests =
             && length (filter (== "\\begin{itemize}") (lines (translate "*   a\n+   b\n"))) == 1)
     , ("another kind of item at a deeper level nests as a sibling list",
             length (filter (== "\\begin{enumerate}") (lines (translate "*   a\n**  b\n++  c\n"))) == 1)
+    , ("a line of four dashes is a horizontal rule",
+            "\\rule{0.8\\linewidth}{0.7pt}" `isInfixOf` translate "----\n\n.   after\n"
+            && null (warnings (parse (lex "----\n\n.   after\n")))
+            && not ("\\begin{enumerate}" `isInfixOf` translate "----\n\n.   after\n"))
+    , ("four dashes inside a list are still a list item",
+            "\\item d" `isInfixOf` translate "-   a\n--  b\n--- c\n---- d\n"
+            && not ("\\rule" `isInfixOf` translate "-   a\n--  b\n--- c\n---- d\n"))
     , ("unknown block names are shown as written",
             "Unknown Block: ?\\_x\\_" `isInfixOf` translate "?_x_  text\n"
             && "frob\\_n" `isInfixOf` translate "frob_n 1\n")
