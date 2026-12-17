@@ -35,10 +35,14 @@
 
 * The tree-sitter grammar (and with it editor highlighting) follows the
   language: lists of any depth, nested bold and emphasis, small caps with a
-  slash, markers followed by a space as plain text, CR LF line endings, and
-  the `----` rule. `basic.simplex` and the other small documents now parse
-  without errors. (The manual still has about 80 error nodes, all in table
-  cells.)
+  slash, markers followed by a space as plain text, unclosed markers running
+  to the end of the line, CR LF line endings, empty table cells, raw math and
+  verbatim table cells (`>$`, `>#`), trailing spaces after a row marker, and
+  the `----` rule. Every `.simplex` file in the repository, the manual
+  included, now parses without error nodes (the manual had 87).
+* `simplex-ts-mode` highlights nested spans (emphasis inside bold and the
+  other way round) and raw table cells. It now has batch tests,
+  `emacs/run-tests.sh`.
 * A line of four dashes (`----`) is a horizontal rule. The block existed in
   the output code and in the grammar, but the parser never produced it.
 * Files with Windows (CR LF) or old Mac (CR) line endings are read correctly.

@@ -64,18 +64,31 @@ bool tree_sitter_simplex_external_scanner_scan(void *payload, TSLexer *lexer,
    * so a final control/command line with no trailing newline still closes.
    * Without the EOF case the parser can never reduce such a line and spins,
    * which manifests as a hang / unbounded memory growth. */
-  if (valid_symbols[NEWLINE] &&
-      (lexer->lookahead == '\n' || lexer->lookahead == '\r' ||
-       lexer->lookahead == 0)) {
-    /* CR LF, a lone CR and LF all end a line. */
-    if (lexer->lookahead == '\r') {
-      advance(lexer);
+  bool at_line_start = lexer->get_column(lexer) == 0;
+
+  if (valid_symbols[NEWLINE]) {
+    /* Trailing spaces before the end of the line are not part of any token
+     * (`>-  `, `newpage  `).  Skip them here, because this scanner runs
+     * before the internal lexer gets to skip white space. */
+    if (!at_line_start) {
+      while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
+        lexer->advance(lexer, true);
+      }
     }
-    if (lexer->lookahead == '\n') {
-      advance(lexer);
+    if (lexer->lookahead == '\n' || lexer->lookahead == '\r' ||
+        lexer->lookahead == 0) {
+      /* CR LF and LF end a line.  (A lone CR cannot be supported: tree-sitter
+       * only starts a new row at LF, so the column checks below would never
+       * see the start of a line.) */
+      if (lexer->lookahead == '\r') {
+        advance(lexer);
+      }
+      if (lexer->lookahead == '\n') {
+        advance(lexer);
+      }
+      lexer->result_symbol = NEWLINE;
+      return true;
     }
-    lexer->result_symbol = NEWLINE;
-    return true;
   }
 
   /* Block handling only makes sense at the very start of a line (column 0).
@@ -85,8 +98,6 @@ bool tree_sitter_simplex_external_scanner_scan(void *payload, TSLexer *lexer,
    * what is actually consumed, so neither destructively discards input the
    * other needs -- the earlier version used `skip` in the BLOCK_END probe,
    * which ate the indentation and stopped BLOCK_TEXT from ever matching. */
-  bool at_line_start = lexer->get_column(lexer) == 0;
-
   if (at_line_start && (valid_symbols[BLOCK_END] || valid_symbols[BLOCK_TEXT])) {
     /* Nothing is consumed yet; the token, if any, starts here. */
     lexer->mark_end(lexer);

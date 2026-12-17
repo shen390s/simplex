@@ -1,0 +1,93 @@
+;;; simplex-ts-mode-test.el --- batch tests for simplex-ts-mode  -*- lexical-binding: t; -*-
+
+;; Run with emacs/run-tests.sh, which compiles the grammar and sets
+;; SIMPLEX_TS_LIB to the directory that holds the shared library:
+;;
+;;   emacs/run-tests.sh
+;;
+;; The tests check that the mode loads against the committed grammar, that the
+;; grammar parses a document using the newer constructs without errors, and
+;; that highlighting, imenu, outline and paragraph formatting work on it.
+
+(setq treesit-extra-load-path
+      (list (or (getenv "SIMPLEX_TS_LIB")
+                (error "Set SIMPLEX_TS_LIB to the directory with libtree-sitter-simplex"))))
+(load (expand-file-name "simplex-ts-mode.el"
+                        (file-name-directory (or load-file-name buffer-file-name)))
+      nil t)
+
+(defvar failures 0)
+
+(defun check (name ok)
+  (princ (format "  %s %s\n" (if ok "PASS" "FAIL") name))
+  (unless ok (setq failures (1+ failures))))
+
+(defun face-at (s)
+  "Face(s) at the first occurrence of S in the buffer."
+  (save-excursion
+    (goto-char (point-min))
+    (search-forward s)
+    (get-text-property (match-beginning 0) 'face)))
+
+(defun has-face (face s)
+  (let ((f (face-at s)))
+    (or (eq f face) (and (listp f) (memq face f)))))
+
+(defun tree-has-error-p ()
+  (treesit-search-subtree (treesit-buffer-root-node 'simplex)
+                          (lambda (n) (treesit-node-check n 'has-error)) nil t))
+
+(princ "simplex-ts-mode in Emacs batch mode\n")
+(check "grammar library loads" (treesit-ready-p 'simplex t))
+
+(with-temp-buffer
+  (insert "=   Title\n\n"
+          ".   **bold *em* x** and *em **b** y* and //a/b// and a literal _ mark.\n\n"
+          "*   one\n**  two\n*** three\n\n"
+          ">   a\n>\n>red\n>$  \\sum_{i=1}^n n^2\n>#  *\n>-  \n>   b\n\n"
+          ".code\n    int x;\n\n"
+          "----\n\n"
+          ".   an *unclosed marker\n")
+  (simplex-ts-mode)
+  (font-lock-ensure)
+  (check "mode is active" (eq major-mode 'simplex-ts-mode))
+  (check "no ERROR nodes in the tree" (not (tree-has-error-p)))
+  (check "heading marker highlighted" (has-face 'simplex-ts-marker-face "="))
+  (check "deep list marker highlighted (***)" (has-face 'simplex-ts-marker-face "***"))
+  (check "bold text is bold" (has-face 'bold "bold"))
+  (check "emphasis nested in bold is italic" (has-face 'italic "em"))
+  (check "bold nested in emphasis is bold" (has-face 'bold "b"))
+  (check "small caps containing a slash highlighted" (has-face 'italic "a/b"))
+  (check "raw math cell body uses the verbatim face"
+         (has-face 'simplex-ts-verbatim-face "\\sum"))
+  (check "raw verbatim cell body uses the verbatim face"
+         (progn (goto-char (point-min)) (search-forward ">#  ")
+                (has-face 'simplex-ts-verbatim-face "*\n>-")))
+  (check "code block body uses the verbatim face"
+         (has-face 'simplex-ts-verbatim-face "int x"))
+  (check "horizontal rule marker highlighted" (has-face 'simplex-ts-marker-face "----"))
+  (check "imenu builds an index"
+         (and (condition-case e (funcall imenu-create-index-function)
+                (error (princ (format "    imenu error: %S\n" e)) nil))
+              t))
+  (check "outline level of a heading"
+         (progn (goto-char (point-min))
+                (condition-case nil (numberp (funcall outline-level)) (error nil))))
+  (check "a paragraph can be reformatted"
+         (progn (goto-char (point-min)) (search-forward "literal")
+                (condition-case e
+                    (progn (simplex-ts-mode-format-paragraph-or-region
+                            (line-beginning-position) (line-end-position))
+                           t)
+                  (error (princ (format "    format error: %S\n" e)) nil)))))
+
+;; the same kind of document with CR LF line endings parses without errors
+(with-temp-buffer
+  (insert "=   Title\r\n\r\n.   text *em* and **b**\r\n\r\n"
+          "*   one\r\n**  two\r\n\r\n>   a\r\n>-  \r\n>   b\r\n")
+  (simplex-ts-mode)
+  (font-lock-ensure)
+  (check "CR LF document has no ERROR nodes" (not (tree-has-error-p))))
+
+(princ (format "%d failure(s)\n" failures))
+(kill-emacs (if (zerop failures) 0 1))

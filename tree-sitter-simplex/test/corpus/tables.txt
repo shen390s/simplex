@@ -14,11 +14,26 @@ Simple table with rows
   (table
     (table_def
       marker: (table_marker)
-      format: (inline_text (inline (text))))
-    (table_cell content: (block_or_line inline: (inline_text (inline (text)))))
-    (table_cell content: (block_or_line inline: (inline_text (inline (text)))))
-    (table_rule marker: (table_rule_marker))
-    (table_cell content: (block_or_line inline: (inline_text (inline (text)))))))
+      format: (inline_text
+        (inline
+          (text))))
+    (table_cell
+      content: (block_or_line
+        inline: (inline_text
+          (inline
+            (text)))))
+    (table_cell
+      content: (block_or_line
+        inline: (inline_text
+          (inline
+            (text)))))
+    (table_rule
+      marker: (table_rule_marker))
+    (table_cell
+      content: (block_or_line
+        inline: (inline_text
+          (inline
+            (text)))))))
 
 ================================================================================
 Table with typed and colored cells
@@ -34,10 +49,17 @@ Table with typed and colored cells
   (table
     (table_cell
       spec: (cell_spec)
-      content: (block_or_line inline: (inline_text (inline (math (math_content))))))
+      content: (raw_cell_content
+        (raw_text)))
     (table_cell
       spec: (cell_spec)
-      content: (block_or_line inline: (inline_text (inline (text)))))
+      content: (block_or_line
+        inline: (inline_text
+          (inline
+            (text)))))
     (table_cell
       spec: (cell_spec)
-      content: (block_or_line inline: (inline_text (inline (text)))))))
+      content: (block_or_line
+        inline: (inline_text
+          (inline
+            (text)))))))

@@ -179,3 +179,113 @@ Horizontal rule
     (inline_text
       (inline
         (text)))))
+
+================================================================================
+Empty table cells, with and without a spec
+================================================================================
+>
+>red
+>C|
+>   x
+>+
+
+--------------------------------------------------------------------------------
+
+(document
+  (table
+    (table_cell)
+    (table_cell
+      (cell_spec))
+    (table_cell
+      (cell_spec))
+    (table_cell
+      (block_or_line
+        (inline_text
+          (inline
+            (text)))))
+    (table_rule
+      (table_rule_marker))))
+
+================================================================================
+Math and verbatim cells hold raw text
+================================================================================
+>$  \sum_{i=1}^n n^2
+>#  *
+>#  >_
+
+--------------------------------------------------------------------------------
+
+(document
+  (table
+    (table_cell
+      (cell_spec)
+      (raw_cell_content
+        (raw_text)))
+    (table_cell
+      (cell_spec)
+      (raw_cell_content
+        (raw_text)))
+    (table_cell
+      (cell_spec)
+      (raw_cell_content
+        (raw_text)))))
+
+================================================================================
+Trailing spaces after a row rule
+================================================================================
+>   1
+>-  
+>   2
+
+--------------------------------------------------------------------------------
+
+(document
+  (table
+    (table_cell
+      (block_or_line
+        (inline_text
+          (inline
+            (text)))))
+    (table_rule
+      (table_rule_marker))
+    (table_cell
+      (block_or_line
+        (inline_text
+          (inline
+            (text)))))))
+
+================================================================================
+Unclosed markers run to the end of the line
+================================================================================
+.   a *open and **also open
+
+.   an unclosed $math
+
+.   under _score
+
+--------------------------------------------------------------------------------
+
+(document
+  (paragraph
+    (inline_text
+      (inline
+        (text))
+      (inline
+        (italic
+          (text_content)
+          (bold
+            (text_content))))))
+  (paragraph
+    (inline_text
+      (inline
+        (text))
+      (inline
+        (math
+          (math_content)))))
+  (paragraph
+    (inline_text
+      (inline
+        (text))
+      (inline
+        (underline
+          (text_content))))))

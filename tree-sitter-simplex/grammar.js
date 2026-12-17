@@ -229,11 +229,30 @@ module.exports = grammar({
 
     // A cell: `>` optionally followed by a spec such as `!`, `$`, `#`, `L`,
     // `R`, `C`, digits, colours (`red`), spans (`2,3`), and border bars `|`.
+    //
+    // A cell may be empty (`>`, `>red`, `>C|`).  A spec that contains `$` or
+    // `#` makes the content raw text (math or verbatim), as in the Haskell
+    // cell types, so it is not read as inline markup: `>$ \sum_{i=1}^n`,
+    // `>#  *`.
     table_cell: $ => seq(
       '>',
-      optional(field('spec', $.cell_spec)),
-      field('content', $.block_or_line),
+      choice(
+        seq(
+          field('spec', alias($.raw_cell_spec, $.cell_spec)),
+          choice(field('content', $.raw_cell_content), $._newline),
+        ),
+        seq(
+          optional(field('spec', $.cell_spec)),
+          choice(field('content', $.block_or_line), $._newline),
+        ),
+      ),
     ),
+
+    raw_cell_content: $ => prec.right(choice(
+      seq($.raw_text, $._newline, optional($.block)),
+      $.block,
+    )),
+    raw_text: $ => /[^\r\n]+/,
 
     // e.g. |2L|, ,4, red, 2yellow|, $, #, !, C
     // Higher precedence than the inline `$`/`#`/`!` delimiters so that a spec
@@ -241,6 +260,9 @@ module.exports = grammar({
     // rather than opening inline math/verbatim, which otherwise produces a
     // parse error for `>$` cells.
     cell_spec: $ => token.immediate(prec(3, /[^\s\r\n][^\s\r\n]*/)),
+
+    // A spec containing `$` or `#`: the cell content is raw text.
+    raw_cell_spec: $ => token.immediate(prec(4, /[^\s\r\n]*[$#][^\s\r\n]*/)),
 
     // ---------------------------------------------------------------------
     // Plain paragraph: `.` marker or bare indented text.
@@ -305,11 +327,39 @@ module.exports = grammar({
       $._stray,        // a lone special char that starts no construct
     ),
 
-    bold: $ => seq('**', repeat1(choice($.italic, alias(/[^*\r\n]+/, $.text_content))), '**'),
-    italic: $ => seq('*', repeat1(choice($.bold, alias(/[^*\r\n]+/, $.text_content))), '*'),
-    underline: $ => seq('_', alias(/[^_\r\n]+/, $.text_content), '_'),
-    smallcaps: $ => seq('//', alias(/([^\/\r\n]|\/[^\/\r\n])+/, $.text_content), '//'),
-    math: $ => seq('$', alias(/[^$\r\n]*/, $.math_content), '$'),
+    // An unclosed marker runs to the end of the text, like an unclosed TeX
+    // group, so the closing marker is optional.
+    bold: $ => prec.right(seq('**',
+      repeat1(choice(alias($._italic_in_bold, $.italic), alias(/[^*\r\n]+/, $.text_content))),
+      optional(alias($._bold_end, '**')))),
+    italic: $ => prec.right(seq('*',
+      repeat1(choice(alias($._bold_in_italic, $.bold), alias(/[^*\r\n]+/, $.text_content))),
+      optional(alias($._italic_end, '*')))),
+
+    // A span inside the other kind.  The opening marker is a token of its own
+    // with the same precedence as the closing markers, so that the longest
+    // match wins: inside `*...*` a `**` opens bold, a lone `*` closes the
+    // emphasis; inside `**...**` a lone `*` opens emphasis and `**` closes.
+    _italic_in_bold: $ => prec.right(seq(alias($._italic_open_nested, '*'),
+      repeat1(choice(alias($._bold_in_italic, $.bold), alias(/[^*\r\n]+/, $.text_content))),
+      optional(alias($._italic_end, '*')))),
+    _bold_in_italic: $ => prec.right(seq(alias($._bold_open_nested, '**'),
+      repeat1(choice(alias($._italic_in_bold, $.italic), alias(/[^*\r\n]+/, $.text_content))),
+      optional(alias($._bold_end, '**')))),
+    underline: $ => prec.right(seq('_', alias(/[^_\r\n]+/, $.text_content), optional(alias($._underline_end, '_')))),
+    smallcaps: $ => prec.right(seq('//', alias(/([^\/\r\n]|\/[^\/\r\n])+/, $.text_content), optional(alias($._smallcaps_end, '//')))),
+    math: $ => prec.right(seq('$', alias(/[^$\r\n]*/, $.math_content), optional(alias($._math_end, '$')))),
+
+    // The closing markers.  They have a higher precedence than the "marker
+    // followed by a space" tokens below, so `**bold** and` closes the span
+    // and does not read `** ` as literal text.
+    _bold_end:      $ => token(prec(3, '**')),
+    _italic_end:    $ => token(prec(3, '*')),
+    _underline_end: $ => token(prec(3, '_')),
+    _smallcaps_end: $ => token(prec(3, '//')),
+    _math_end:      $ => token(prec(3, '$')),
+    _italic_open_nested: $ => token(prec(3, '*')),
+    _bold_open_nested:   $ => token(prec(3, '**')),
 
     inline_verb: $ => choice(
       seq('\\@', alias(/[^@\r\n]*/, $.verb_content), '@'),

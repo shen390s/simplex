@@ -175,6 +175,7 @@ that insert fresh indentation; it is not used to reformat existing lines."
    :feature 'verbatim
    '((verbatim_marker) @font-lock-keyword-face
      (verbatim body: (block) @simplex-ts-verbatim-face)
+     (raw_cell_content (raw_text) @simplex-ts-verbatim-face)
      (include_directive) @font-lock-preprocessor-face)
 
    :language 'simplex
@@ -185,6 +186,9 @@ that insert fresh indentation; it is not used to reformat existing lines."
 
    :language 'simplex
    :feature 'markup
+   ;; `append' so that spans nested in each other (emphasis inside bold, bold
+   ;; inside emphasis) combine their faces instead of the outer one winning.
+   :override 'append
    '((bold) @bold
      (italic) @italic
      (underline) @underline

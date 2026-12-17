@@ -23,14 +23,16 @@ holds a control marker introduces a construct; the text that belongs to it is
 | `:=` | defining paragraph (`word: text`) | `define` |
 | `:-` | remark paragraph | `remark` |
 | `->` | advise item | `advise` |
-| `*`, `**` | itemize (nested) | `itemize` |
-| `+`, `++`, `-`, `--` | enumerate | `enumerate` |
+| `*`, `**`, `***`, ... | itemize; the number of characters is the depth | `itemize` |
+| `+`, `++`, ..., `-`, `--`, ... | enumerate; the number of characters is the depth | `enumerate` |
 | `:` | description list | `description` |
 | `::` | describe-items list | `describe_items` |
 | `.name` + block | verbatim / special block (`.code`, `.math`, `.digraph`, ...) | `verbatim` |
 | `.#` `.@` `.%` `.$` `.!` | verbatim shortcuts | `verbatim` |
 | `#include`, `#image`, `#code file` | hashbang include directives | `include` |
 | `>`, `>@`, `>X`, `>+`, `>-`, `>=`, `>^`, `>_` | table cells / rows / defs | `table` |
+| `>$ ...`, `>#  ...` (a spec containing `$` or `#`) | a table cell with raw math or verbatim text | `table_cell` with `raw_cell_content` |
+| `----` | horizontal rule | `horizontal_rule` |
 | `.` or bare indented text | paragraph | `paragraph` |
 | alphabetic column-0 line | command (`newpage`, `lipsum 2`, `image z.jpg`) | `command` |
 
@@ -52,6 +54,41 @@ holds a control marker introduces a construct; the text that belongs to it is
 
 Indentation and blank-line boundaries are handled by the external scanner in
 `src/scanner.c`, which emits `BLOCK_TEXT`, `BLOCK_END`, and `NEWLINE` tokens.
+
+### Behavior that follows the language
+
+* An unclosed `*`, `**`, `_`, `//` or `$` runs to the end of the line, like an
+  unclosed TeX group, so the closing marker is optional.
+* `**bold *em* x**` and `*em **b** x*` nest. A marker followed by a space
+  (`* `, `** `, `_ `, `// `, `$ `) is plain text.
+* A cell can be empty (`>`, `>red`). Trailing spaces after a marker are ignored.
+* CR LF line endings give the same tree as LF.
+
+### Limitations
+
+These are deliberate. The Haskell parser (`src/Simplex/Parser.hs`) remains the
+reference for what a document means.
+
+* **List items are not nested in the tree.** The depth is the length of the
+  marker (`item_marker`). Nesting needs the depth of the previous item, which a
+  context-free grammar does not have; an editor can use the marker text.
+* **ASCII symbol shortcuts are not parsed.** `->`, `(x)`, `[+]`, `...` and the
+  like are replaced by the Haskell side, even inside ordinary text. Running
+  text is one `text` token, and tree-sitter regular expressions have no
+  look-ahead, so the text cannot be split before a shortcut. They show as plain
+  text.
+* **A lone CR (old Mac line endings) is not supported.** Tree-sitter only
+  starts a new row at LF, so the scanner cannot see the start of a line.
+* **Inline markup is parsed only on the line of a marker.** Text in an indented
+  block is one opaque `block` token.
+* **Table cell specs are one token.** `>C|`, `>yellow,2` and `>2yellow|` are not
+  split into alignment, colour, and spans.
+
+## Tests
+
+* `tree-sitter test` runs the corpus in `test/corpus`.
+* `../emacs/run-tests.sh` compiles the grammar and runs the Emacs mode tests in
+  batch mode (needs Emacs 29+ with tree-sitter).
 
 ## Building
 
