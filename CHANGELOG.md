@@ -47,7 +47,9 @@
 * A test suite (`cabal test`): golden tests for the pure pipeline and unit
   tests. `UPDATE_GOLDEN=1` regenerates the expected output. A second suite,
   `fuzz`, feeds generated documents to the pipeline and checks that it never
-  crashes or hangs (`FUZZ_CASES` and `FUZZ_SEED` choose the run).
+  crashes or hangs (`FUZZ_CASES` and `FUZZ_SEED` choose the run). It also
+  covers the include loader on random file trees, the ASCII table converter,
+  and the diagram renderers with missing, failing or silent tools.
 * CI workflow, and a lightweight `nix develop .#ci` shell.
 
 ### Fixed

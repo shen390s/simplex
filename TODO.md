@@ -34,9 +34,9 @@ current behavior in detail; its "Points to review" are tracked in section 2.
       skipped: done, see R15.
 - [x] The fuzz suite (`tests/Fuzz.hs`, test-suite `fuzz`) is part of `cabal
       test` and runs in CI. 30,000 generated documents (5 seeds) pass.
-- [ ] Extend the fuzz suite: it only covers the pure pipeline (lex, parse,
-      translate). Not covered: the include loader on random file trees, the
-      ASCII table converter on random input, diagram tool failures.
+- [x] Extend the fuzz suite to the include loader on random file trees, the
+      ASCII table converter on random input, and diagram tool failures
+      (missing, failing, noisy and silent fake tools): done.
 
 ## 2. Verify the DSL (consistency and completeness)
 
