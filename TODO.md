@@ -28,18 +28,15 @@ current behavior in detail; its "Points to review" are tracked in section 2.
 
 ## 1. Robustness (do first)
 
-- [ ] Replace `read` by a safe parse. Two places crash today, and the fuzz test
-      found 67 crashing documents out of 3000, all `Prelude.read: no parse`:
-      `columns` in `Config.hs` (for example `columns \L`) and the cell span
-      parsing in `Parser.hs`. Fallback: ignore the bad value and warn.
-- [ ] `#include` cycles hang. A file that includes itself loops until killed.
-      Detect cycles (or limit the depth), warn, and skip the include.
-- [ ] Commit the fuzz suite (`tests/Fuzz.hs`, the `fuzz` test-suite) once the
-      two items above are fixed, and run it in CI. It is written but not yet
-      committed because it fails today. Fix whatever it finds next; it stops
-      at the first problem per document, so more may appear.
-- [ ] `--watch` and other options use `read` on user input (`--density`,
-      `--quality`, `--watch`). Validate them and report a clear message.
+- [x] Safe number parsing instead of `read` (`columns`, table spans, and the
+      `--watch`, `--density`, `--quality` options): done, see R16.
+- [x] `#include` cycles and over-deep chains are detected, reported and
+      skipped: done, see R15.
+- [x] The fuzz suite (`tests/Fuzz.hs`, test-suite `fuzz`) is part of `cabal
+      test` and runs in CI. 30,000 generated documents (5 seeds) pass.
+- [ ] Extend the fuzz suite: it only covers the pure pipeline (lex, parse,
+      translate). Not covered: the include loader on random file trees, the
+      ASCII table converter on random input, diagram tool failures.
 
 ## 2. Verify the DSL (consistency and completeness)
 

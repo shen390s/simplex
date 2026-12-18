@@ -5,16 +5,17 @@ module Simplex.Parser (
         Token(..), Block(..), Document (Document),
         Table, Cell(..), CellType(..), RowType(..),
         Items(..), ItemType(..), TableOpt(..),
-        loadIncludes, loadHashbangs, newTableOpt
+        loadIncludes, loadIncludesFrom, loadHashbangs, newTableOpt
     ) where
 
 import Simplex.Util
 
-import Data.List (intersperse, elemIndex)
+import Data.List (intercalate, intersperse, elemIndex)
 import Data.Char (isAlpha, isDigit, isLower, isSpace, isUpper)
 import Data.Maybe
 
 import Control.Exception
+import System.Directory (canonicalizePath)
 
 import Prelude hiding (lex)
 
@@ -313,12 +314,12 @@ parseCell c
             | otherwise = x
 
         colSpan
-            | isJust comma && left /= [] = pos $ read left
-            | isNothing comma && digits /= [] = pos $ read digits
+            | isJust comma && left /= [] = pos $ fromMaybe 1 (readNat left)
+            | isNothing comma && digits /= [] = pos $ fromMaybe 1 (readNat digits)
             | otherwise    = 1
 
         rowSpan
-            | isJust comma && right /= [] = read right
+            | isJust comma && right /= [] = fromMaybe 1 (readNat right)
             | otherwise    = 1
 
         color = case lower of
@@ -458,30 +459,61 @@ loadHashbang c b = do
 
 loadIncludes :: Bool -> [Located] -> IO [Located]
 -- ^ load other simplex files included via `#include`
-loadIncludes inc ((p, TControl "#include") : (_, TBlock b) : xs) = do
-    let file = trimReference b
+loadIncludes = includes []
 
-    tok <- try (readFile file) >>= either
-        (\e -> return [(p, TControl ".error"), (p, TBlock $ show (e :: IOException))])
-        (loadIncludes False . lexLocated file)
-    rest <- loadIncludes inc xs
+-- | Like 'loadIncludes', for tokens that come from the given file, so that an
+-- include leading back to that file is recognised.
+loadIncludesFrom :: FilePath -> [Located] -> IO [Located]
+loadIncludesFrom file toks = do
+    chain <- if null file then return [] else fmap (: []) (canonical file)
+    includes chain True toks
+
+-- | The files being included are kept (the innermost first): an include of
+-- one of them would never end, so it is replaced by an error block.  The
+-- depth is limited too.
+includes :: [FilePath] -> Bool -> [Located] -> IO [Located]
+includes chain inc ((p, TControl "#include") : (_, TBlock b) : xs) = do
+    let file = trimReference b
+    c <- canonical file
+
+    tok <- if c `elem` chain
+        then return (errorTokens p ("include cycle: "
+                                    ++ intercalate " -> " (reverse (c : chain))))
+        else if length chain >= maxIncludeDepth
+            then return (errorTokens p ("includes nested more than "
+                                        ++ show maxIncludeDepth ++ " deep: " ++ file))
+            else try (readFile file) >>= either
+                (\e -> return (errorTokens p (show (e :: IOException))))
+                (includes (c : chain) False . lexLocated file)
+    rest <- includes chain inc xs
     return $ tok ++ rest
 
-loadIncludes inc ((p, TControl "#image") : (_, TBlock b) : xs) = do
-    rest <- loadIncludes inc xs
+includes chain inc ((p, TControl "#image") : (_, TBlock b) : xs) = do
+    rest <- includes chain inc xs
     return ((p, TCommand "image" [trimReference b]) : rest)
 
-loadIncludes inc ((_, TCommand "ignore" _) : xs) = do
+includes chain inc ((_, TCommand "ignore" _) : xs) = do
     let f (_, TCommand "endignore" _) = False
         f _ = True
 
-    loadIncludes inc $ tail' $ dropWhile f xs
+    includes chain inc $ tail' $ dropWhile f xs
 
-loadIncludes False ((_, TCommand "noinclude" _) : xs) = do
+includes chain False ((_, TCommand "noinclude" _) : xs) = do
     let f (_, TCommand "endnoinclude" _) = False
         f _ = True
 
-    loadIncludes False $ tail' $ dropWhile f xs
+    includes chain False $ tail' $ dropWhile f xs
 
-loadIncludes inc (x:xs) = loadIncludes inc xs >>= return . (x :)
-loadIncludes _ _ = return []
+includes chain inc (x:xs) = includes chain inc xs >>= return . (x :)
+includes _ _ _ = return []
+
+maxIncludeDepth :: Int
+maxIncludeDepth = 64
+
+-- | The tokens of a block that shows a problem in the document.
+errorTokens :: Pos -> String -> [Located]
+errorTokens p msg = [(p, TControl ".error"), (p, TBlock msg)]
+
+-- | The absolute form of a path, or the path itself when that is not possible.
+canonical :: FilePath -> IO FilePath
+canonical file = canonicalizePath file `catch` \e -> const (return file) (e :: IOException)

@@ -8,24 +8,27 @@ module Main (main) where
 
 import Prelude hiding (lex)
 
-import Control.Exception (evaluate)
+import Control.Exception (bracket, evaluate)
 import Control.Monad (forM, unless)
 import Data.List (isInfixOf, sort)
 import Data.Maybe (isJust, isNothing)
-import System.Directory (doesFileExist, getDirectoryContents)
+import System.Directory (createDirectoryIfMissing, doesFileExist, getDirectoryContents,
+                         getTemporaryDirectory, removeDirectoryRecursive)
 import System.Environment (lookupEnv)
 import System.Exit (exitFailure)
 import System.FilePath (replaceExtension, takeExtension, (</>))
 import System.IO
+import System.Random (getStdRandom, randomR)
+import System.Timeout (timeout)
 
 import Simplex.Build
-import Simplex.CmdLineOpts (OutType (..), Opts (..), defOpts, outExt, parseOutType)
+import Simplex.CmdLineOpts (OutType (..), Opts (..), defOpts, outExt, parseFlags, parseOutType)
 import Simplex.ConfigData (Config (..), defaultConfig)
 import Simplex.EscapeTeX (escapeTeX, plainTeX)
-import Simplex.Parser (Pos (..), lex, lexLocated, parse, parseLocated)
+import Simplex.Parser (Pos (..), Token (..), lex, lexLocated, loadIncludesFrom, parse, parseLocated)
 import Simplex.Specials (Plan (..), plan, rendererFor)
 import Simplex.ToTeX (directiveWarnings, toTeX, warnings)
-import Simplex.Util (exec, isValidLength)
+import Simplex.Util (exec, isValidLength, readNat)
 
 goldenDir :: FilePath
 goldenDir = "tests" </> "golden"
@@ -241,6 +244,38 @@ unitTests =
             && "\\rule{0.8\\linewidth}{0.7pt}" `isInfixOf` translate "-   a\n--- b\n----\n"
             && not ("\\begin{enumerate}\n\\item \n" `isInfixOf` translate "*   a\n\n----\n\n.   after\n")
             && length (filter (== "\\begin{itemize}") (lines (translate "*   a\n\n----\n\n.   after\n"))) == 1)
+    -- R16: numbers that are not numbers
+    , ("readNat accepts only plain digits",
+            map readNat ["0", "12", "000123", "123456789"] == map Just [0, 12, 123, 123456789]
+            && all (isNothing . readNat) ["", "x", "1x", "-1", "+1", "1.5", " 1", "1 ", "1234567890"])
+    , ("columns with a number opens columns",
+            "\\begin{multicols}{2}" `isInfixOf` translate "columns 2\n\n.   a\n"
+            && null (warnings (parse (lex "columns 2\n"))))
+    , ("columns with something else is ignored and reported",
+            all (\a -> not ("multicols" `isInfixOf` translate ("columns " ++ a ++ "\n"))
+                        && length (warnings (parse (lex ("columns " ++ a ++ "\n")))) == 1)
+                ["x", "2x", "0", "-1", "1.5", "99999999999999999999", "&"]
+            && length (warnings (parse (lex "columns\n"))) == 1)
+    , ("huge or odd table spans do not crash",
+            all survives [">99999999999999999999 x\n", ">,99999999999999999999 x\n",
+                          ">1,2,3 x\n", ">,, x\n", ">99999999999999999999,99999999999999999999 x\n"])
+    , ("numeric options are checked",
+            let bad a = either (const False) (const True) (parseFlags a)
+                msgs a = either (const []) id (parseFlags a)
+            in all bad [["--density=abc"], ["--density=0"], ["--quality=0"], ["--quality=101"],
+                        ["--quality=x"], ["--watch=0"], ["--watch=1s"], ["--density="]]
+               && all (not . null . msgs) [["--density=abc"], ["--quality=101"], ["--watch=x"]])
+    , ("valid numeric options are kept",
+            case parseFlags ["--density=300", "--quality=50", "--watch=500", "f.simplex"] of
+                Left (o, files) -> optDensity o == 300 && optQuality o == 50
+                                   && optWatch o == Just 500 && files == ["f.simplex"]
+                _ -> False
+            && case parseFlags ["--watch"] of
+                Left (o, _) -> optWatch o == Just 2000
+                _ -> False)
+    , ("a problem block is reported with its message",
+            map snd (warnings (parse (lex ".error\n    include cycle: a -> a\n\n.   x\n")))
+            == ["include cycle: a -> a"])
     , ("unknown block names are shown as written",
             "Unknown Block: ?\\_x\\_" `isInfixOf` translate "?_x_  text\n"
             && "frob\\_n" `isInfixOf` translate "frob_n 1\n")
@@ -308,9 +343,73 @@ main = do
     unless (and gs && and us && and ps) exitFailure
 
 -- | Tests that run a child process.
+-- | Runs an action in a fresh temporary directory, removed afterwards.
+withTempDir :: (FilePath -> IO a) -> IO a
+withTempDir act = do
+    tmp <- getTemporaryDirectory
+    n <- getStdRandom (randomR (0 :: Int, 999999999))
+    let dir = tmp </> ("simplex-test-" ++ show n)
+    bracket (createDirectoryIfMissing True dir >> return dir) removeDirectoryRecursive act
+
+-- | Loads the includes of @main@ (files given as name and text) and returns
+-- the tokens and the text of the problem blocks.  Gives up after 5 seconds.
+includeResult :: [(FilePath, String)] -> IO (Maybe ([Token], [String]))
+includeResult files = withTempDir $ \dir -> do
+    let path name = dir </> name
+    mapM_ (\(name, text) -> writeFile (path name) (replace "DIR" dir text)) files
+    src <- readFile (path "main.simplex")
+    r <- timeout 5000000 $ do
+        toks <- loadIncludesFrom (path "main.simplex")
+                    (lexLocated (path "main.simplex") (replace "DIR" dir src))
+        _ <- evaluate (length (show toks))
+        return (map snd toks)
+    return (fmap (\ts -> (ts, problems ts)) r)
+  where
+    problems ts = [ m | (TControl ".error", TBlock m) <- zip ts (drop 1 ts) ]
+    replace from to = go
+      where go [] = []
+            go s@(c:cs) | from `isInfixOf` take (length from) s && take (length from) s == from
+                                    = to ++ go (drop (length from) s)
+                        | otherwise = c : go cs
+
 processTests :: [(String, IO Bool)]
 processTests =
-    [ ("a child that reads stdin sees end of file, not a hang",
+    [ ("a file that includes itself is reported, not followed forever",
+            fmap (\r -> case r of
+                    Just (_, [m]) -> "include cycle" `isInfixOf` m
+                    _ -> False)
+                 (includeResult [("main.simplex", "=   A\n\n#include DIR/main.simplex\n\n.   after\n")]))
+    , ("a cycle through two files is reported",
+            fmap (\r -> case r of
+                    Just (_, [m]) -> "include cycle" `isInfixOf` m && "other.simplex" `isInfixOf` m
+                    _ -> False)
+                 (includeResult [ ("main.simplex",  "#include DIR/other.simplex\n")
+                                , ("other.simplex", "=   B\n\n#include DIR/main.simplex\n") ]))
+    , ("the text after a cyclic include is still read",
+            fmap (\r -> case r of
+                    Just (ts, _) -> TBlock "after" `elem` ts || any (== TBlock "after") ts
+                    _ -> False)
+                 (includeResult [("main.simplex", "#include DIR/main.simplex\n\n.   after\n")]))
+    , ("including the same file twice is not a cycle",
+            fmap (\r -> case r of
+                    Just (_, ms) -> null ms
+                    _ -> False)
+                 (includeResult [ ("main.simplex", "#include DIR/part.simplex\n\n#include DIR/part.simplex\n")
+                                , ("part.simplex", ".   part\n") ]))
+    , ("a missing include is reported",
+            fmap (\r -> case r of
+                    Just (_, [m]) -> "does not exist" `isInfixOf` m
+                    _ -> False)
+                 (includeResult [("main.simplex", "#include DIR/nothing.simplex\n")]))
+    , ("a very long chain of includes is cut off",
+            fmap (\r -> case r of
+                    Just (_, ms) -> any ("nested more than" `isInfixOf`) ms
+                    _ -> False)
+                 (includeResult
+                    (("main.simplex", "#include DIR/f0.simplex\n")
+                     : [ ("f" ++ show i ++ ".simplex", "#include DIR/f" ++ show (i + 1 :: Int) ++ ".simplex\n")
+                       | i <- [0 .. 80] ])))
+    , ("a child that reads stdin sees end of file, not a hang",
             -- cat waits for input until its stdin is closed
             fmap (either (const False) null) (exec False "cat" []))
     , ("a missing tool is reported, not thrown",

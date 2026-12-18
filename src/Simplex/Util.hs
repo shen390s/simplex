@@ -2,7 +2,7 @@
 
 module Simplex.Util (
     when', ifElse, tail', tail'',
-    skipOneSpace, (^=), units, isValidLength,
+    skipOneSpace, (^=), units, isValidLength, readNat,
     removeIfExists, isLeft, isRight,
     getModificationTime', exec) where
 
@@ -27,6 +27,15 @@ units :: [String]
 units = ["pt", "mm", "cm", "in", "ex", "em",
          "bp", "pc", "dd", "cc", "sp"]
 
+
+--  numbers
+
+-- | Reads a whole number written in decimal digits (at most 9, no sign, no
+-- spaces).  Unlike @read@ it never fails with an exception.
+readNat :: String -> Maybe Int
+readNat s
+    | not (null s) && length s <= 9 && all isDigit s = Just (read s)
+    | otherwise = Nothing
 
 --  tex lengths
 

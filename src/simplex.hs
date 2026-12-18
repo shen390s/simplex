@@ -167,7 +167,7 @@ build opts file = do
     hSetEncoding h utf8
     c <- io [] $ do { s <- hGetContents h; _ <- evaluate (length s); hClose h; return s }
 
-    tok <- loadIncludes True (lexLocated file c) >>= loadHashbangs
+    tok <- loadIncludesFrom file (lexLocated file c) >>= loadHashbangs
 
     say' "."
     let cfg = defaultConfig { oStandalone = optType opts == PNG, oHtml = optType opts == HTML }

@@ -77,6 +77,12 @@ warnings (Document blocks _) = [ (i, m) | (i, b) <- zip [0 ..] blocks, m <- f b 
     where
         f (BAny "%" _) = []
         f (BAny t _) = ["unknown block: " ++ t]
+        -- problems shown in the document: a missing or cyclic include, a
+        -- failed diagram tool
+        f (BVerbatim "error" msg) = [takeWhile (/= '\n') msg]
+        f (BCommand "columns" args)
+            | maybe True (< 1) (readNat (concat (take 1 args)))
+            = ["columns needs a positive number, not `" ++ unwords args ++ "'"]
         f (BCommand c args)
             | isJust (lookup c knownLengths) && not (null args) = []
             | c `elem` knownCommands = []

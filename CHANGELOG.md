@@ -28,11 +28,22 @@
 * Warnings on stderr, with file and line, for unknown blocks and commands
   (`main.simplex:5: warning: unknown command: foo`).
 * A test suite (`cabal test`): golden tests for the pure pipeline and unit
-  tests. `UPDATE_GOLDEN=1` regenerates the expected output.
+  tests. `UPDATE_GOLDEN=1` regenerates the expected output. A second suite,
+  `fuzz`, feeds generated documents to the pipeline and checks that it never
+  crashes or hangs (`FUZZ_CASES` and `FUZZ_SEED` choose the run).
 * CI workflow, and a lightweight `nix develop .#ci` shell.
 
 ### Fixed
 
+* `#include` cycles no longer hang. A file that includes itself, directly or
+  through other files, and includes nested more than 64 deep are reported
+  (red text in the document and a warning) and not followed.
+* `columns x`, and the numeric options `--watch`, `--density` and `--quality`,
+  no longer crash on input that is not a number. `columns` ignores a bad
+  argument and warns; a bad option value gives a message and exit status 2.
+  Huge table cell spans fall back to 1.
+* Problems shown in the document (missing include or `#code` file, include
+  cycle, failed diagram tool) now also give a `file:line` warning on stderr.
 * The tree-sitter grammar (and with it editor highlighting) follows the
   language: lists of any depth, nested bold and emphasis, small caps with a
   slash, markers followed by a space as plain text, unclosed markers running

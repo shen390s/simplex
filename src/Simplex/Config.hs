@@ -335,9 +335,13 @@ specialCommands
     "image-trim" ~> (\o a b c d -> o { oImageTrim = Just (a, b, c, d) }),
     "image" ~> C.image,
 
-    "columns" ~> (\o x -> (o { oColumns = read x },
-                           when' (oColumns o > 0) "\\end{multicols}\n"
-                        ++ "\\begin{multicols}{" ++ x ++ "}\n")),
+    -- an argument that is not a positive number is ignored (and reported
+    -- by `warnings')
+    "columns" ~> (\o x -> case readNat x of
+        Just n | n >= 1 -> (o { oColumns = n },
+                            when' (oColumns o > 0) "\\end{multicols}\n"
+                         ++ "\\begin{multicols}{" ++ show n ++ "}\n")
+        _ -> (o, "")),
 
     "endcolumns" ~> (\o -> ifElse (oColumns o > 0)
                         (o { oColumns = 0 }, "\\end{multicols}\n")

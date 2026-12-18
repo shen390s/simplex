@@ -3,13 +3,15 @@
 module Simplex.CmdLineOpts (
         Opts (..), Flag (..), OutType (..), defOpts, cmdOpts,
         parseOutType, outExt, isImageType,
-        parseArgs
+        parseArgs, parseFlags
     ) where
 
 import System.Console.GetOpt
 import System.Environment (getArgs)
 
 import Data.Maybe
+
+import Simplex.Util (readNat)
 
 -- | The kinds of output simplex can produce.
 data OutType = TeX | PDF | PNG | JPG | GIF | HTML
@@ -39,8 +41,8 @@ data Flag = Help | Verbose | Print | NoClean
           | Graphviz String | Gnuplot String
           | Ditaa String | PlantUML String
           | Mermaid String | Java String
-          | Watch Int | DryRun | Type String
-          | Density Int | Quality Int | Crop
+          | Watch String | DryRun | Type String
+          | Density String | Quality String | Crop
           | Convert String | Force | Version
           | ListSymbols String | ThreeTimes
     deriving (Show, Eq)
@@ -118,25 +120,40 @@ cmdOpts = [
         Option ""  ["mmdc"]     (ReqArg Mermaid  "")  "Path to `mmdc'",
         Option ""  ["ditaa"]    (ReqArg Ditaa    "")  "Path to ditaai.jar",
         Option ""  ["plantuml"] (ReqArg PlantUML  "")  "Path to plantuml.jar",
-        Option "w" ["watch"]    (OptArg (Watch . read . fromMaybe "2000") "") "Watch files or folder (optionally amount of time in ms)",
+        Option "w" ["watch"]    (OptArg (Watch . fromMaybe "2000") "") "Watch files or folder (optionally amount of time in ms)",
         Option "3" ["three-times"] (NoArg ThreeTimes) "Execute `pdflatex' three times instead of the default two times.",
         Option "s" ["symbols"]  (OptArg (ListSymbols . fromMaybe "\\%s\n") "") "Show a list of symboles known to simplex.",
 
-        Option ""  ["density", "dpi"] (ReqArg (Density . read) "") "For output type `png' only, specifies dpi.",
-        Option ""  ["quality"] (ReqArg (Quality . read) "") "For output type `png' only, specifies quality."
+        Option ""  ["density", "dpi"] (ReqArg Density "") "For output type `png' only, specifies dpi.",
+        Option ""  ["quality"] (ReqArg Quality "") "For output type `png' only, specifies quality."
        ]
 
 
 parseArgs :: IO (Either (Opts, [String]) [String])
-parseArgs = do
-    (opts, args, errs) <- getArgs >>= return . getOpt Permute cmdOpts
-    let typeErrs = [ "unknown output type `" ++ t ++ "' (expected one of: "
+parseArgs = fmap parseFlags getArgs
+
+-- | Parses the command line.  'Left' is the options and the file names,
+-- 'Right' the error messages (each ends with a newline).
+parseFlags :: [String] -> Either (Opts, [String]) [String]
+parseFlags argv =
+    if null errs && null typeErrs && null numErrs
+        then Left  (parseOpts defOpts opts, args)
+        else Right (errs ++ typeErrs ++ numErrs)
+    where
+        (opts, args, errs) = getOpt Permute cmdOpts argv
+        typeErrs = [ "unknown output type `" ++ t ++ "' (expected one of: "
                      ++ unwords (map fst outTypes) ++ ")\n"
                    | Type t <- opts, isNothing (parseOutType t) ]
-    if null errs && null typeErrs
-        then return $ Left  (parseOpts defOpts opts, args)
-        else return $ Right (errs ++ typeErrs)
-    where
+        -- numbers: the longest wait, the resolution and the quality of images
+        numErrs = [ "invalid value `" ++ s ++ "' for --" ++ name
+                    ++ " (expected " ++ what ++ ")\n"
+                  | (name, s, ok, what) <- numbers, not ok ]
+        numbers = concatMap number opts
+        number (Watch s)   = [("watch", s, inRange 1 maxBound s, "a whole number of milliseconds, 1 or more")]
+        number (Density s) = [("density", s, inRange 1 maxBound s, "a whole number, 1 or more")]
+        number (Quality s) = [("quality", s, inRange 1 100 s, "a whole number from 1 to 100")]
+        number _           = []
+        inRange lo hi s = maybe False (\n -> n >= lo && n <= hi) (readNat s)
         parseOpts opts (x:xs) = flip parseOpts xs $ 
             case x of
                 Help       -> opts { optHelp     = True }
@@ -148,10 +165,10 @@ parseArgs = do
                 Crop       -> opts { optCrop     = True }
                 Force      -> opts { optForce    = True }
                 ThreeTimes -> opts { optThreeTimes = True }
-                Watch d    -> opts { optWatch    = Just d }
+                Watch d    -> opts { optWatch    = readNat d }
                 ListSymbols f -> opts { optListSymbols = Just f }
-                Density d  -> opts { optDensity  = d }
-                Quality q  -> opts { optQuality  = q }
+                Density d  -> opts { optDensity  = fromMaybe (optDensity opts) (readNat d) }
+                Quality q  -> opts { optQuality  = fromMaybe (optQuality opts) (readNat q) }
                 Type t     -> opts { optType     = fromMaybe (optType opts) (parseOutType t) }
                 Pdflatex c -> opts { optPdflatex = c }
                 Pdfcrop  c -> opts { optPdfcrop  = c }

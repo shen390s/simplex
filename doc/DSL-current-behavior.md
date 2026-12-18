@@ -142,10 +142,14 @@ starts a paragraph.
 `#name file` and `#include`:
 
 * `#code file`, `#! file` and so on read the file and treat it like the block
-  `.code` / `.!`. A missing file becomes a red "Exception: ..." text **[run]**.
+  `.code` / `.!`. A missing file becomes a red "Exception: ..." text and a
+  warning **[run]** **(R17, fixed)**.
 * `#include file` splices the tokens of another Simplex file in place. `#image
-  file` is `image file` with an optional quoted name. A file that includes
-  itself loops forever **[run]** **(R15)**.
+  file` is `image file` with an optional quoted name. An include that leads
+  back to a file that is being included, itself included, is not followed: it
+  becomes a red "include cycle: a -> b -> a" text and a warning. Includes
+  nested more than 64 deep are cut off the same way. Including the same file
+  twice (not nested in itself) is fine **[run]** **(R15, fixed)**.
 * `ignore` ... `endignore` drops everything between them; `noinclude` ...
   `endnoinclude` drops it inside included files only. These work on the
   token stream, before parsing.
@@ -164,6 +168,8 @@ A command line `name args`. Commands come from tables in `Config.hs`:
   `image file`, `image-width/-height/-size/-angle/-scale/-page/-trim`,
   `image-defaults`, `pagestyle`, `thispagestyle`, `pagenumbering`,
   `float-barrier`, `pagebreak`, `reset`.
+* **`columns n`** needs a positive whole number. Anything else is ignored and
+  reported with a warning **[run]** **(R16, fixed)**.
 * **Length commands**: `parindent`, `parskip`, `textwidth`, ... give
   `\setlength{\name}{value}`. The value is **not** checked **[run]**
   (`parskip banana` is passed to TeX) **(R6)**; the same setting through a
@@ -261,11 +267,13 @@ Rules to know:
 | unknown command | red text in the document, warning with `file:line` |
 | unknown block symbol | same; the symbol and the command name are shown exactly as written, not through the inline rules **(R5, fixed)** |
 | bad `@` directive value | dropped, warning (no line number) |
-| missing `#include` / `#code` file | red "Exception" text in the document, no warning |
+| missing `#include` / `#code` file, include cycle, failed diagram tool | red text in the document, warning with `file:line` **(R17, fixed)** |
 | unclosed inline marker | no message |
 | misspelled `.name` verbatim block | becomes `verbatim`, no message **(R14)** |
 | invalid length in a length command | passed to TeX, no message **(R6)** |
-| crash on bad numbers | `columns x` and a bad cell span crash with `read: no parse` **(R16)** |
+| `columns` without a positive whole number | the command is ignored, warning **(R16, fixed)** |
+| a number that is not a number in `--watch`, `--density`, `--quality` | message and exit status 2 **(R16, fixed)** |
+| huge or odd table cell spans | the span is 1 **(R16, fixed)** |
 
 ## 10. Points to review
 
@@ -315,8 +323,13 @@ declarations, forgiving output) and never crash.
   document (TeX itself reports this).
 * **R14. Misspelled `.name` blocks** silently become `verbatim`. Option:
   warn about unknown block names.
-* **R15. `#include` cycles hang.** A bug. Fix: detect the cycle, warn, skip.
-* **R16. `read` crashes.** `columns x` and bad table spans. A bug. Fix: parse
-  safely and fall back with a warning.
-* **R17. Missing-file includes are not warned about** (only shown in red in
-  the output). Option: add the stderr warning with the position.
+* **R15. `#include` cycles hang. Fixed.** The chain of files being included
+  is tracked; an include of a file in the chain, or one nested more than 64
+  deep, becomes an error block and a warning.
+* **R16. `read` crashes. Fixed.** Numbers go through `readNat`, which accepts
+  plain digits only (at most 9). `columns` ignores a bad argument and warns,
+  table spans fall back to 1, and the numeric command line options report an
+  error.
+* **R17. Missing-file includes were not warned about. Fixed.** Every problem
+  block (missing include or `#code` file, include cycle, failed diagram tool)
+  now also gives a `file:line` warning on stderr.

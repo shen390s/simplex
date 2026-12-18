@@ -124,3 +124,25 @@ Test-Suite golden
                         , split        >= 0.2.1.1 && < 0.3
                         , time         >= 1.4     && < 1.15
                         , random       >= 1.0     && < 1.4
+
+Test-Suite fuzz
+    Type:               exitcode-stdio-1.0
+    Hs-Source-Dirs:     tests, src
+    Main-is:            Fuzz.hs
+    Ghc-Options:        -Wall -Wno-name-shadowing -Wno-missing-signatures
+                        -Wno-unused-do-bind -Wno-type-defaults
+    Other-Modules:      Simplex.Commands,
+                        Simplex.Config,
+                        Simplex.ConfigData,
+                        Simplex.EscapeTeX,
+                        Simplex.Parser,
+                        Simplex.Table,
+                        Simplex.ToTeX,
+                        Simplex.Util
+    Build-Depends:      base >= 4.5 && < 5
+                        , process      >= 1.1.0.1 && < 1.7
+                        , directory    >= 1.2.0.0 && < 1.4
+                        , deepseq      >= 1.3     && < 1.6
+                        , split        >= 0.2.1.1 && < 0.3
+                        , time         >= 1.4     && < 1.15
+                        , random       >= 1.0     && < 1.4
