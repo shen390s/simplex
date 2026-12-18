@@ -60,7 +60,8 @@ escapeTeX t ('\\':'(':xs) = let (m, ms) = break (== ')') xs
 
 escapeTeX t ('\\':x:xs)
     | x `elem` verbs = let (m, ms) = break (== x) xs
-                       in "\\verb" ++ x : m ++ x : escapeTeX t (tail' ms)
+                       in "\\verb" ++ x : map noNewline m ++ x : escapeTeX t (tail' ms)
+    where noNewline c = if c == '\n' then ' ' else c   -- \verb ends at a line end
 
 -- a backslash before an inline marker prints the marker
 escapeTeX t ('\\':x:xs)

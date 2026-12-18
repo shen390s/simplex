@@ -1496,13 +1496,18 @@ newpage
     contents of *myfile.java* and treat it as a \#.code# block).
 
 ::  .ascii: An alias for \#.verbatim#.
+::  .bash: Like \#.code#, but loads definitions for *bash*.
+::  .c: Like \#.code#, but loads definitions for *C*.
 ::  .code: Verbatim text, formatted as source code.
 ::  .code$ : Like \#.code# but allows for mathescapes (\#$...$#).
 ::  .comment: Does not include its contents into the document.
+::  .cpp: Like \#.code#, but loads definitions for *C++*.
 ::  .digraph: Creates a graphviz \#digraph# (a _di_rected graph)
     and renders it using \#dot#.
 ::  .ditaa: Renders an ASCII-art diagram using \#ditaa#
     (requires \#java# and \#ditaa.jar#).
+::  .dot: Renders a complete graphviz graph, written out in full
+    (not wrapped like \#.digraph#), using \#dot#.
 ::  .equation: Inserts raw math tex, like \#.latex#
     with \#\begin{equation}#.
 ::  .gnuplot: Plots a figure using \#gnuplot#. The block is the
@@ -1511,18 +1516,26 @@ newpage
 ::  .graph: Creates a graphviz \#graph# and renders it using
     \#neato#.
 ::  .haskell: Like \#.code#, but loads definitions for *Haskell*.
+::  .html: Like \#.code#, but loads definitions for *HTML*.
 ::  .java: Like \#.code#, but loads definitions for *Java*.
 ::  .latex: Inserts raw latex code.
 ::  .math: Inserts raw math tex, like \#.latex#
     with \#\begin{displaymath}#.
 ::  .mermaid: Renders a diagram using the mermaid CLI \#mmdc#.
+::  .neato: Renders a complete graphviz graph, written out in full,
+    using \#neato#.
+::  .perl: Like \#.code#, but loads definitions for *Perl*.
 ::  .php: Like \#.code#, but loads definitions for *PHP*.
 ::  .plantuml: Renders a UML diagram using *PlantUML*. The block is
     wrapped in \#@startuml ... @enduml# automatically
     (requires \#java# and \#plantuml.jar#).
 ::  .python: Like \#.code#, but loads definitions for *Python*.
+::  .ruby: Like \#.code#, but loads definitions for *Ruby*.
+::  .sql: Like \#.code#, but loads definitions for *SQL*.
 ::  .table: Parses an ASCII table and renders it using LaTeX.
+::  .tex: Like \#.code#, but loads definitions for *TeX*.
 ::  .verbatim: Inserts verbatim text (like \#\begin{verbatim}#).
+::  .xml: Like \#.code#, but loads definitions for *XML*.
 
 ==  Shortcuts
 
@@ -1624,7 +1637,7 @@ newpage
     the value of the \#@language# declaration. Values are for example
     \#ngerman#, \#frenchb#, or \#francais#.
 
-::  @letter
+::  @letter:
     Uses the \#letter# document class. You should use it together with
     \#recipient#, \#address#, \#signature#, \#opening#, and \#closing#.
 
@@ -1699,6 +1712,9 @@ newpage
 ::  @signature:
     Your name if this is a \#@letter#. Used in the address as sender and
     in the closing as signature.
+
+::  @subject:
+    The subject line if this is a \#@letter#.
 
 ::  @title:
     The title of the document. Line breaks in here will be actual line
@@ -1894,6 +1910,10 @@ newpage
     Aligns the text from this point onward to the left.
     Note that this command will not justify the text (which
     \LaTeX does by default). Use \#reset# for this.
+
+::  label:
+    Sets a label at this point, which \#\<name># and \#\(name)# refer to.
+    Usage: \#label sec:intro#.
 
 ::  lipsum:
     Includes sample text of lorem ipsum.

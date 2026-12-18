@@ -50,9 +50,28 @@
   crashes or hangs (`FUZZ_CASES` and `FUZZ_SEED` choose the run). It also
   covers the include loader on random file trees, the ASCII table converter,
   and the diagram renderers with missing, failing or silent tools.
-* CI workflow, and a lightweight `nix develop .#ci` shell.
+* CI workflow, and a lightweight `nix develop .#ci` shell. The workflow also
+  runs the `simplex-ts-mode` tests (`nix develop .#emacs`) and three
+  consistency checks.
+* `doc/grammar.ebnf`: the language in EBNF.
+* `tests/tools/check-docs.py` compares the reference entries of the manual
+  with the blocks, directives, lengths and commands in the code, in both
+  directions. `tests/tools/check-grammar.py` checks the control symbols of the
+  EBNF against the translator, `grammar.js` and the manual.
+  `tests/tools/escape-compile.py` (not in CI, needs TeX) compiles generated
+  documents of plain text with `pdflatex` to check the escaping.
 
 ### Fixed
+
+* Translating the same document twice gives the same TeX. The temporary file
+  names of diagram blocks were random and appeared in the `\includegraphics`
+  line; they now come from a hash of the tool and the block text.
+* An inline verbatim span (`\#text#`) that runs over a line break made
+  `pdflatex` stop with "\verb ended by end of line". The line break is a
+  space now.
+* The manual describes every block, directive and command: it was missing
+  `.bash .c .cpp .dot .html .neato .perl .ruby .sql .tex .xml`, `@subject`
+  and `label` (and `@letter` had no colon).
 
 * `#include` cycles no longer hang. A file that includes itself, directly or
   through other files, and includes nested more than 64 deep are reported

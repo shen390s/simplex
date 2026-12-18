@@ -92,7 +92,15 @@
             haskellPackages.cabal-install
             haskellPackages.ghc
             pkgs.tree-sitter
+            # tests/tools/check-docs.py and check-grammar.py
+            pkgs.python3
           ];
+        };
+
+        # Emacs with tree-sitter support and a C compiler, for
+        # emacs/run-tests.sh (it builds the committed parser and loads it).
+        devShells.emacs = pkgs.mkShell {
+          nativeBuildInputs = [ pkgs.emacs-nox pkgs.stdenv.cc ];
         };
       });
 }

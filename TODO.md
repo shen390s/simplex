@@ -50,12 +50,26 @@ and parser, the manual, and the tree-sitter grammar.
 - [x] Warn when a group is still open at the end of the document (an unclosed
       `columns` or `figure`), as TeX does (R13): done.
 - [x] Totality: the fuzz test (no crash, no hang): done.
-- [ ] Escaping completeness: plain text containing `# $ % & ~ _ ^ \ { }` and
-      other punctuation always yields LaTeX that compiles. Batch-compile
-      generated documents with the real `pdflatex` (an exploration script, not CI).
-- [ ] Documentation against implementation: every block, command, symbol and
-      directive in the code is in the manual, and the other way round. Turn
-      the command and block tables into the single source for both.
+- [x] Escaping completeness: plain text containing `# % & ~ _ ^ \ { }` and
+      other punctuation always yields LaTeX that compiles. Done with
+      `tests/tools/escape-compile.py` (generated documents compiled by the real
+      `pdflatex`; 0 failures in 115 documents over 5 seeds). It found one bug,
+      fixed: an inline `\#...#` span over a line break. Left over, found with
+      `--markup` and `--exotic`:
+      - [ ] An unclosed `\<` or `\(` runs to the end of the block and puts that
+            text into `\ref{...}`, which fails in TeX. Warn, or stop at the
+            line end.
+      - [ ] An inline `\#...#` inside `_..._`, `*...*` or a footnote gives
+            `\verb` in an argument, which TeX rejects.
+      - [ ] Unicode math symbols (`∞ ≠ → ≤ α`) in running text fail with
+            `pdflatex` ("Unicode character not set up"). Convert them like the
+            symbols in math, or warn. (CJK needs `@cjk`, as documented.)
+      A bare `$` opens raw TeX math on purpose, so an unclosed one fails in TeX.
+- [x] Documentation against implementation: every block, command, symbol and
+      directive in the code is in the manual, and the other way round. Done
+      with `tests/tools/check-docs.py` (a CI step) after adding the missing
+      manual entries. Not done: making the code tables the single source for
+      the manual text.
 - [x] Grammar agreement: the tree-sitter grammar and the Haskell parser find
       the same blocks (kind and line) in the repository's files and in
       generated documents, and the grammar has no error nodes on them. Run
@@ -63,12 +77,16 @@ and parser, the manual, and the tree-sitter grammar.
       also feeds junk input to the grammar to check that it never crashes or
       hangs. Deliberate differences are listed in
       `tree-sitter-simplex/README.md` ("Limitations").
-- [ ] Run `emacs/run-tests.sh` in CI (needs Emacs with tree-sitter in the CI
-      shell).
-- [ ] Write one short grammar (EBNF) of the language in `doc/`, and check the
-      manual and `grammar.js` against it.
-- [ ] Determinism: the same input gives the same output (temporary diagram
-      file names are random but must not reach the output).
+- [x] Run `emacs/run-tests.sh` in CI: the `emacs` job, with `nix develop
+      .#emacs`. Ran green locally; the GitHub run is still to be seen.
+- [x] Write one short grammar (EBNF) of the language in `doc/grammar.ebnf`, and
+      check the manual and `grammar.js` against it:
+      `tests/tools/check-grammar.py` (a CI step) checks the control symbols
+      against the translator, `grammar.js` and the manual. It does not check
+      the inline rules or the cell prefixes.
+- [x] Determinism: the same input gives the same output. The temporary diagram
+      file names were random and reached the `.tex`; they come from a hash of
+      the block now. A golden test covers it.
 
 ## 3. Lexer and parser
 

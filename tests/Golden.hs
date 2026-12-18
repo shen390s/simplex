@@ -8,12 +8,13 @@ module Main (main) where
 
 import Prelude hiding (lex)
 
-import Control.Exception (bracket, evaluate)
+import Control.Exception (bracket, evaluate, finally)
 import Control.Monad (forM, unless)
 import Data.List (isInfixOf, sort)
 import Data.Maybe (isJust, isNothing)
-import System.Directory (createDirectoryIfMissing, doesFileExist, getDirectoryContents,
-                         getTemporaryDirectory, removeDirectoryRecursive)
+import System.Directory (createDirectoryIfMissing, doesFileExist, getCurrentDirectory, getDirectoryContents,
+                         getPermissions, getTemporaryDirectory, removeDirectoryRecursive,
+                         setCurrentDirectory, setOwnerExecutable, setPermissions)
 import System.Environment (lookupEnv)
 import System.Exit (exitFailure)
 import System.FilePath (replaceExtension, takeExtension, (</>))
@@ -25,8 +26,8 @@ import Simplex.Build
 import Simplex.CmdLineOpts (OutType (..), Opts (..), defOpts, outExt, parseFlags, parseOutType)
 import Simplex.ConfigData (Config (..), defaultConfig)
 import Simplex.EscapeTeX (escapeTeX, plainTeX)
-import Simplex.Parser (Pos (..), Token (..), directivesOf, lex, lexLocated, loadIncludesFrom, parse, parseLocated, showPos)
-import Simplex.Specials (Plan (..), plan, rendererFor)
+import Simplex.Parser (Block (..), Document (..), Pos (..), Token (..), directivesOf, lex, lexLocated, loadIncludesFrom, parse, parseLocated, showPos)
+import Simplex.Specials (Plan (..), newSpec, plan, processSpecials, rendererFor, stemFor)
 import Simplex.ToTeX (directiveProblems, toTeX, verbatimNames, warnings)
 import Simplex.Util (exec, isValidLength, readNat)
 
@@ -525,4 +526,32 @@ processTests =
             fmap (either (const False) null) (exec False "cat" []))
     , ("a missing tool is reported, not thrown",
             fmap (either ((== 127) . fst) (const False)) (exec False "no-such-tool-simplex" []))
+    , ("the same document gives the same TeX, diagram file names included",
+            determinism)
     ]
+
+-- | Translates a document with a diagram block twice (a fake tool that
+-- succeeds stands in for graphviz) and compares the TeX.  The names of the
+-- temporary files used to be random and reached the output.
+determinism :: IO Bool
+determinism = withTempDir $ \dir -> do
+    let tool = dir </> "fake-dot"
+    writeFile tool "#!/bin/sh\nexit 0\n"
+    p <- getPermissions tool
+    setPermissions tool (setOwnerExecutable True p)
+    old <- getCurrentDirectory
+    let opts = defOpts { optGraphviz = tool }
+        doc = Document [ BParagraph "a", BVerbatim "digraph" "a -> b", BVerbatim "digraph" "b -> c"
+                       , BVerbatim "digraph" "a -> b" ] []
+        run = do
+            (_, d) <- processSpecials opts newSpec doc
+            return (toTeX defaultConfig d)
+    setCurrentDirectory dir
+    r <- (do a <- run; b <- run; return (a, b)) `finally` setCurrentDirectory old
+    let (t1, t2) = r
+    return (t1 == t2
+            && stemFor (renderer "digraph") "a -> b" == stemFor (renderer "digraph") "a -> b"
+            && stemFor (renderer "digraph") "a -> b" /= stemFor (renderer "digraph") "b -> c"
+            && stemFor (renderer "digraph") "a" /= stemFor (renderer "graph") "a")
+  where
+    renderer n = case rendererFor n of { Just r -> r; Nothing -> error n }

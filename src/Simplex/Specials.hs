@@ -6,15 +6,16 @@
 module Simplex.Specials (
         processSpecials,
         newSpec, Spec(..),
-        Renderer(..), Plan(..), renderers, rendererFor, plan
+        Renderer(..), Plan(..), renderers, rendererFor, plan, stemFor
     ) where
 
 import Simplex.CmdLineOpts
 import Simplex.Parser
 import Simplex.Util
 
-import System.Directory (doesFileExist)
-import System.Random
+import Data.Bits (xor)
+import Data.Word (Word64)
+import Numeric (showHex)
 
 data Spec = Spec {
         sRemoveFiles :: [String]
@@ -157,24 +158,21 @@ failure r msg = BVerbatim "error" $
 -- on failure.
 render :: Opts -> Spec -> Renderer -> String -> IO (Spec, Either String FilePath)
 render opts spec r text = do
-    base <- freshName r
-    let p = plan opts r base text
+    let p = plan opts r (stemFor r text) text
         (cmd, args) = planCommand p
     uncurry writeFile (planSource p)
     res <- exec (optVerbose opts) cmd args
     let spec' = spec { sRemoveFiles = planCleanup p ++ sRemoveFiles spec }
     return (spec', either (Left . snd) (const (Right (planOutput p))) res)
 
--- | A random file name stem that does not clash with an existing file.
-freshName :: Renderer -> IO String
-freshName r = do
-    n <- randomString 10
-    clash <- mapM doesFileExist [n ++ rSrcExt r, n ++ rOutExt r]
-    if or clash then freshName r else return n
+-- | The file name stem for a block: it depends only on the tool and the text
+-- of the block, so translating the same document twice gives the same TeX
+-- (the name is part of the @\\includegraphics@ line).  Two blocks with the
+-- same text share the stem, and so the same image.
+stemFor :: Renderer -> String -> String
+stemFor r text = "simplex-" ++ rBlock r ++ "-" ++ pad (showHex (fnv1a (rBlock r ++ "\0" ++ text)) "")
+    where pad s = replicate (16 - length s) '0' ++ s
 
-randomString :: Int -> IO String
-randomString 0 = return ""
-randomString n = do
-    char <- getStdRandom (randomR ('a', 'z'))
-    str  <- randomString (n-1)
-    return $ char : str
+-- | 64 bit FNV-1a hash of the characters of a string.
+fnv1a :: String -> Word64
+fnv1a = foldl (\h c -> (h `xor` fromIntegral (fromEnum c)) * 1099511628211) 14695981039346656037

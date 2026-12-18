@@ -1,0 +1,117 @@
+(* The Simplex language, in EBNF (ISO 14977 notation, with `?` for "optional"
+   written as [ ... ], `{ ... }` for repetition and `|` for choice).
+
+   This is the language as `src/Simplex/Parser.hs` and `src/Simplex/EscapeTeX.hs`
+   accept it.  Everything is accepted: a line that matches no rule below is
+   still translated, with a warning (see "unknown-block" and "unknown-command"),
+   so this grammar says what a line MEANS, not what is allowed.
+
+   The terminal symbols in the rules `heading-symbol`, `list-symbol`, `symbol`,
+   `table-symbol` and `inline-marker` are checked against the parser, the
+   tree-sitter grammar and the manual by `tests/tools/check-grammar.py`.
+   The names of blocks, commands and directives are not repeated here: they are
+   listed in the manual and checked by `tests/tools/check-docs.py`.
+
+   Layout: the language is line oriented.  A line is decided by its first
+   character; a blank line ends a block; an indented line belongs to the block
+   above it.  Line ends (LF, CR LF, CR) are all the same.
+*)
+
+(* ---- Lines ------------------------------------------------------------ *)
+
+document        = { blank-line | block } ;
+
+blank-line      = { space } , newline ;
+
+block           = control-block | command-line | text-block ;
+
+(* An indented line, with no control symbol before it, is a paragraph. *)
+text-block      = text-line , { text-line } ;
+text-line       = space , { any-char } , newline ;
+
+(* The symbol runs up to the first space, tab or end of line.  The rest of the
+   line and the indented lines below it (until a blank line) are its text. *)
+control-block   = control-symbol , [ spaces , inline-text ] , newline ,
+                  { text-line } ;
+
+(* A word at the start of a line, then arguments separated by spaces or tabs.
+   There is no quoting, and a command line is one line. *)
+command-line    = command-name , { spaces , argument } , newline ;
+command-name    = ascii-letter , { ascii-letter | digit | "-" } ;
+argument        = { non-space } ;
+
+(* ---- Control symbols (first character is ASCII punctuation) ----------- *)
+
+control-symbol  = symbol | heading-symbol | list-symbol | table-symbol
+                | block-name | directive | hashbang ;
+
+heading-symbol  = "=" | "==" | "===" | "!!" | "!!!"
+                | ".section" | ".subsection" | ".subsubsection"
+                | ".chapter" | ".part" ;
+
+symbol          = "." | ":=" | ":-" | ":" | "::" | "->" | "=>" | "=!>"
+                | "<=" | "<!=" | "<=>" | "<!>" | "%" | "----" ;
+
+list-symbol     = bullet | number ;
+bullet          = "*" , { "*" } ;
+number          = ( "+" | "-" ) , { "+" | "-" } ;
+
+table-symbol    = ">" | ">+" | ">-" | ">=" | ">@" | ">X" | ">^" | ">_" ;
+
+(* `.name`: verbatim, code, raw and diagram blocks.  A `.` followed by
+   a word that is not a known name is a verbatim block with a warning. *)
+block-name      = "." , name ;
+name            = ( ascii-letter | "#" | "@" | "%" | "$" | "!" ) ,
+                  { ascii-letter | digit | "$" } ;
+
+(* `@name`: a document property.  A directive without a value is a flag. *)
+directive       = "@" , ascii-letter , { ascii-letter | digit | "-" | "_" } ;
+
+(* `#name file`: like `.name`, with the text read from a file.
+   `#include file` splices another Simplex file in; `#image file` is `image`. *)
+hashbang        = "#" , ( "include" | "image" | name ) ;
+
+(* ---- Table cells (the text after a `>` symbol) ------------------------- *)
+
+cell-prefix     = [ "|" ] , { cell-flag } ;
+cell-flag       = "L" | "R" | "C" | colour | "!" | "$" | "#"
+                | digit , { digit } | "," , digit , { digit } ;
+
+(* ---- Inline text (the text of a block) --------------------------------- *)
+
+inline-text     = { inline-item } ;
+
+inline-item     = span | escape | link | verbatim-span | footnote
+                | symbol-name | plain-char ;
+
+span            = ( emphasis | strong | underline | smallcaps | math ) ;
+emphasis        = "*" , inline-text , [ "*" ] ;
+strong          = "**" , inline-text , [ "**" ] ;
+underline       = "_" , { any-char } , [ "_" ] ;
+smallcaps       = "//" , { any-char } , [ "//" ] ;
+math            = "$" , { any-char } , [ "$" ] ;
+
+(* A marker followed by a space is the marker itself.  A backslash before a
+   marker prints it.  An unclosed span runs to the end of the block. *)
+escape          = "\\" , ( "*" | "_" | "$" | "/" | "\\" | " " ) ;
+
+link            = "\\[" , { any-char } , "]"          (* \url or \href *)
+                | "\\{" , { any-char } , "}"          (* link that prints its URL *)
+                | "\\<" , { any-char } , ">"          (* \ref *)
+                | "\\(" , { any-char } , ")" ;        (* \pageref *)
+
+verbatim-span   = ( "\\#" | "\\!" | "\\@" ) , { any-char } , verb-end ;
+verb-end        = "#" | "!" | "@" ;                   (* the same character *)
+
+footnote        = "\\^" , { any-char } , "^"
+                | "\\^^" , { any-char } , "^" ;       (* url form *)
+
+symbol-name     = "\\" , ascii-letter , { ascii-letter } ;
+
+(* Characters that TeX treats specially are escaped to print themselves. *)
+plain-char      = any-char ;
+
+(* ---- What no rule matches ---------------------------------------------- *)
+
+unknown-block   = control-symbol-not-listed ;     (* red text and a warning *)
+unknown-command = command-name-not-listed ;       (* red text and a warning *)

@@ -13,6 +13,22 @@ jobs:
       - name: Build and run tests
         run: nix develop .#ci --command bash -c 'cabal build --offline --enable-tests && cabal test --offline --test-show-details=direct'
 
+      - name: Check the manual, the EBNF grammar and the tree-sitter grammar against the code
+        run: |
+          nix develop .#ci --command bash -c '
+            set -e
+            cabal build --offline exe:simplex
+            python3 tests/tools/check-docs.py
+            python3 tests/tools/check-grammar.py --simplex "$(cabal list-bin --offline simplex)"'
+
+  emacs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v27
+      - name: Run the simplex-ts-mode tests
+        run: nix develop .#emacs --command bash emacs/run-tests.sh
+
   grammar:
     runs-on: ubuntu-latest
     steps:
