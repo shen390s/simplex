@@ -1,15 +1,18 @@
 {-# LANGUAGE Haskell2010 #-}
 
-module Simplex.ToTeX (toTeX, docProps, warnings, directiveWarnings, listingBlocks) where
+module Simplex.ToTeX (toTeX, docProps, warnings, directiveProblems, listingBlocks, verbatimNames) where
 
 import Simplex.Parser
 import Simplex.Config
 import Simplex.Util
 import Simplex.Table
 import Simplex.EscapeTeX
+import Simplex.Commands (Cmd (..))
+import Simplex.Specials (Renderer (..), renderers)
 
-import Data.Char (isAlpha, isAlphaNum, isDigit)
-import Data.List (intersperse, isInfixOf, nubBy)
+import Data.Char (isAlpha, isAlphaNum, isDigit, isSpace)
+import Data.List (intersperse, isInfixOf, nubBy, sortBy)
+import Data.Ord (comparing)
 import Data.Maybe
 
 import Prelude hiding (lex)
@@ -69,26 +72,93 @@ documentClass cfg props
 
 docProps _doc@(Document _blocks props) = props
 
--- | Names of blocks and commands that 'toTeX' renders as red "Unknown ..."
--- text in the output, each with the index of the block.  Used to warn on
--- stderr.
+-- | Problems found in the document, each with the index of the block it is
+-- about.  They are shown on stderr.  Nothing here stops a build: like TeX,
+-- Simplex goes on and makes the best of it.
 warnings :: Document -> [(Int, String)]
-warnings (Document blocks _) = [ (i, m) | (i, b) <- zip [0 ..] blocks, m <- f b ]
+warnings (Document blocks _) = [ (i, m) | (i, b) <- zip [0 ..] blocks, m <- f b ] ++ groups
     where
         f (BAny "%" _) = []
-        f (BAny t _) = ["unknown block: " ++ t]
+        f (BAny t _)
+            | t `elem` ["=>", "=!>", "<=", "<!=", "<=>", "<!>"] = []   -- arrow paragraphs
+            | otherwise = ["unknown block: " ++ t]
         -- problems shown in the document: a missing or cyclic include, a
         -- failed diagram tool
         f (BVerbatim "error" msg) = [takeWhile (/= '\n') msg]
-        f (BCommand "columns" args)
-            | maybe True (< 1) (readNat (concat (take 1 args)))
-            = ["columns needs a positive number, not `" ++ unwords args ++ "'"]
-        f (BCommand c args)
-            | isJust (lookup c knownLengths) && not (null args) = []
-            | c `elem` knownCommands = []
-            | isJust (lookup c specialCommands) = []
-            | otherwise = ["unknown command: " ++ c]
+        f (BVerbatim name _)
+            | name `notElem` verbatimNames
+            = ["unknown block `." ++ name ++ "' is shown as plain verbatim text"
+               ++ didYouMean name]
+        f (BCommand c args) = commandProblems c args
         f _ = []
+
+        -- the groups that commands open (columns, figure) and close again
+        groups = finish (foldl step (Nothing, Nothing, []) (zip [0 :: Int ..] blocks))
+        step (cols, fig, ps) (i, BCommand c args) = case c of
+            "columns" | validColumns args -> (Just i, fig, ps)
+            "endcolumns" | isNothing cols -> (cols, fig, ps ++ [(i, "endcolumns without an open columns")])
+                         | otherwise      -> (Nothing, fig, ps)
+            "reset"     -> (Nothing, fig, ps)
+            "figure"    -> (cols, Just i, ps)
+            "endfigure" | isNothing fig -> (cols, fig, ps ++ [(i, "endfigure without an open figure")])
+                        | otherwise     -> (cols, Nothing, ps)
+            "caption" | isNothing fig -> (cols, fig, ps ++ [(i, "caption outside a figure is ignored")])
+            _ -> (cols, fig, ps)
+        step st _ = st
+        finish (cols, fig, ps) =
+            ps ++ [ (i, "columns is not closed by endcolumns or reset before the end of the document")
+                  | Just i <- [cols] ]
+              ++ [ (i, "figure is not closed by endfigure before the end of the document")
+                 | Just i <- [fig] ]
+
+-- | Whether the arguments of @columns@ make a valid number of columns.
+validColumns :: [String] -> Bool
+validColumns args = maybe False (>= 1) (readNat (concat (take 1 args)))
+
+-- | The problems with one command line.
+commandProblems :: String -> [String] -> [String]
+commandProblems c args
+    -- a length: the whole rest of the line.  A value without a backslash
+    -- that is not a TeX length would make TeX complain; it is still passed on.
+    | isJust (lookup c knownLengths) =
+        if null args then [c ++ " needs a length"]
+        else [ "`" ++ value ++ "' is not a TeX length (such as 1cm, 2em or 1pt plus 2pt)"
+             | not (isValidLength value), '\\' `notElem` value ]
+    | c `elem` knownCommands = extras 0
+    | Just cmd <- lookup c specialCommands =
+        maybe [] extras (cmdArity cmd)
+        ++ [ "columns needs a positive number, not `" ++ unwords args ++ "'"
+           | c == "columns", not (validColumns args) ]
+    | otherwise = ["unknown command: " ++ c]
+    where
+        value = unwords args
+        extras n = [ "`" ++ c ++ "' takes " ++ count n ++ "; ignoring: " ++ unwords (drop n args)
+                   | length args > n ]
+        count n | n == 0    = "no arguments"
+                | n == 1    = "1 argument"
+                | otherwise = show n ++ " arguments"
+
+-- | The names that a @.name@ block can have.
+verbatimNames :: [String]
+verbatimNames = map fst listingBlocks
+    ++ ["verbatim", "!", "ascii", "math", "equation", "$", "table", "error", "latex", "comment", "%"]
+    ++ map rBlock renderers
+
+-- | "; did you mean `.python'?" for a name that is close to a known one.
+didYouMean :: String -> String
+didYouMean name =
+    case sortBy (comparing fst) [ (d, n) | n <- verbatimNames, all isAlpha n
+                                         , let d = editDistance name n, d <= 2 ] of
+        ((_, n) : _) -> "; did you mean `." ++ n ++ "'?"
+        []           -> ""
+
+-- | The number of single-character changes that turn one string into the other.
+editDistance :: String -> String -> Int
+editDistance s t = last (foldl row [0 .. length s] t)
+    where
+        row prev@(p : ps) c = scanl step (p + 1) (zip3 s prev ps)
+            where step left (sc, diag, up) = minimum [up + 1, left + 1, diag + fromEnum (sc /= c)]
+        row [] _ = []
 
 -- | The directives (@name followed by a block) whose value is put into the
 -- TeX source as it is, with the rule a value must satisfy.  A value that
@@ -119,9 +189,17 @@ checkDirectives props = (good, concatMap complain bad)
         bad  = filter (not . ok) props
         complain (k, v) = ["invalid value for @" ++ k ++ ": " ++ show v ++ " (ignored)"]
 
--- | Warnings about directives that are ignored.
-directiveWarnings :: Document -> [String]
-directiveWarnings (Document _ props) = snd (checkDirectives props)
+-- | Problems with the directives of a document (see 'directivesOf'): a value
+-- that is not usable, and a directive that is given again.  Each one comes
+-- with the position it is about.
+directiveProblems :: [(String, String, Pos)] -> [(Pos, String)]
+directiveProblems ds = invalid ++ again
+    where
+        invalid = [ (p, "invalid value for @" ++ n ++ ": " ++ show v ++ " (ignored)")
+                  | (n, v, p) <- ds, not (maybe True ($ v) (lookup n directiveRules)) ]
+        again = [ (p, "@" ++ n ++ " was already given at " ++ showPos q ++ "; the last one is used")
+                | (i, (n, _, p)) <- zip [0 :: Int ..] ds
+                , (_, _, q) : _ <- [ [ d | d@(n', _, _) <- take i ds, n' == n ] ] ]
 
 -- | The lwarp setup, which is only needed for HTML output.
 htmlPreamble :: [(String, String)] -> String
@@ -377,21 +455,21 @@ toTeX' opt []
 toTeX' opt (BSection s : xs)
     = when' (doNewPageOnTopLevelHeading opt) "\\newpage\n"
     : "\\section" : when' (not $ doNumberSections opt) "*"
-    : "{" : escapeTeX "}\n\n" s : toTeX' opt xs
+    : "{" : escapeTeX "}\n\n" (dropWhile isSpace s) : toTeX' opt xs
 
 toTeX' opt (BSubsection s : xs)
     = "\\subsection" : when' (not $ doNumberSections opt) "*"
-    : "{" : escapeTeX "}\n\n" s : toTeX' opt xs
+    : "{" : escapeTeX "}\n\n" (dropWhile isSpace s) : toTeX' opt xs
 
 toTeX' opt (BSubsubsection s : xs)
     = "\\subsubsection" : when' (not $ doNumberSections opt) "*"
-    : "{" : escapeTeX "}\n\n" s : toTeX' opt xs
+    : "{" : escapeTeX "}\n\n" (dropWhile isSpace s) : toTeX' opt xs
 
 toTeX' opt (BPart s : xs)
-    = "\\part{" : escapeTeX "}\n\n" s : toTeX' opt xs
+    = "\\part{" : escapeTeX "}\n\n" (dropWhile isSpace s) : toTeX' opt xs
 
 toTeX' opt (BChapter s : xs)
-    = "\\chapter{" : escapeTeX "}\n\n" s : toTeX' opt xs
+    = "\\chapter{" : escapeTeX "}\n\n" (dropWhile isSpace s) : toTeX' opt xs
 
 toTeX' opt (BLine : xs)
     = "\n\\hspace{\\fill}\\rule{0.8\\linewidth}{0.7pt}\\hspace{\\fill}\n\n"
@@ -499,8 +577,8 @@ toTeX' opt (BAny t _s : xs)
 toTeX' opt (BParagraph s : xs)
     = escapeTeX "\n\n" s : toTeX' opt xs
 
-toTeX' opt (BCommand c (x:_) : xs)
-    | isJust l = "\\setlength{\\" : c : "}{" : x : "}\n" : toTeX' opt xs
+toTeX' opt (BCommand c args@(_:_) : xs)
+    | isJust l = "\\setlength{\\" : c : "}{" : unwords args : "}\n" : toTeX' opt xs
         where l = lookup c knownLengths
 
 toTeX' opt (BCommand c args : xs)
@@ -508,7 +586,7 @@ toTeX' opt (BCommand c args : xs)
     | isJust c' = snd r : "\n" : toTeX' (fst r) xs
     | otherwise = "\\textcolor{red}{Unknown Command: " : plainTeX c : "}\n\n" : toTeX' opt xs
         where c' = lookup c specialCommands
-              r  = (fromJust c') opt args
+              r  = cmdRun (fromJust c') opt args
 
 -- blocks the parser never produces today (BImport, a bare BItems Item)
 toTeX' opt (_ : xs) = toTeX' opt xs

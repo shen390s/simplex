@@ -1,7 +1,7 @@
 {-# LANGUAGE Haskell2010 #-}
 
 module Simplex.Parser (
-        lex, parse, lexLocated, parseLocated, Pos(..), Located,
+        lex, parse, lexLocated, parseLocated, Pos(..), Located, showPos, directivesOf,
         Token(..), Block(..), Document (Document),
         Table, Cell(..), CellType(..), RowType(..),
         Items(..), ItemType(..), TableOpt(..),
@@ -11,7 +11,7 @@ module Simplex.Parser (
 import Simplex.Util
 
 import Data.List (intercalate, intersperse, elemIndex)
-import Data.Char (isAlpha, isDigit, isLower, isSpace, isUpper)
+import Data.Char (isAlpha, isAscii, isDigit, isLower, isSpace, isUpper)
 import Data.Maybe
 
 import Control.Exception
@@ -354,6 +354,18 @@ data Pos = Pos FilePath Int
 
 type Located = (Pos, Token)
 
+-- | A position as @file:line@.
+showPos :: Pos -> String
+showPos (Pos f l) = (if null f then "" else f ++ ":") ++ show l
+
+-- | The directives (@name and its value) of a document, with the position of
+-- each.  They are not blocks, so they are not in the position list of
+-- 'parseLocated'.
+directivesOf :: [Located] -> [(String, String, Pos)]
+directivesOf ((p, TControl ('@':n)) : (_, TBlock b) : xs) = (n, b, p) : directivesOf xs
+directivesOf (_ : xs) = directivesOf xs
+directivesOf [] = []
+
 lexLocated :: FilePath -> String -> [Located]
 -- ^ Lexes a String into Tokens that know the line they start on.  The line
 -- of a paragraph is the line that ends it.
@@ -375,7 +387,10 @@ lex' l c _m SStart _s@(x:xs)
     | x == ' '          = lex' l (c+1) []  SSpace xs
     | x == '\n'         = lex' (l+1) 0 []  SStart xs
     | x == '\t'         = lex' l (c+1) []  SSymbol xs
-    | isAlpha x         = lex' l (c+1) [x] SCommand xs
+    | isAscii x && isAlpha x = lex' l (c+1) [x] SCommand xs
+    -- text that is not indented but starts with a non-ASCII character
+    -- (Chinese, accented letters, quotation marks) is text, not a command
+    | not (isAscii x)   = lex' l (c+1) [x] SSymbol xs
     | x == '\\' && xs ^= "begin{code}"
       = let (haskell, simplex) = split xs'
             xs'                = drop 12 xs
@@ -390,7 +405,8 @@ lex' l c m SNewline _s@(x:xs)
     | x == '\n'         = (l, mkBlock m) : lex' (l+1) 0 [] SStart xs
     | x == ' '          = lex' l (c+1) m SSpace xs
     | x == '\t'         = lex' l (c+1) ('\n':m) SSymbol xs
-    | isAlpha x         = (l, mkBlock m) : lex' l (c+1) [x] SCommand xs
+    | isAscii x && isAlpha x = (l, mkBlock m) : lex' l (c+1) [x] SCommand xs
+    | not (isAscii x)   = lex' l (c+1) (x:'\n':m) SSymbol xs
     | otherwise         = (l, mkBlock m) : lex' l (c+1) [x] SControl xs
 
 lex' l c m SCommand _s@(x:xs)

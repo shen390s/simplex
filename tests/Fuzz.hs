@@ -21,8 +21,8 @@ import System.Random
 import System.Timeout (timeout)
 
 import Simplex.ConfigData (defaultConfig, Config (..))
-import Simplex.Parser (lex, parse)
-import Simplex.ToTeX (directiveWarnings, toTeX, warnings)
+import Simplex.Parser (directivesOf, lex, lexLocated, parse)
+import Simplex.ToTeX (directiveProblems, toTeX, warnings)
 
 -- generator ------------------------------------------------------------
 
@@ -81,6 +81,9 @@ genLine g0 =
         3 -> let (n, g2) = randomR (1, 6) g1            -- continuation / indented
                  (t, g3) = genFragments n g2
              in ("    " ++ t, g3)
+        4 -> let (n, g2) = randomR (1, 4) g1            -- no prefix: may start with
+                 (t, g3) = genFragments n g2            -- a non-ASCII character
+             in (t, g3)
         _ -> let (c, g2) = pick controls g1
                  (n, g3) = randomR (0, 6) g2
                  (t, g4) = genFragments n g3
@@ -103,7 +106,8 @@ pipeline :: Config -> String -> Int
 pipeline cfg s =
     let doc = parse (lex s)
         out = toTeX cfg doc
-    in length out + length (show (warnings doc)) + length (concat (directiveWarnings doc))
+    in length out + length (show (warnings doc))
+       + length (show (directiveProblems (directivesOf (lexLocated "" s))))
 
 data Verdict = Fine | Threw String | Hung
     deriving (Eq, Show)

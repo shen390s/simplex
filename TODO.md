@@ -43,14 +43,13 @@ current behavior in detail; its "Points to review" are tracked in section 2.
 The language is defined in three places that can disagree: the Haskell lexer
 and parser, the manual, and the tree-sitter grammar.
 
-- [ ] Review the points R1 to R17 in `doc/DSL-current-behavior.md` and decide
-      each one (keep, change, document). Done: R1 (line endings), R3 (nesting),
-      R4 (shortcuts in text, math and links), R5 (list depth, literal error
-      text). Still open: R2, R6 to R14, R17. R15 and R16 are the two bugs in
-      the robustness section above.
-- [ ] Warn when a declaration group is still open at the end of the document
-      (an unclosed `columns` or `figure`), as TeX does (R13).
-- [ ] Totality: the fuzz test above (no crash, no hang).
+- [x] Review the points R1 to R17 in `doc/DSL-current-behavior.md`: all are
+      decided and done (R8, the heading that takes the line below it, is kept
+      on purpose). Left over from them: an option to switch the ASCII symbol
+      shortcuts (`(x)`, `->`, ...) off (see R4).
+- [x] Warn when a group is still open at the end of the document (an unclosed
+      `columns` or `figure`), as TeX does (R13): done.
+- [x] Totality: the fuzz test (no crash, no hang): done.
 - [ ] Escaping completeness: plain text containing `# $ % & ~ _ ^ \ { }` and
       other punctuation always yields LaTeX that compiles. Batch-compile
       generated documents with the real `pdflatex` (an exploration script, not CI).

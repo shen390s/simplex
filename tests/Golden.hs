@@ -25,9 +25,9 @@ import Simplex.Build
 import Simplex.CmdLineOpts (OutType (..), Opts (..), defOpts, outExt, parseFlags, parseOutType)
 import Simplex.ConfigData (Config (..), defaultConfig)
 import Simplex.EscapeTeX (escapeTeX, plainTeX)
-import Simplex.Parser (Pos (..), Token (..), lex, lexLocated, loadIncludesFrom, parse, parseLocated)
+import Simplex.Parser (Pos (..), Token (..), directivesOf, lex, lexLocated, loadIncludesFrom, parse, parseLocated, showPos)
 import Simplex.Specials (Plan (..), plan, rendererFor)
-import Simplex.ToTeX (directiveWarnings, toTeX, warnings)
+import Simplex.ToTeX (directiveProblems, toTeX, verbatimNames, warnings)
 import Simplex.Util (exec, isValidLength, readNat)
 
 goldenDir :: FilePath
@@ -68,6 +68,10 @@ golden update src = do
                     >> return ok
 
 -- | Small direct checks that do not need a fixture file.
+-- | The texts of the warnings for a document.
+warns :: String -> [String]
+warns = map snd . warnings . parse . lex
+
 survives :: String -> Bool
 survives s = length (translate s) > 0
 
@@ -250,7 +254,7 @@ unitTests =
             && all (isNothing . readNat) ["", "x", "1x", "-1", "+1", "1.5", " 1", "1 ", "1234567890"])
     , ("columns with a number opens columns",
             "\\begin{multicols}{2}" `isInfixOf` translate "columns 2\n\n.   a\n"
-            && null (warnings (parse (lex "columns 2\n"))))
+            && null (warns "columns 2\n\n.   a\n\nendcolumns\n"))
     , ("columns with something else is ignored and reported",
             all (\a -> not ("multicols" `isInfixOf` translate ("columns " ++ a ++ "\n"))
                         && length (warnings (parse (lex ("columns " ++ a ++ "\n")))) == 1)
@@ -276,6 +280,105 @@ unitTests =
     , ("a problem block is reported with its message",
             map snd (warnings (parse (lex ".error\n    include cycle: a -> a\n\n.   x\n")))
             == ["include cycle: a -> a"])
+    -- R2: text that starts with a non-ASCII character is text
+    , ("non-ASCII text at column 0 is a paragraph, not a command",
+            "\20013\25991 text here" `isInfixOf` translate "\20013\25991 text here\n"
+            && null (warns "\20013\25991 text here\n\n.   after\n")
+            && "caf" `isInfixOf` translate "\233 caf\233\n"
+            && not ("Unknown" `isInfixOf` translate "\8220quoted\8221 start\n"))
+    , ("a non-ASCII line continues the paragraph above it",
+            "a \20013\25991" `isInfixOf` translate ".   a\n\20013\25991\n"
+            && "after" `isInfixOf` translate "\20013 one\n\n.   after\n"
+            && "\\newpage" `isInfixOf` translate "\20013 one\nnewpage\n")
+    , ("an ASCII letter at column 0 is still a command",
+            warns "newpage\n" == [] && warns "frobnicate\n" == ["unknown command: frobnicate"])
+    -- R6: lengths
+    , ("a length that is not a length is passed on and reported",
+            "\\setlength{\\parskip}{banana}" `isInfixOf` translate "parskip banana\n"
+            && length (warns "parskip banana\n") == 1
+            && "not a TeX length" `isInfixOf` concat (warns "parskip banana\n"))
+    , ("the whole line is the length, rubber lengths too",
+            "\\setlength{\\parskip}{1pt plus 2pt minus 1pt}" `isInfixOf` translate "parskip 1pt plus 2pt minus 1pt\n"
+            && null (warns "parskip 1pt plus 2pt minus 1pt\n"))
+    , ("lengths with macros are not reported",
+            null (warns "textwidth 0.9\\textwidth\n") && null (warns "parindent 1.5em\n"))
+    , ("a length command without a length is reported",
+            warns "parindent\n" == ["parindent needs a length"])
+    -- R7: a backslash before a marker prints the marker
+    , ("backslash escapes of the inline markers",
+            "a * b \\_ c \\$ d / e \\textbackslash{} f"
+                `isInfixOf` translate ".   a \\* b \\_ c \\$ d \\/ e \\\\ f\n")
+    , ("an escaped marker does not start a span",
+            "*a*" `isInfixOf` translate ".   \\*a\\*\n"
+            && not ("emph" `isInfixOf` translate ".   \\*a\\*\n")
+            && "//x" `isInfixOf` translate ".   \\//x\n"
+            && not ("textsc" `isInfixOf` translate ".   \\//x\n"))
+    -- R8: a heading takes the indented line below it (documented, kept)
+    , ("a heading takes the indented line directly below it",
+            "\\section*{Title more}" `isInfixOf` translate "=   Title\n    more\n\n.   para\n"
+            && "\\section*{Title}" `isInfixOf` translate "=   Title\n\n    para\n")
+    -- R9: heading titles start at their first letter
+    , ("headings written with a word alias have no leading space",
+            all (\(a, c) -> (c ++ "{S}") `isInfixOf` translate (a ++ "   S\n\n"))
+                [(".section", "\\section*"), (".subsection", "\\subsection*"),
+                 (".subsubsection", "\\subsubsection*"), (".chapter", "\\chapter"), (".part", "\\part")])
+    -- R10: Latin letters are left to the engine in text, converted in math
+    , ("accented letters are the same in text",
+            "\228 \233 \246 \252 \248 \229 \230" `isInfixOf` translate ".   \228 \233 \246 \252 \248 \229 \230\n"
+            && not ("\\text{" `isInfixOf` translate ".   \228 \233 \246\n"))
+    , ("accented letters are converted in math",
+            "\\text{\\\"a}" `isInfixOf` translate ".   $\228$\n"
+            && "\\ensuremath{\\alpha}" `isInfixOf` translate ".   \945\n")
+    -- R11: a directive that is given again
+    , ("arrow paragraphs are not unknown blocks",
+            all (\m -> null (warns (m ++ "  text\n"))) ["=>", "=!>", "<=", "<!=", "<=>", "<!>"])
+    , ("a repeated directive is reported at the repetition",
+            map (\(p, m) -> (showPos p, m))
+                (directiveProblems (directivesOf (lexLocated "f" "@title A\n\n=   T\n\n@title B\n")))
+            == [("f:5", "@title was already given at f:1; the last one is used")])
+    , ("different directives are not repeated ones",
+            null (directiveProblems (directivesOf (lexLocated "f" "@title A\n\n@authors B\n\n@date C\n"))))
+    , ("directives know their position",
+            map (\(n, v, p) -> (n, v, showPos p))
+                (directivesOf (lexLocated "f" "=   T\n\n@title Hello\n\n@cjk\n"))
+            == [("title", "Hello", "f:3"), ("cjk", "", "f:5")])
+    -- R12: arguments that are not used
+    , ("extra arguments to a command without arguments",
+            warns "newpage now please\n" == ["`newpage' takes no arguments; ignoring: now please"]
+            && warns "bold x\n" == ["`bold' takes no arguments; ignoring: x"])
+    , ("extra arguments to commands with arguments",
+            warns "image a.png b.png\n" == ["`image' takes 1 argument; ignoring: b.png"]
+            && warns "image-size 1cm 2cm 3cm\n" == ["`image-size' takes 2 arguments; ignoring: 3cm"]
+            && warns "label a b\n" == ["`label' takes 1 argument; ignoring: b"])
+    , ("commands that take any number of arguments are not reported",
+            null (warns "lipsum 1 2\n") && null (warns "figure h! x\n\nendfigure\n")
+            && null (warns "figure\ncaption a b c d\nendfigure\n"))
+    -- R13: groups that are not closed
+    , ("columns that are not closed are reported",
+            map snd (warnings (parse (lex "columns 2\n\n.   a\n")))
+            == ["columns is not closed by endcolumns or reset before the end of the document"]
+            && map fst (warnings (parse (lex ".   x\n\ncolumns 2\n\n.   a\n"))) == [1])
+    , ("closed groups are not reported",
+            null (warns "columns 2\n\n.   a\n\nendcolumns\n")
+            && null (warns "columns 2\n\n.   a\n\nreset\n")
+            && null (warns "figure\n\n.   a\ncaption c\n\nendfigure\n")
+            && null (warns "columns 2\n\ncolumns 3\n\nendcolumns\n"))
+    , ("a figure that is not closed is reported",
+            warns "figure\n\n.   a\n" == ["figure is not closed by endfigure before the end of the document"])
+    , ("closing what is not open is reported",
+            warns "endcolumns\n" == ["endcolumns without an open columns"]
+            && warns "endfigure\n" == ["endfigure without an open figure"]
+            && warns "caption x\n" == ["caption outside a figure is ignored"])
+    -- R14: unknown block names
+    , ("a misspelled block name is reported with a suggestion",
+            warns ".pyhton\n    x = 1\n"
+            == ["unknown block `.pyhton' is shown as plain verbatim text; did you mean `.python'?"]
+            && "did you mean `.verbatim'" `isInfixOf` concat (warns ".verbatm\n    x\n"))
+    , ("an unknown block name far from every known one has no suggestion",
+            warns ".frobnicate\n    x\n"
+            == ["unknown block `.frobnicate' is shown as plain verbatim text"])
+    , ("the known block names are not reported",
+            all (\n -> null (warns ("." ++ n ++ "\n    x\n"))) (filter (/= "error") verbatimNames))
     , ("unknown block names are shown as written",
             "Unknown Block: ?\\_x\\_" `isInfixOf` translate "?_x_  text\n"
             && "frob\\_n" `isInfixOf` translate "frob_n 1\n")
@@ -295,10 +398,10 @@ unitTests =
             "{lipsum}" `isInfixOf` translate "lipsum 1\n"
             && not ("{lipsum}" `isInfixOf` translate "= T\n\nx\n"))
     , ("valid directive values are kept",
-            null (directiveWarnings (parse (lex "@fontsize 11pt\n\n@tocdepth 2\n\n@pagestyle fancy\n")))
+            null (directiveProblems (directivesOf (lexLocated "f" "@fontsize 11pt\n\n@tocdepth 2\n\n@pagestyle fancy\n")))
             && "[a4paper,11pt]" `isInfixOf` translate "@fontsize 11pt\n\n= T\n\nx\n")
     , ("invalid directive values are dropped and reported",
-            length (directiveWarnings (parse (lex "@fontsize big\n\n@filedepth {x}\n"))) == 2
+            length (directiveProblems (directivesOf (lexLocated "f" "@fontsize big\n\n@filedepth {x}\n"))) == 2
             && not ("big" `isInfixOf` translate "@fontsize big\n\n= T\n\nx\n"))
     , ("code blocks use listings with the right language",
             "\\begin{lstlisting}[language = C]" `isInfixOf` translate ".c\n    int x;\n"
@@ -333,6 +436,14 @@ main = do
     files  <- sort . filter ((== ".simplex") . takeExtension) <$> getDirectoryContents goldenDir
     putStrLn "Golden tests:"
     gs <- forM files (golden update . (goldenDir </>))
+    putStrLn "Warnings in the fixtures (the documents of the repository must give none):"
+    ws <- forM files $ \f -> do
+        src <- readUtf8 (goldenDir </> f)
+        let found = map snd (warnings (parse (lex src)))
+                    ++ map snd (directiveProblems (directivesOf (lexLocated f src)))
+        mapM_ (putStrLn . ("    " ++)) found
+        putStrLn ((if null found then "  PASS " else "  FAIL ") ++ f ++ ": no warnings")
+        return (null found)
     putStrLn "Unit tests:"
     us <- forM unitTests $ \(name, ok) ->
         putStrLn ((if ok then "  PASS " else "  FAIL ") ++ name) >> return ok
@@ -340,7 +451,7 @@ main = do
     ps <- forM processTests $ \(name, act) -> do
         ok <- act
         putStrLn ((if ok then "  PASS " else "  FAIL ") ++ name) >> return ok
-    unless (and gs && and us && and ps) exitFailure
+    unless (and gs && and ws && and us && and ps) exitFailure
 
 -- | Tests that run a child process.
 -- | Runs an action in a fresh temporary directory, removed afterwards.

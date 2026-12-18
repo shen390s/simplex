@@ -42,8 +42,11 @@ def heading(r):
 
 
 def paragraph(r):
-    form = r.randint(0, 2)
+    form = r.randint(0, 3)
     lines = [words(r) for _ in range(r.randint(1, 3))]
+    if form == 3:      # text that starts with a non-ASCII character, not indented
+        first = r.choice(["\u4e2d\u6587", "\u00e9t\u00e9", "\u201cquoted\u201d", "\u00fcber"])
+        return first + " " + lines[0] + "\n\n"
     if form == 0:
         return padded(".", lines[0]) + "\n" + "".join("    " + l + "\n" for l in lines[1:]) + "\n"
     if form == 1:

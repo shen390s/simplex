@@ -4,6 +4,17 @@
 
 ### Changed behaviour
 
+* A line that starts with a non-ASCII character (Chinese text, an accented
+  letter, a quotation mark) at column 0 is text. It used to be an "Unknown
+  Command". Only an ASCII letter at column 0 starts a command.
+* A length command (`parskip`, `textwidth`, ...) takes the whole rest of the
+  line, so `parskip 1pt plus 2pt` works. Before, only the first word was used.
+* A backslash before an inline marker prints it: `\*`, `\_`, `\$`, `\/`, and
+  `\\` for a backslash.
+* The title of a heading is trimmed: `.section   Title` no longer gets leading
+  spaces.
+* The letters `ä ö ü Ä Ö Ü ø Ø å Å æ Æ` are left to the TeX engine in text, like
+  `é` always was (the PDF looks the same). They are still converted in math.
 * `simplex` exits with status 1 when a file fails to build, and with 2 for
   bad command line options. It used to exit with 0 in both cases.
 * `--type` must be one of `tex`, `pdf`, `png`, `jpg`, `gif`, `html`. An
@@ -25,6 +36,12 @@
 
 ### Added
 
+* More warnings on stderr, with `file:line`: a directive given twice, a
+  length command with a value that is not a length, arguments that a command
+  does not use, a `columns` or `figure` that is never closed (and an
+  `endcolumns`, `endfigure` or `caption` with nothing to match), and an
+  unknown `.name` block (with a suggestion when the name is close to a known
+  one).
 * Warnings on stderr, with file and line, for unknown blocks and commands
   (`main.simplex:5: warning: unknown command: foo`).
 * A test suite (`cabal test`): golden tests for the pure pipeline and unit

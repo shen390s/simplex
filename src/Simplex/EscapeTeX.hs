@@ -19,7 +19,7 @@ escapeTeX :: String -> String -> String
 
 escapeTeX t xs
     | a /= "" = a ++ (if endsWord xs then keepShortcut (escapeTeX t) b else escapeTeX t b)
-        where (a, b) = ensureTeX xs
+        where (a, b) = ensureText xs
 
 escapeTeX t ('$':' ':xs) = '\\' : '$' : escapeTeX t xs
 escapeTeX t ('$':xs) = let (m, ms) = break (== '$') xs
@@ -62,6 +62,15 @@ escapeTeX t ('\\':x:xs)
     | x `elem` verbs = let (m, ms) = break (== x) xs
                        in "\\verb" ++ x : m ++ x : escapeTeX t (tail' ms)
 
+-- a backslash before an inline marker prints the marker
+escapeTeX t ('\\':x:xs)
+    | x `elem` "*_$/\\" = literal x ++ escapeTeX t xs
+    where literal c = case c of
+              '_'  -> "\\_"
+              '$'  -> "\\$"
+              '\\' -> "\\textbackslash{}"
+              _    -> [c]
+
 escapeTeX t ('_':' ':xs) = '\\' : '_' : escapeTeX t xs
 escapeTeX t ('_':xs) = let (m, ms) = break (== '_') xs
                        in "\\underline{" ++ escapeTeX "" m ++ '}' : escapeTeX t (tail' ms)
@@ -93,6 +102,15 @@ escapeTeX t _s@(x:xs)
     | x == '\n' = ' ' : escapeTeX t xs
     | otherwise = x : escapeTeX t xs
 escapeTeX t [] = t
+
+-- | Like 'ensureTeX', for running text.  The Latin letters ä ö ü Ä Ö Ü ø Ø å
+-- Å æ Æ are left to the TeX engine there: the preamble sets up UTF-8 (and
+-- T1 fonts) for pdflatex, and XeLaTeX and LuaLaTeX read Unicode directly, so
+-- they come out like é and the other accented letters do.  In math they are
+-- still converted, see 'safeTeX'.
+ensureText :: String -> (String, String)
+ensureText s@(c:_) | c `elem` "\228\246\252\196\214\220\248\216\229\197\230\198" = ("", s)
+ensureText s = ensureTeX s
 
 escapeTeX' :: String -> String -> String
 escapeTeX' t = concat . (++ [t]) . intersperse "\\\\" . map (escapeTeX "") . lines

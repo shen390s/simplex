@@ -2400,7 +2400,7 @@ Add \verb#@cjk# to a document to enable Chinese / CJK typesetting. The document 
 
 .   Once @cjk is set you can write Chinese text directly in
     your paragraphs and it will be typeset with ctex.\end{lstlisting}
-\subsubsection{ Setting CJK fonts}
+\subsubsection{Setting CJK fonts}
 
 By default \verb#ctex# picks a font for you, but you will usually want to choose one explicitly. Since \verb#@preamble# content is inserted after \verb#fontspec#/\verb#ctex# are loaded, you can use \verb#ctex#'s own font commands there: \verb#\setCJKmainfont# for body text, \verb#\setCJKsansfont# for sans-serif, and \verb#\setCJKmonofont# for monospaced (verbatim/code) text. Any font family installed on your system (\verb#fc-list :lang=zh# will show what is available) works.
 

@@ -103,7 +103,10 @@ bool tree_sitter_simplex_external_scanner_scan(void *payload, TSLexer *lexer,
     lexer->mark_end(lexer);
 
     /* Measure leading whitespace without discarding it. */
-    bool indented = (lexer->lookahead == ' ' || lexer->lookahead == '\t');
+    /* A line that starts with a non-ASCII character (Chinese text, accented
+     * letters) is text even when it is not indented. */
+    bool indented = (lexer->lookahead == ' ' || lexer->lookahead == '\t' ||
+                     lexer->lookahead > 127);
     while (lexer->lookahead == ' ' || lexer->lookahead == '\t' ||
            lexer->lookahead == '\r') {
       advance(lexer);
@@ -132,7 +135,8 @@ bool tree_sitter_simplex_external_scanner_scan(void *payload, TSLexer *lexer,
         /* Peek at the next line: continue only if it is indented and not
          * blank.  Use advance (mark_end already fixed the token boundary) so
          * that trailing indentation/blank lines are left for BLOCK_END. */
-        if (!(lexer->lookahead == ' ' || lexer->lookahead == '\t')) {
+        if (!(lexer->lookahead == ' ' || lexer->lookahead == '\t' ||
+              lexer->lookahead > 127)) {
           break;                   /* column-0 line or EOF: block ends here */
         }
         while (lexer->lookahead == ' ' || lexer->lookahead == '\t' ||

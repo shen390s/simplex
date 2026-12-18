@@ -53,8 +53,9 @@ line is.
 line. The text after it is the block's text. Spaces right after the symbol
 are skipped up to column 4, and any spaces beyond that are kept as part of the
 text **[run]**. So `.   text` and `.      text` differ by three spaces, and a long
-symbol such as `.section` (8 characters) keeps all its following spaces:
-`.section   S` gives `\section*{  S}` **(R9)**. A symbol glued to its text
+symbol such as `.section` (8 characters) keeps all its following spaces.
+The title of a heading is trimmed when it is typeset, so `.section   S` gives
+`\section*{S}` **(R9, fixed)**. A symbol glued to its text
 (`=Title`) is just an unknown symbol **[run]**.
 
 **Text lines.** Indented lines belong to the block above them. Consecutive
@@ -67,7 +68,9 @@ count as one.
 **Command lines.** The first word is the command, the following words
 (separated by spaces or tabs, no quoting) are its arguments. A command line is
 one line only. Extra arguments to a command that takes none are ignored
-(`newpage now please` is `\newpage`) **[run]** **(R12)**.
+(`newpage now please` is `\newpage`) **[run]**. The ignored arguments are
+reported with a warning: ``newpage' takes no arguments; ignoring: now please``
+**(R12, fixed)**.
 
 **A heading takes the text under it.** `=   Title` followed directly by an
 indented line, with no blank line between, makes the second line part of the
@@ -77,9 +80,11 @@ heading **[run]**. The manual states this deliberately.
 converted to LF before lexing, also in files loaded with `#code` and similar
 **[run]** **(R1, fixed)**.
 
-**Non-ASCII at the start of a line.** A line that starts with a non-ASCII
-letter (for example Chinese text at column 0) is a command line and produces
-"Unknown Command" **[run]** **(R2)**.
+**Non-ASCII at the start of a line.** Only an ASCII letter at column 0 starts
+a command, and only ASCII punctuation starts a control symbol. A line that
+starts with any other character (Chinese text, an accented letter, a quotation
+mark) is text, even when it is not indented: it is a paragraph, or it goes on
+the paragraph above **[run]** **(R2, fixed)**.
 
 ## 3. Block types
 
@@ -137,7 +142,7 @@ starts a paragraph.
 | `digraph`, `graph`, `neato`, `dot` | Graphviz image |
 | `gnuplot`, `mermaid`, `ditaa`, `plantuml` | image from the external tool |
 | `error` | red error text (used for failures) |
-| any other name | `verbatim`, silently **[run]** **(R14)** |
+| any other name | `verbatim`, with a warning that names a close known block when there is one (``unknown block `.pyhton' ...; did you mean `.python'?``) **[run]** **(R14, fixed)** |
 
 `#name file` and `#include`:
 
@@ -171,19 +176,31 @@ A command line `name args`. Commands come from tables in `Config.hs`:
 * **`columns n`** needs a positive whole number. Anything else is ignored and
   reported with a warning **[run]** **(R16, fixed)**.
 * **Length commands**: `parindent`, `parskip`, `textwidth`, ... give
-  `\setlength{\name}{value}`. The value is **not** checked **[run]**
-  (`parskip banana` is passed to TeX) **(R6)**; the same setting through a
-  `@` directive is checked.
+  `\setlength{\name}{value}`. The value is the whole rest of the line, so
+  `parskip 1pt plus 2pt` is one rubber length. It is passed to TeX as it is.
+  A value that has no backslash and is not a TeX length (`parskip banana`) is
+  reported with a warning, but still passed on; a value with a macro
+  (`0.9\textwidth`) is not checked. The same setting through a `@` directive
+  is checked and dropped when invalid **[run]** **(R6, fixed)**.
+* **Groups**: `columns` ... `endcolumns` and `figure` ... `endfigure` (and
+  `reset` for columns) are paired like TeX environments. A group that is still
+  open at the end of the document (it is closed for you), an `endcolumns` or
+  `endfigure` that closes nothing, and a `caption` outside a figure are
+  reported with a warning **[run]** **(R13, fixed)**.
 * An unknown command word is red "Unknown Command: ..." plus a warning
-  **[run]**. Any text at column 0 that starts with a letter is a command, so a
-  paragraph must be indented or start with `.` **(R2)**.
+  **[run]**. Any text at column 0 that starts with an ASCII letter is a
+  command, so a paragraph that starts with a Latin word must be indented or
+  start with `.`.
 
 ## 6. Directives (`@name`)
 
 `@name value` or `@name` followed by an indented block gives the document a
 property. They are global: they work anywhere in the file, and a later
 directive replaces an earlier one with the same name **[run]**. A directive
-without a value is a flag (`@landscape`, `@cjk`).
+given again is reported with a warning at the repetition (``@title was already
+given at f:1; the last one is used``), which matters most for `@preamble`:
+the earlier text is lost **(R11, fixed)**. A directive without a value is a
+flag (`@landscape`, `@cjk`).
 
 | Used for | Directives |
 |---|---|
@@ -235,8 +252,12 @@ nesting logic.
 
 Rules to know:
 
-* **There is no general backslash escape.** `\*` prints a backslash and then
-  a literal star. The escape is "marker followed by a space" **[run]**.
+* **Escapes.** A marker followed by a space is the marker itself (the space
+  is dropped). A backslash before an inline marker also prints it: `\*`, `\_`,
+  `\$`, `\/` give `*`, `_`, `$`, `/`, and `\\` gives one backslash. An escaped
+  marker starts no span, so `\*a\*` is a literal `*a*` and `\//x` is `//x`.
+  Other backslash sequences are symbols and links, as below **[run]**
+  **(R7, fixed)**.
 * **Unclosed markers run to the end of the block**, like an unclosed TeX
   group: `*open` becomes `\emph{open ...}` to the block end, with no warning
   **[run]**.
@@ -249,14 +270,17 @@ Rules to know:
 * **Special symbols are replaced in text and in math**, without a backslash:
   `->`, `<-`, `=>`, `<=`, `>=`, `!=`, `===`, `...`, `|=`, `~>`, `(x)`, `(+)`,
   `(-)`, `(.)`, `(/)`, `(*)`, `[x]`, `[+]`, `[-]`, `[.]`, the Unicode
-  `<=`/`>=`, Greek letters, and `ä ö ü Ä Ö Ü ø å æ`. The manual documents
-  this. The bracket shortcuts (`(x)`, `[+]`, ...) are not replaced when they
+  `<=`/`>=` and Greek letters. The manual documents this. The bracket shortcuts (`(x)`, `[+]`, ...) are not replaced when they
   directly follow a letter, a digit, a closing bracket or a `\symbol`, so
   `f(x)`, `a[x]`, `g(x)(y)` and `\alpha(x)` stay as written. They are still
   replaced when standing alone, as in `a (x) b`. Link targets
   (`\[url]`, `\{url}`, `\^^url^`) are never rewritten **[run]** **(R4, fixed)**.
-* Other Unicode (`é`, Chinese) passes through unchanged **[run]**. So some
-  accented letters are converted to TeX macros and others are not **(R10)**.
+* **Latin letters** (`é`, `ä`, `ø`, `æ`, ...) and Chinese pass through to the
+  TeX engine unchanged in text: the preamble sets up UTF-8 and T1 fonts for
+  pdflatex, and XeLaTeX and LuaLaTeX read Unicode. They are converted to TeX
+  accents only inside math (`$ä$`), where a raw accent would not work **[run]**
+  **(R10, fixed)**. Greek letters are converted everywhere, because pdflatex
+  has no text Greek.
 * Inside `.code`, `.verbatim` and the other verbatim blocks nothing is
   rewritten **[run]**.
 
@@ -269,8 +293,11 @@ Rules to know:
 | bad `@` directive value | dropped, warning (no line number) |
 | missing `#include` / `#code` file, include cycle, failed diagram tool | red text in the document, warning with `file:line` **(R17, fixed)** |
 | unclosed inline marker | no message |
-| misspelled `.name` verbatim block | becomes `verbatim`, no message **(R14)** |
-| invalid length in a length command | passed to TeX, no message **(R6)** |
+| misspelled `.name` verbatim block | becomes `verbatim`, warning with a suggestion **(R14, fixed)** |
+| a length command with a value that is not a length | passed to TeX, warning **(R6, fixed)** |
+| a directive given twice | the last one is used, warning at the repetition **(R11, fixed)** |
+| extra arguments to a command | ignored, warning **(R12, fixed)** |
+| `columns` or `figure` not closed, `endcolumns` or `endfigure` without an open group, `caption` outside a figure | warning **(R13, fixed)** |
 | `columns` without a positive whole number | the command is ignored, warning **(R16, fixed)** |
 | a number that is not a number in `--watch`, `--density`, `--quality` | message and exit status 2 **(R16, fixed)** |
 | huge or odd table cell spans | the span is 1 **(R16, fixed)** |
@@ -284,9 +311,9 @@ declarations, forgiving output) and never crash.
 * **R1. Windows line endings. Fixed.** CR LF and CR are now line ends, like
   TeX treats them. Before, `\r` stayed in the text and every blank line became an
   unknown block.
-* **R2. Non-ASCII letter at column 0 starts a command.** Chinese or accented
-  text at column 0 becomes "Unknown Command". Options: only ASCII letters
-  start a command; or keep as is and document it.
+* **R2. Non-ASCII letter at column 0 started a command. Fixed.** Only ASCII
+  starts a command or a control symbol; any other first character starts text
+  (see section 2). The tree-sitter scanner follows the same rule.
 * **R3. Same-character nesting and `/` inside small caps. Fixed.** See the
   nesting rules in section 8. An unclosed marker still runs to the end of the
   block. Limits: `**bold *em***` (spans ending together) and `//` inside small
@@ -301,28 +328,34 @@ declarations, forgiving output) and never crash.
   section 3), and unknown block symbols and command names are printed as
   written. The same literal escaping now also applies to the text of tool
   errors.
-* **R6. Length commands are not checked.** Directives are. Option: check both
-  and warn, but still pass the value to TeX (TeX-like).
-* **R7. Backslash is not an escape.** `\*` prints a backslash and a star.
-  Options: keep (it is documented), or add `\*`-style escapes.
-* **R8. A heading swallows the indented text below it.** It is documented,
-  and it is what makes the syntax work. Keep.
-* **R9. Spaces after a control symbol are kept beyond column 4**, so aliases
-  such as `.section   S` get leading spaces. Option: trim the text of
-  headings.
-* **R10. Mixed Unicode handling.** `ä` is converted to `\text{\"a}`, `é` is
-  not. With UTF-8 engines the conversions are unnecessary. Option: leave the
-  letters to the engine.
-* **R11. Directives are global, anywhere, last one wins.** Fine, but worth
-  documenting. Option: warn when one is overridden.
-* **R12. Extra arguments to commands are ignored.** `newpage now please`.
-  Option: warn.
+* **R6. Length commands were not checked. Fixed.** Values that look wrong
+  are reported but still passed to TeX, as TeX would take them; values with a
+  macro are left alone. The whole rest of the line is the value now, so
+  rubber lengths (`1pt plus 2pt`) work; before, only the first word was used.
+* **R7. Backslash was not an escape. Fixed.** `\*`, `\_`, `\$`, `\/` and `\\`
+  print the character. No document in the repository used those sequences. The
+  grammar already treated them as escapes.
+* **R8. A heading swallows the indented text below it. Kept.** It is
+  documented, it is what makes the syntax work, and the grammar and the tests
+  follow it.
+* **R9. Spaces after a control symbol were kept beyond column 4. Fixed for
+  headings.** The title of a heading is trimmed. Other blocks keep their text
+  as written, because the leading spaces of the first line of a code block
+  are significant.
+* **R10. Mixed Unicode handling. Fixed.** See section 8: Latin letters are
+  left to the engine in text and converted in math.
+* **R11. Directives are global, anywhere, last one wins. Documented, and a
+  repeated directive is reported.**
+* **R12. Extra arguments to commands were ignored silently. Fixed.** They are
+  reported. Each command knows how many arguments it uses (some take any
+  number).
 * **R13. Declarations and groups.** `bold` stays in effect until `reset`,
-  `columns` until `endcolumns`/`reset`. It is the TeX behavior we want to
-  keep. Missing: a warning when a group is still open at the end of the
-  document (TeX itself reports this).
-* **R14. Misspelled `.name` blocks** silently become `verbatim`. Option:
-  warn about unknown block names.
+  `columns` until `endcolumns` or `reset`. This is TeX's way of working and
+  stays. **Fixed:** a group still open at the end of the document, a closing
+  command with nothing to close, and a `caption` outside a figure are reported.
+* **R14. Misspelled `.name` blocks silently became `verbatim`. Fixed.** They
+  still become verbatim blocks (nothing is lost), with a warning and a
+  suggestion.
 * **R15. `#include` cycles hang. Fixed.** The chain of files being included
   is tracked; an include of a file in the chain, or one nested more than 64
   deep, becomes an error block and a warning.

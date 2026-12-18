@@ -180,10 +180,9 @@ build opts file = do
     let tex = toTeX cfg doc
         -- the specials replace each block by exactly one block, so the
         -- positions of the parsed document still line up
-        where' i = maybe file (\(Pos f l) -> f ++ ":" ++ show l)
-                         (lookup i (zip [0 :: Int ..] positions))
+        where' i = maybe file showPos (lookup i (zip [0 :: Int ..] positions))
         ws  = [ where' i ++ ": warning: " ++ m | (i, m) <- warnings doc ]
-              ++ [ file ++ ": warning: " ++ m | m <- directiveWarnings doc ]
+              ++ [ showPos p ++ ": warning: " ++ m | (p, m) <- directiveProblems (directivesOf tok) ]
         cjk = isJust (lookup "cjk" (docProps doc))
         generated = sRemoveFiles spec
 

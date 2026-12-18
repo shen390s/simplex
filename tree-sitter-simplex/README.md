@@ -62,6 +62,9 @@ Indentation and blank-line boundaries are handled by the external scanner in
 * `**bold *em* x**` and `*em **b** x*` nest. A marker followed by a space
   (`* `, `** `, `_ `, `// `, `$ `) is plain text.
 * A cell can be empty (`>`, `>red`). Trailing spaces after a marker are ignored.
+* Text that starts with a non-ASCII character at column 0 (Chinese text, an
+  accented letter) is a paragraph, as in the Haskell lexer; only an ASCII
+  letter starts a command.
 * CR LF line endings give the same tree as LF.
 
 ### Limitations

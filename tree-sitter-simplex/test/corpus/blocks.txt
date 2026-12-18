@@ -230,3 +230,25 @@ A heading or a definition with its text on the next line
     (block))
   (define
     (block)))
+
+================================================================================
+Text that starts with a non-ASCII character at column 0 is a paragraph
+================================================================================
+中文 text here
+    more text
+
+中文 again
+
+.   after
+
+--------------------------------------------------------------------------------
+
+(document
+  (paragraph
+    (block))
+  (paragraph
+    (block))
+  (paragraph
+    (inline_text
+      (inline
+        (text)))))

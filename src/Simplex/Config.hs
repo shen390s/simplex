@@ -8,7 +8,7 @@ module Simplex.Config (
     ) where
 
 import Simplex.Parser
-import Simplex.Commands (Command (..))
+import Simplex.Commands (Cmd (..), Command (..))
 import qualified Simplex.Commands as C
 import Simplex.ConfigData
 import Simplex.Util
@@ -333,7 +333,7 @@ specialCommands
     "image-scale" ~> (\o x -> o { oImageScale = Just x }),
     "image-page" ~> (\o x -> o { oImagePage = Just x }),
     "image-trim" ~> (\o a b c d -> o { oImageTrim = Just (a, b, c, d) }),
-    "image" ~> C.image,
+    "image" ~> Cmd (Just 1) C.image,
 
     -- an argument that is not a positive number is ignored (and reported
     -- by `warnings')
