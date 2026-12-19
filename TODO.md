@@ -136,8 +136,14 @@ Keep the leniency described above; each step is checked against the golden tests
 
 ## 5. Strategic (decide first)
 
-- [ ] Separate the document tree from the LaTeX backend, so a second backend
-      is possible. The LaTeX output must stay identical (golden tests).
+- [x] Separate the document tree from the LaTeX backend, so a second backend
+      is possible. Done: `Simplex.Backend` is a record of functions (one per
+      block kind, text as inline trees) and `renderDocument`, which walks the
+      blocks; `Simplex.Backend.LaTeX` is the LaTeX implementation, with
+      byte-identical output on all golden files. Still LaTeX-shaped: the
+      commands (`bCommand`, which run on `Config` and give TeX), the table
+      writer, `Config` (`oColumns`, `oFigure`, ...) and the directives
+      (`@preamble`, lengths). A second backend has to deal with those.
 - [ ] Experimental Typst backend for a core subset. Raw TeX math and
       `.latex` / `@preamble` blocks stay LaTeX-only. Depends on the item above
       and on the inline parser.

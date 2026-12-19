@@ -1,13 +1,14 @@
 {-# LANGUAGE Haskell2010 #-}
 
 -- | The inline syntax of a text (emphasis, bold, math, links, references,
--- footnotes, verbatim spans and symbols) as a tree, and the tree as TeX.
+-- footnotes, verbatim spans and symbols) as a tree.  The tree is written by a
+-- backend (for TeX, see "Simplex.EscapeTeX").
 --
 -- Parsing never fails: a marker that is not closed runs to the end of the
 -- text, like an unclosed group in TeX.  The tree records that, so that it
 -- can be reported ('inlineProblems').
 module Simplex.Inline (
-        Inline(..), parseInline, renderInline, inlineProblems
+        Inline(..), parseInline, inlineProblems
     ) where
 
 import Simplex.Symbols
@@ -156,50 +157,6 @@ splitEmph = go
         splitPair2 s = case splitPair '*' s of
             (m, Just r) -> Just (m, r)
             (_, Nothing) -> Nothing
-
--- | The tree as TeX.
-renderInline :: [Inline] -> String
-renderInline = render False
-
--- | @nested@: the text is the argument of another command, where @\\verb@ is
--- not allowed, so a verbatim span is set with @\\texttt@.
-render :: Bool -> [Inline] -> String
-render nested = concatMap node
-    where
-        node (Text s)    = concatMap char s
-        node (Tex s)     = s
-        node (Math m _)  = '$' : safeTeX m ++ "$"
-        node (Emph is _) = "\\emph{" ++ render True is ++ "}"
-        node (Bold is _) = "\\textbf{" ++ render True is ++ "}"
-        node (SmallCaps is _) = "\\textsc{" ++ render True is ++ "}"
-        node (Underline is _) = "\\underline{" ++ render True is ++ "}"
-        node (Verb d m _)
-            | nested    = "\\texttt{" ++ plainTeX m ++ "}"
-            | otherwise = "\\verb" ++ d : map noNewline m ++ [d]   -- \verb ends at a line end
-        node (Footnote is _) = "\\footnote{" ++ render True is ++ "}"
-        node (FootnoteLink url Nothing _) = "\\footnote{\\url{" ++ url ++ "}}"
-        node (FootnoteLink url (Just is) _)
-            = "\\footnote{\\href{" ++ url ++ "}{\\texttt{" ++ url ++ "} -- " ++ render nested is ++ "}}"
-        node (Link url Nothing _) = "\\url{" ++ url ++ "}"
-        node (Link url (Just is) _) = "\\href{" ++ url ++ "}{" ++ render nested is ++ "}"
-        node (LinkCode url Nothing _) = "\\url{" ++ url ++ "}"
-        node (LinkCode url (Just is) _)
-            = "\\href{" ++ url ++ "}{\\texttt{" ++ url ++ "} -- " ++ render nested is ++ "}"
-        node (Ref l)     = "\\ref{" ++ l ++ "}"
-        node (PageRef l) = "\\pageref{" ++ l ++ "}"
-
-        noNewline c = if c == '\n' then ' ' else c
-
-        char c
-            | c `elem` "{}%#&" = ['\\', c]
-            | c == '~'  = "$\\sim$"
-            | c == '|'  = "\\textbar "
-            | c == '^'  = "\\^{}"
-            | c == '\\' = "\\textbackslash "
-            | c == '<'  = "\\textless "
-            | c == '>'  = "\\textgreater "
-            | c == '\n' = " "
-            | otherwise = [c]
 
 -- | Problems in a text: markers that are not closed.  Each unclosed marker
 -- runs to the end of the text.

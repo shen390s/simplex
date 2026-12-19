@@ -25,7 +25,9 @@ import System.Timeout (timeout)
 import Simplex.Build
 import Simplex.CmdLineOpts (OutType (..), Opts (..), defOpts, outExt, parseFlags, parseOutType)
 import Simplex.ConfigData (Config (..), defaultConfig)
-import Simplex.EscapeTeX (escapeTeX, plainTeX)
+import Simplex.EscapeTeX (escapeTeX, plainTeX, renderInline)
+import Simplex.Backend (Backend (..), renderDocument)
+import Simplex.Backend.LaTeX (latexBackend)
 import Simplex.Parser (Block (..), Document (..), Pos (..), Token (..), directivesOf, lex, lexLocated, loadIncludesFrom, parse, parseLocated, showPos)
 import Simplex.Specials (Plan (..), newSpec, plan, processSpecials, rendererFor, stemFor)
 import Simplex.ToTeX (directiveProblems, toTeX, verbatimNames, warnings)
@@ -438,6 +440,12 @@ unitTests =
             length (warns "=   a *b\n") == 1 && length (warns "*   a *b\n") == 1)
     , ("closed markers and star shortcuts are not reported",
             null (warns ".   a *b* **c** _d_ //e// $f$ \\#g# \\^h^ \\[u t] \\<l> \\(p) 2 * 3\n"))
+    , ("a backend can be replaced piece by piece",
+            renderDocument latexBackend { bHead = \_ _ _ -> "<", bFoot = \_ -> ">"
+                                        , bParagraph = \i -> "P(" ++ renderInline i ++ ")"
+                                        , bHeading = \_ _ i -> "H(" ++ renderInline i ++ ")" }
+                           defaultConfig (parse (lex "=   T *x*\n\n.   hi\n"))
+            == "<H(T \\emph{x})P(hi)>")
     , ("a bare paragraph starts on its first line",
             snd (parseLocated (lexLocated "f" "    one\n    two\n\n    three\n"))
             == [Pos "f" 1, Pos "f" 4])
