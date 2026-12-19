@@ -480,8 +480,7 @@ newpage
     lengths. \break
     The arguments are *left bottom right top*
     (i.e. counter clockwise). \break
-    Example: \#image-trim 1cm 0cm 2cm 1cm
-
+    Example: \#image-trim 1cm 0cm 2cm 1cm#.
 ::  image-defaults: Clears all image directives.
 
 ->  It is worth noting that image directives apply to
@@ -934,7 +933,7 @@ newpage
     a problem are cells containing multiline text (which, by default,
     is not wrapped). Thus you have to declare a text column (using
     \#>@#). The column specifier is \#p#. You will also have to declare
-    the width of the column, like so: \#p{4cm}.
+    the width of the column, like so: \#p{4cm}#.
 
 figure
 caption An example table with multiline text

@@ -7,6 +7,7 @@ import Simplex.Config
 import Simplex.Util
 import Simplex.Table
 import Simplex.EscapeTeX
+import Simplex.Inline (inlineProblems, parseInline)
 import Simplex.Commands (Cmd (..))
 import Simplex.Specials (Renderer (..), renderers)
 
@@ -90,7 +91,7 @@ warnings (Document blocks _) = [ (i, m) | (i, b) <- zip [0 ..] blocks, m <- f b 
             = ["unknown block `." ++ name ++ "' is shown as plain verbatim text"
                ++ didYouMean name]
         f (BCommand c args) = commandProblems c args
-        f _ = []
+        f blk = concatMap (inlineProblems . parseInline) (inlineTexts blk)
 
         -- the groups that commands open (columns, figure) and close again
         groups = finish (foldl step (Nothing, Nothing, []) (zip [0 :: Int ..] blocks))
@@ -110,6 +111,24 @@ warnings (Document blocks _) = [ (i, m) | (i, b) <- zip [0 ..] blocks, m <- f b 
                   | Just i <- [cols] ]
               ++ [ (i, "figure is not closed by endfigure before the end of the document")
                  | Just i <- [fig] ]
+
+-- | The texts of a block that have inline markup.
+inlineTexts :: Block -> [String]
+inlineTexts b = case b of
+    BParagraph s     -> [s]
+    BSection s       -> [s]
+    BSubsection s    -> [s]
+    BSubsubsection s -> [s]
+    BChapter s       -> [s]
+    BPart s          -> [s]
+    BAdvise l        -> l
+    BItems is        -> items is
+    BDescription l   -> concat [ [a, c] | (a, c) <- l ]
+    BDescribeItems l -> concat [ [a, c] | (a, c) <- l ]
+    _                -> []
+    where
+        items (Item x)    = [x]
+        items (Items _ l) = concatMap items l
 
 -- | Whether the arguments of @columns@ make a valid number of columns.
 validColumns :: [String] -> Bool

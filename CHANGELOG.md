@@ -43,6 +43,10 @@
 
 ### Added
 
+* Warnings for inline markers that are not closed (`*`, `**`, `_`, `//`, `$`,
+  `\#`, `\^`, `\[`, `\{`): the rest of the text is affected, as before, but
+  it is now said. The manual had two such spans; fixed.
+
 * More warnings on stderr, with `file:line`: a directive given twice, a
   length command with a value that is not a length, arguments that a command
   does not use, a `columns` or `figure` that is never closed (and an

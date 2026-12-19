@@ -428,6 +428,19 @@ unitTests =
             snd (parseLocated (lexLocated "f" "=  T\n\n.python\n    x = 1\n\n*   one\n*   two\n\nfrobnicate\n"))
             == [Pos "f" 1, Pos "f" 3, Pos "f" 6, Pos "f" 9])
     , ("known command is not reported", null (warnings (parse (lex "lipsum 1\n"))))
+    , ("an unclosed marker is reported",
+            warns ".   a *b c\n" == ["`*' is not closed; the rest of the text is emphasised"]
+            && warns ".   a _b c\n" == ["`_' is not closed; the rest of the text is underlined"]
+            && warns ".   a **b c\n" == ["`**' is not closed; the rest of the text is bold"]
+            && warns ".   a $b c\n" == ["`$' is not closed; the rest of the text is math"]
+            && warns ".   a \\#b c\n" == ["`\\#' is not closed; the rest of the text is verbatim"])
+    , ("an unclosed marker in a heading or list item is reported",
+            length (warns "=   a *b\n") == 1 && length (warns "*   a *b\n") == 1)
+    , ("closed markers and star shortcuts are not reported",
+            null (warns ".   a *b* **c** _d_ //e// $f$ \\#g# \\^h^ \\[u t] \\<l> \\(p) 2 * 3\n"))
+    , ("a bare paragraph starts on its first line",
+            snd (parseLocated (lexLocated "f" "    one\n    two\n\n    three\n"))
+            == [Pos "f" 1, Pos "f" 4])
     ]
 
 main :: IO ()
@@ -443,8 +456,11 @@ main = do
         let found = map snd (warnings (parse (lex src)))
                     ++ map snd (directiveProblems (directivesOf (lexLocated f src)))
         mapM_ (putStrLn . ("    " ++)) found
-        putStrLn ((if null found then "  PASS " else "  FAIL ") ++ f ++ ": no warnings")
-        return (null found)
+        -- verb-newline.simplex has an unclosed span on purpose
+        let expected = if f == "verb-newline.simplex" then 1 else 0 :: Int
+            ok = length found == expected
+        putStrLn ((if ok then "  PASS " else "  FAIL ") ++ f ++ ": " ++ show expected ++ " warnings")
+        return ok
     putStrLn "Unit tests:"
     us <- forM unitTests $ \(name, ok) ->
         putStrLn ((if ok then "  PASS " else "  FAIL ") ++ name) >> return ok

@@ -92,22 +92,28 @@ and parser, the manual, and the tree-sitter grammar.
 
 Keep the leniency described above; each step is checked against the golden tests.
 
-- [ ] Parse the inline syntax into a small tree (text, emphasis, bold, math,
-      link, reference, footnote, symbol) and render the tree, instead of the
-      string rewriting rules in `EscapeTeX.hs`. An unclosed marker must still
-      run to the end of the paragraph. This also allows warnings with
-      positions ("unclosed `*`") and is the prerequisite for a second backend.
-- [ ] Replace the character-level lexer (7 states, the `c < 4` column rule in
-      three places, the appended `"\n\n"`) with a line-based one: classify
-      each line, then group lines into blocks. Block start lines become exact.
-- [ ] Put the position in the token type instead of the token-count lookup
-      used in `parseLocated`.
-- [ ] Make the parser table-driven: control symbol to block kind, as done for
-      listing languages. List nesting should count repeated markers instead of
-      keeping a stack of lists (`parseIt`).
-- [ ] Collect diagnostics from the lexer and parser with positions
-      (unterminated markers, a directive without a value, a malformed table
-      row, an unknown control symbol). They are warnings, never fatal.
+- [x] Parse the inline syntax into a small tree (`src/Simplex/Inline.hs`:
+      text, symbol, emphasis, bold, small caps, underline, math, verbatim
+      span, link, reference, footnote) and render the tree. `EscapeTeX.hs` is
+      now `escapeTeX = render . parse`; the symbol tables are in
+      `Symbols.hs`. Checked against the old string rewriting on 100000 random
+      texts (same output). An unclosed marker still runs to the end of the
+      text, and is reported ("`*' is not closed ...").
+- [x] Replace the character-level lexer with a line-based one (blank, command,
+      control and text lines). Same tokens as the old lexer on 60000 random
+      documents and all fixtures. A bare paragraph now starts at its first
+      line, not its last.
+- [x] Put the position in the token: the parser works on located tokens, so
+      each block has its own start position (no token-count lookup).
+- [x] Make the parser table-driven: `simpleBlocks` and `runBlocks` map a
+      control symbol to a block kind. List nesting already counts the repeated
+      markers.
+- [ ] Collect diagnostics from the lexer and parser with positions. Done:
+      unclosed inline markers in paragraphs, headings, list items and
+      descriptions, shown with the position of the block. Still open: a
+      directive without a value, a malformed table row, unclosed markers in
+      table cells, and the position of the marker inside the block (not just
+      the block start).
 
 ## 4. Features (from the Typst / Pollen / Punct review)
 
