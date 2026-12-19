@@ -1,0 +1,403 @@
+{-# LANGUAGE Haskell2010 #-}
+
+-- | A native HTML backend (experimental).  It writes one HTML5 file and needs
+-- no TeX run.  Math is left to MathJax, which is only loaded when the
+-- document has math.  Things that only make sense for TeX (the @preamble,
+-- lengths, @latex blocks, page styles) are left out.
+module Simplex.Backend.HTML (
+        htmlBackend, htmlText, safeUrl
+    ) where
+
+import Simplex.Parser hiding (Math, Verb)
+import qualified Simplex.Parser as P
+import Simplex.Config (specialCommands, knownCommands, knownLengths)
+import Simplex.ConfigData
+import Simplex.Commands (Cmd (..))
+import Simplex.Backend
+import Simplex.Inline
+import Simplex.Symbols (safeTeX)
+import Simplex.Util (when')
+
+import Data.Char (isAlphaNum, isDigit)
+import Data.List (isPrefixOf, isSuffixOf, isInfixOf, intercalate, stripPrefix)
+import Data.Maybe (fromMaybe)
+
+-- | Writes documents as HTML5.
+htmlBackend :: Backend
+htmlBackend = Backend {
+        bHead         = htmlHead,
+        bFoot         = htmlFoot,
+        bHeading      = htmlHeading,
+        bParagraph    = \s -> "<p>" ++ htmlText s ++ "</p>\n",
+        bRule         = "<hr>\n",
+        bArrow        = \a s -> "<p class=\"arrow\"><span class=\"sym\">" ++ arrowSymbol a ++ "</span> "
+                                 ++ htmlText s ++ "</p>\n",
+        bDefine       = \w s -> "<p class=\"define\"><strong>" ++ htmlText w ++ "</strong> "
+                                 ++ htmlText s ++ "</p>\n",
+        bRemark       = \w s -> "<p class=\"remark\"><u>" ++ htmlText w ++ "</u> "
+                                 ++ htmlText s ++ "</p>\n",
+        bAdvise       = \l -> "<ul class=\"advise\">\n"
+                              ++ concat [ "<li>" ++ htmlText i ++ "</li>\n" | i <- l ]
+                              ++ "</ul>\n",
+        bList         = htmlList,
+        bDescription  = htmlDescription,
+        bVerbatim     = htmlVerbatim,
+        bTable        = htmlTable,
+        bUnknownBlock = \t -> "<p class=\"error\">Unknown Block: " ++ escape t ++ "</p>\n",
+        bCommand      = htmlCommand
+    }
+
+arrowSymbol :: Arrow -> String
+arrowSymbol a = case a of
+    Implies       -> "\8658"
+    NotImplies    -> "\8655"
+    ImpliedBy     -> "\8656"
+    NotImpliedBy  -> "\8653"
+    Equivalent    -> "\8660"
+    NotEquivalent -> "\8654"
+
+------------------------------------------------------------------------
+-- The document
+
+htmlHead :: Config -> [Block] -> [(String, String)] -> String
+htmlHead _cfg blocks props = concat
+    [ "<!DOCTYPE html>\n<html", maybe "" (\l -> " lang=\"" ++ l ++ "\"") lang, ">\n<head>\n"
+    , "<meta charset=\"utf-8\">\n"
+    , "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
+    , maybe "" (\t -> "<title>" ++ stripTags (htmlText (parseInline (unwords (lines t)))) ++ "</title>\n") (lookup "title" props)
+    , "<style>\n", defaultStyle, "</style>\n"
+    , maybe "" (\c -> "<link rel=\"stylesheet\" href=\"" ++ escape (safeUrl c) ++ "\">\n") (lookup "css" props)
+    , if usesMath blocks then mathjax else ""
+    , "</head>\n<body>\n"
+    , header
+    , abstract
+    , "<main>\n"
+    ]
+    where
+        lang = lookup "language" props >>= languageCode
+        header = case (lookup "title" props, lookup "authors" props, lookup "date" props) of
+            (Nothing, Nothing, Nothing) -> ""
+            (t, a, d) -> "<header>\n"
+                ++ maybe "" (\x -> "<h1 class=\"title\">" ++ inlineLines x ++ "</h1>\n") t
+                ++ maybe "" (\x -> "<p class=\"authors\">" ++ intercalate ", " (map (htmlText . parseInline) (lines x)) ++ "</p>\n") a
+                ++ maybe "" (\x -> "<p class=\"date\">" ++ inlineLines x ++ "</p>\n") d
+                ++ "</header>\n"
+        abstract = maybe "" (\x -> "<section class=\"abstract\">\n<p>" ++ htmlText (parseInline x) ++ "</p>\n</section>\n")
+                         (lookup "abstract" props)
+        inlineLines = intercalate "<br>\n" . map (htmlText . parseInline) . lines
+
+mathjax :: String
+mathjax = "<script id=\"MathJax-script\" async src=\"https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js\"></script>\n"
+
+htmlFoot :: Config -> String
+htmlFoot opt = when' (oFigure opt) "</figure>\n"
+    ++ when' (oColumns opt > 0) "</div>\n"
+    ++ "</main>\n</body>\n</html>\n"
+
+-- | The language code for a babel language name.
+languageCode :: String -> Maybe String
+languageCode l = lookup (takeWhile (/= ',') l)
+    [ ("english", "en"), ("american", "en"), ("british", "en"), ("german", "de"), ("ngerman", "de")
+    , ("french", "fr"), ("spanish", "es"), ("italian", "it"), ("portuguese", "pt")
+    , ("dutch", "nl"), ("swedish", "sv"), ("danish", "da"), ("norwegian", "no")
+    , ("finnish", "fi"), ("polish", "pl"), ("russian", "ru"), ("czech", "cs") ]
+
+-- | Whether the document needs MathJax.
+usesMath :: [Block] -> Bool
+usesMath = any block
+    where
+        block (BVerbatim n _) | n `elem` ["math", "equation", "$"] = True
+        block (BTable (_, rows)) = or [ True | (_, cs) <- rows, (Cell _ _ _ _ _ _ P.Math, _) <- cs ]
+                                    || any (needs . parseInline . snd) (concatMap snd rows)
+        block b = any (needs . parseInline) (blockTexts b)
+        -- a Math node, or a symbol that has no Unicode character
+        needs = any node . flatten
+        node (Math _ _) = True
+        node (Tex s)    = "\\(" `isInfixOf` texSymbol s
+        node _          = False
+
+htmlHeading :: Config -> Heading -> [Inline] -> String
+htmlHeading _ h s = "<" ++ tag ++ cls ++ ">" ++ htmlText s ++ "</" ++ tag ++ ">\n"
+    where
+        (tag, cls) = case h of
+            HPart          -> ("h1", " class=\"part\"")
+            HChapter       -> ("h1", " class=\"chapter\"")
+            HSection       -> ("h2", "")
+            HSubsection    -> ("h3", "")
+            HSubsubsection -> ("h4", "")
+
+------------------------------------------------------------------------
+-- Lists
+
+htmlList :: ItemType -> [ListItem] -> String
+htmlList t is = "<" ++ tag ++ ">\n" ++ items is ++ "</" ++ tag ++ ">\n"
+    where
+        tag = case t of Itemize -> "ul"; Enumerate -> "ol"
+        -- a list after an item is inside that item
+        items (LItem x : rest) =
+            let (nested, rest') = span isList rest
+            in  "<li>" ++ htmlText x ++ concat [ htmlList t' l | LList t' l <- nested ] ++ "</li>\n" ++ items rest'
+        items (LList t' l : rest) = "<li>" ++ htmlList t' l ++ "</li>\n" ++ items rest
+        items [] = ""
+        isList (LList _ _) = True
+        isList _           = False
+
+htmlDescription :: DescKind -> [([Inline], [Inline])] -> String
+htmlDescription k l = "<dl" ++ cls ++ ">\n"
+    ++ concat [ "<dt>" ++ wrap (htmlText dt) ++ "</dt>\n<dd>" ++ htmlText dd ++ "</dd>\n" | (dt, dd) <- l ]
+    ++ "</dl>\n"
+    where
+        cls = case k of Description -> ""; DescribeItems -> " class=\"items\""
+        wrap s = case k of Description -> s; DescribeItems -> "<strong>" ++ s ++ "</strong>"
+
+------------------------------------------------------------------------
+-- Verbatim blocks
+
+htmlVerbatim :: String -> String -> String
+htmlVerbatim name l = case name of
+    "math"     -> display
+    "equation" -> display
+    "$"        -> display
+    "error"    -> "<p class=\"error\">Exception: " ++ escape (unwords (lines l)) ++ "</p>\n"
+    "latex"    -> "<!-- LaTeX block left out -->\n"
+    "comment"  -> comment
+    "%"        -> comment
+    "table"    -> pre ""
+    _ | name `elem` ["ascii", "verbatim", "!"] -> pre ""
+      | not (null name), all isAlphaNum name -> pre (" class=\"language-" ++ name ++ "\"")
+      | otherwise -> pre ""
+    where
+        pre cls = "<pre><code" ++ cls ++ ">" ++ escape l ++ "</code></pre>\n"
+        display = "<div class=\"math\">\\[" ++ escape (safeTeX l) ++ "\\]</div>\n"
+        comment = "<!--" ++ concatMap (\c -> if c == '-' then "- " else [c]) (concat (map (\x -> ' ' : x) (lines l))) ++ " -->\n"
+
+------------------------------------------------------------------------
+-- Tables
+
+htmlTable :: Table -> String
+htmlTable (_, []) = ""
+htmlTable (opt, rows) = "<table" ++ cls ++ ">\n" ++ caps ++ concatMap row body ++ "</table>\n"
+    where
+        -- a rule above the first row is a border of the table
+        top = case rows of
+            ((t, []) : _) | t /= NoBorder -> Just t
+            _ -> Nothing
+        cls = case top of
+            Just SingleBorder -> " class=\"top1\""
+            Just DoubleBorder -> " class=\"top2\""
+            _ -> ""
+        body = [ r | r@(_, cs) <- rows, not (null cs) ]
+        caps = maybe "" (\c -> "<caption>" ++ htmlText (parseInline c) ++ "</caption>\n") (tableCaptionTop opt)
+            ++ maybe "" (\c -> "<caption class=\"bottom\">" ++ htmlText (parseInline c) ++ "</caption>\n") (tableCaptionBottom opt)
+        row (t, cs) = "<tr" ++ rowClass t ++ ">" ++ concatMap cell cs ++ "</tr>\n"
+        rowClass t = case t of
+            SingleBorder -> " class=\"b1\""
+            DoubleBorder -> " class=\"b2\""
+            NoBorder     -> ""
+        cell (Cell color align cspan rspan l r typ, c) =
+            "<" ++ tag ++ attrs ++ ">" ++ content ++ "</" ++ tag ++ ">"
+            where
+                tag = if typ == Head then "th" else "td"
+                attrs = (if cspan > 1 then " colspan=\"" ++ show cspan ++ "\"" else "")
+                     ++ (if rspan > 1 then " rowspan=\"" ++ show rspan ++ "\"" else "")
+                     ++ style
+                style = case concat [ s | Just s <- [bg, al, bl, br] ] of
+                    "" -> ""
+                    s  -> " style=\"" ++ s ++ "\""
+                bg = fmap (\x -> "background:" ++ x ++ ";") (color >>= \x -> lookup x colors)
+                al = fmap (\x -> "text-align:" ++ x ++ ";") (align >>= \x -> lookup x [('l', "left"), ('r', "right"), ('c', "center")])
+                bl = if l then Just "border-left:1px solid;" else Nothing
+                br = if r then Just "border-right:1px solid;" else Nothing
+                content = case typ of
+                    P.Verb -> "<code>" ++ escape c ++ "</code>"
+                    P.Math -> "\\(" ++ escape (safeTeX c) ++ "\\)"
+                    _    -> htmlText (parseInline c)
+        colors = [ ("red", "#f8c8c8"), ("yellow", "#f8f0b0"), ("blue", "#c8d8f8")
+                 , ("green", "#c8f0c8"), ("gray", "#e0e0e0") ]
+
+------------------------------------------------------------------------
+-- Commands
+
+htmlCommand :: Config -> String -> [String] -> (Config, String)
+htmlCommand opt c args = case c of
+    "image" -> case args of
+        (x : _) -> (opt, "<img src=\"" ++ escape (safeUrl x) ++ "\" alt=\"\"" ++ imgStyle ++ ">\n")
+        []      -> (opt, "")
+    "figure" -> (opt { oFigure = True }, when' (oFigure opt) "</figure>\n" ++ "<figure>\n")
+    "endfigure"
+        | oFigure opt -> (opt { oFigure = False }, "</figure>\n")
+        | otherwise   -> (opt, "")
+    "caption"
+        | oFigure opt -> (opt, "<figcaption>" ++ htmlText (parseInline (unwords args)) ++ "</figcaption>\n")
+        | otherwise   -> (opt, "")
+    "columns" -> case args of
+        (n : _) | all isDigit n, not (null n), read n >= (1 :: Int) ->
+            (opt { oColumns = read n },
+             when' (oColumns opt > 0) "</div>\n" ++ "<div class=\"columns\" style=\"column-count:" ++ n ++ "\">\n")
+        _ -> (opt, "")
+    _ | c `elem` ["endcolumns", "reset"] ->
+            if oColumns opt > 0 then (opt { oColumns = 0 }, "</div>\n") else (opt, "")
+      | c == "colbreak" -> (opt, when' (oColumns opt > 0) "<div class=\"colbreak\"></div>\n")
+      | c `elem` ["pagebreak", "newpage", "clearpage"] -> (opt, "<div class=\"pagebreak\"></div>\n")
+      | c == "label", (x : _) <- args -> (opt, "<a id=\"" ++ escape x ++ "\"></a>\n")
+      | c `elem` knownCommands -> (opt, "")
+      -- the other commands only change the configuration; their TeX is dropped
+      | Just cmd <- lookup c specialCommands -> (fst (cmdRun cmd opt args), "")
+      | c `elem` map fst knownLengths -> (opt, "")
+      | otherwise -> (opt, "<p class=\"error\">Unknown Command: " ++ escape c ++ "</p>\n")
+    where
+        imgStyle = case concat [ s | Just s <- [dim "width" (oImageWidth opt), dim "height" (oImageHeight opt)] ] of
+            "" -> ""
+            s  -> " style=\"" ++ s ++ "\""
+        dim name v = v >>= \x -> if cssLength x then Just (name ++ ":" ++ x ++ ";") else Nothing
+
+-- | A number with a unit that CSS knows.
+cssLength :: String -> Bool
+cssLength s = not (null num) && any (`isSuffixOf'` unit) units && length unit <= 3
+    where
+        (num, unit) = span (\ch -> isDigit ch || ch == '.') s
+        units = ["cm", "mm", "in", "pt", "pc", "em", "ex", "px", "%"]
+        isSuffixOf' a b = a == b
+
+------------------------------------------------------------------------
+-- Text
+
+-- | An inline text as HTML.
+htmlText :: [Inline] -> String
+htmlText = concatMap node
+    where
+        node (Text s)   = escape (map nl s)
+        node (Tex s)    = texSymbol s
+        node (Math m _) = "\\(" ++ escape (safeTeX m) ++ "\\)"
+        node (Emph is _)      = "<em>" ++ htmlText is ++ "</em>"
+        node (Bold is _)      = "<strong>" ++ htmlText is ++ "</strong>"
+        node (SmallCaps is _) = "<span class=\"sc\">" ++ htmlText is ++ "</span>"
+        node (Underline is _) = "<u>" ++ htmlText is ++ "</u>"
+        node (Verb _ m _)     = "<code>" ++ escape (map nl m) ++ "</code>"
+        node (Footnote is _)  = "<span class=\"footnote\">" ++ htmlText is ++ "</span>"
+        node (FootnoteLink u t _) = "<span class=\"footnote\">" ++ link u (Just (code u)) ++ maybe "" ((" \8211 " ++) . htmlText) t ++ "</span>"
+        node (Link u t _)     = link u (fmap htmlText t)
+        node (LinkCode u t _) = link u (Just (code u ++ maybe "" ((" \8211 " ++) . htmlText) t))
+        node (Ref l)     = "<a href=\"#" ++ escape l ++ "\">" ++ escape l ++ "</a>"
+        node (PageRef l) = "<a href=\"#" ++ escape l ++ "\">" ++ escape l ++ "</a>"
+
+        nl c = if c == '\n' then ' ' else c
+        code u = "<code>" ++ escape u ++ "</code>"
+        link u body = "<a href=\"" ++ escape (safeUrl u) ++ "\">" ++ fromMaybe (escape u) body ++ "</a>"
+
+-- | A TeX symbol that the inline parser made, as HTML.
+texSymbol :: String -> String
+texSymbol s
+    | Just r <- stripPrefix "\\ensuremath{" s, Just inner <- stripSuffix "}" r =
+        case stripPrefix "\\" inner of
+            Just name | Just ch <- lookup name symbols -> ch
+            _ -> "\\(" ++ escape inner ++ "\\)"
+    | Just r <- stripPrefix "\\text{\\" s, Just name <- stripSuffix "}" r =
+        fromMaybe "" (lookup name textSymbols)
+    | otherwise = case s of
+        "~"                     -> "&nbsp;"
+        "\\newline "            -> "<br>\n"
+        "\\\\ "                 -> "<br>\n"
+        "\\$"                   -> "$"
+        "\\_"                   -> "_"
+        "\\textbackslash{}"     -> "\\"
+        "\\textbackslash{}\\textless{}" -> "\\&lt;"
+        "\\textbackslash{}("    -> "\\("
+        -- page numbers have no meaning on a web page
+        _ | "\\pageref{" `isPrefixOf` s || "\\the" `isPrefixOf` s -> ""
+        _                       -> escape s
+    where stripSuffix suf str = if suf `isSuffixOf` str then Just (take (length str - length suf) str) else Nothing
+
+-- | The symbols written as @\\text{\\name}@.
+textSymbols :: [(String, String)]
+textSymbols =
+    [ ("copyright", "\169"), ("ae", "\230"), ("AE", "\198"), ("oe", "\339"), ("OE", "\338")
+    , ("P", "\182"), ("S", "\167"), ("aa", "\229"), ("AA", "\197"), ("ss", "\223")
+    , ("dag", "\8224"), ("ddag", "\8225"), ("pounds", "\163"), ("textbullet", "\8226")
+    , ("textbackslash", "\\"), ("TeX", "TeX"), ("LaTeX", "LaTeX"), ("LaTeXe", "LaTeX2e")
+    , ("today", "") ]
+
+symbols :: [(String, String)]
+symbols =
+    [ ("alpha", "\945"), ("beta", "\946"), ("gamma", "\947"), ("delta", "\948"), ("epsilon", "\949")
+    , ("zeta", "\950"), ("eta", "\951"), ("theta", "\952"), ("iota", "\953"), ("kappa", "\954")
+    , ("lambda", "\955"), ("mu", "\956"), ("nu", "\957"), ("xi", "\958"), ("omicron", "\959")
+    , ("pi", "\960"), ("rho", "\961"), ("sigma", "\963"), ("tau", "\964"), ("upsilon", "\965")
+    , ("phi", "\966"), ("chi", "\967"), ("psi", "\968"), ("omega", "\969")
+    , ("Gamma", "\915"), ("Delta", "\916"), ("Theta", "\920"), ("Lambda", "\923"), ("Xi", "\926")
+    , ("Pi", "\928"), ("Sigma", "\931"), ("Upsilon", "\933"), ("Phi", "\934"), ("Psi", "\936")
+    , ("Omega", "\937"), ("aleph", "\8501")
+    , ("leq", "\8804"), ("geq", "\8805"), ("neq", "\8800"), ("equiv", "\8801"), ("approx", "\8776")
+    , ("infty", "\8734"), ("dots", "\8230"), ("cdots", "\8943"), ("vdots", "\8942")
+    , ("leftarrow", "\8592"), ("rightarrow", "\8594"), ("leftrightarrow", "\8596")
+    , ("Leftarrow", "\8656"), ("Rightarrow", "\8658"), ("Leftrightarrow", "\8660")
+    , ("longrightarrow", "\10230"), ("longleftarrow", "\10229"), ("longleftrightarrow", "\10231")
+    , ("Longrightarrow", "\10233"), ("Longleftarrow", "\10232"), ("Longleftrightarrow", "\10234")
+    , ("mapsto", "\8614"), ("longmapsto", "\10236"), ("leadsto", "\8669")
+    , ("nrightarrow", "\8603"), ("nleftarrow", "\8602"), ("nleftrightarrow", "\8622")
+    , ("nRightarrow", "\8655"), ("nLeftarrow", "\8653"), ("nLeftrightarrow", "\8654")
+    , ("oplus", "\8853"), ("ominus", "\8854"), ("odot", "\8857"), ("otimes", "\8855"), ("oslash", "\8856")
+    , ("bot", "\8869"), ("top", "\8868"), ("models", "\8872")
+    , ("in", "\8712"), ("notin", "\8713"), ("subset", "\8834"), ("supset", "\8835")
+    , ("subseteq", "\8838"), ("supseteq", "\8839"), ("cap", "\8745"), ("cup", "\8746")
+    , ("wedge", "\8743"), ("vee", "\8744"), ("neg", "\172"), ("forall", "\8704"), ("exists", "\8707")
+    , ("emptyset", "\8709"), ("partial", "\8706"), ("nabla", "\8711"), ("sum", "\8721")
+    , ("prod", "\8719"), ("int", "\8747"), ("surd", "\8730"), ("ll", "\8810"), ("gg", "\8811")
+    , ("bullet", "\8226"), ("circ", "\8728"), ("parallel", "\8741"), ("sim", "\8764")
+    , ("clubsuit", "\9827"), ("heartsuit", "\9829"), ("spadesuit", "\9824"), ("diamondsuit", "\9830")
+    ]
+
+-- | The text with the characters that HTML treats specially replaced.
+escape :: String -> String
+escape = concatMap f
+    where
+        f '&'  = "&amp;"
+        f '<'  = "&lt;"
+        f '>'  = "&gt;"
+        f '"'  = "&quot;"
+        f '\'' = "&#39;"
+        f c    = [c]
+
+-- | A url that is safe to put into a link: relative, or with a harmless
+-- scheme.  Anything else (@javascript:@, @data:@) becomes @#@.
+safeUrl :: String -> String
+safeUrl u
+    | not (null scheme), ':' `elem` before = if map lower scheme `elem` ["http", "https", "mailto", "ftp"] then u else "#"
+    | otherwise = u
+    where
+        before = takeWhile (`notElem` "/?#") u
+        scheme = takeWhile (/= ':') before
+        lower c = if c >= 'A' && c <= 'Z' then toEnum (fromEnum c + 32) else c
+
+defaultStyle :: String
+defaultStyle = unlines
+    [ "body { max-width: 46em; margin: 2em auto; padding: 0 1em; font-family: serif; line-height: 1.5; }"
+    , "header { text-align: center; margin-bottom: 2em; }"
+    , "h1.title { margin-bottom: 0.2em; }"
+    , ".authors, .date { margin: 0.2em 0; }"
+    , ".abstract { margin: 1em 3em; font-size: 0.95em; }"
+    , "pre { background: #f4f4f4; padding: 0.6em 0.8em; overflow-x: auto; }"
+    , "code { font-family: monospace; }"
+    , "table { border-collapse: collapse; margin: 1em auto; }"
+    , "td, th { padding: 0.2em 0.6em; }"
+    , "caption { margin-bottom: 0.4em; } caption.bottom { caption-side: bottom; }"
+    , "tr.b1 > * { border-bottom: 1px solid; } tr.b2 > * { border-bottom: 3px double; }"
+    , "table.top1 { border-top: 1px solid; } table.top2 { border-top: 3px double; }"
+    , ".sc { font-variant: small-caps; }"
+    , ".footnote { font-size: 0.85em; } .footnote::before { content: \" (\"; } .footnote::after { content: \")\"; }"
+    , "ul.advise { list-style: none; padding-left: 1.5em; font-family: sans-serif; font-size: 0.95em; }"
+    , "ul.advise li::before { content: \"\\2192  \"; margin-left: -1.5em; }"
+    , "dl.items dt { float: none; }"
+    , ".arrow .sym { font-weight: bold; margin-right: 0.3em; }"
+    , ".error { color: #b00020; }"
+    , "figure { text-align: center; margin: 1em 0; } img { max-width: 100%; }"
+    , ".colbreak { break-after: column; }"
+    , ".pagebreak { break-after: page; }"
+    , ".math { overflow-x: auto; }"
+    ]
+
+-- | The text of some HTML, without its tags.
+stripTags :: String -> String
+stripTags ('<' : r) = stripTags (drop 1 (dropWhile (/= '>') r))
+stripTags (c : r)   = c : stripTags r
+stripTags []        = []

@@ -19,6 +19,10 @@ What's new in v0.4.0
 
     Graphviz diagrams are now rendered as JPEG.
 
+  * Native HTML output (experimental): `--type=html5` writes one HTML5 file
+    without a TeX run. Math is shown with MathJax (loaded from a CDN, only
+    for documents with math). TeX-only parts (`@preamble`, lengths, `.latex`
+    blocks, page styles) are left out. Images are linked, not embedded.
   * HTML output. Use `--type=html`; the document is built with
     `lwarp` and `latexmk`. New directives control the HTML:
 
@@ -146,7 +150,7 @@ you when you ask it for help (`--help` or `-h`):
       -p        --print             Print processed tex to stdout.
       -c        --crop              Crops the document so that no margins are left.
       -f        --force             Forces the creation of output files.
-      -t , -T   --type=             Specify type of output (pdf, png, tex, html)
+      -t , -T   --type=             Specify type of output (pdf, png, tex, html, html5)
       -x        --pdflatex=         Path to `pdflatex' executable
       -k        --pdfcrop=          Path to `pdfcrop'
       -z        --graphviz=         Path to `dot' (graphviz)

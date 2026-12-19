@@ -9,7 +9,7 @@
 -- backend is "Simplex.Backend.LaTeX".
 module Simplex.Backend (
         Backend (..), Heading (..), Arrow (..), DescKind (..), ListItem (..),
-        renderDocument
+        renderDocument, blockTexts
     ) where
 
 import Simplex.Parser
@@ -121,3 +121,21 @@ renderBlock be opt block = case block of
         pairs l = [ (parseInline a, parseInline b) | (a, b) <- l ]
         listItem (Item x)     = LItem (parseInline x)
         listItem (Items t is) = LList t (map listItem is)
+
+-- | The texts of a block that have inline markup.
+blockTexts :: Block -> [String]
+blockTexts b = case b of
+    BParagraph s     -> [s]
+    BSection s       -> [s]
+    BSubsection s    -> [s]
+    BSubsubsection s -> [s]
+    BChapter s       -> [s]
+    BPart s          -> [s]
+    BAdvise l        -> l
+    BItems is        -> items is
+    BDescription l   -> concat [ [a, c] | (a, c) <- l ]
+    BDescribeItems l -> concat [ [a, c] | (a, c) <- l ]
+    _                -> []
+    where
+        items (Item x)    = [x]
+        items (Items _ l) = concatMap items l

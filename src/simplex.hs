@@ -10,6 +10,8 @@ import Simplex.CmdLineOpts
 import Simplex.Parser
 import Simplex.Specials
 import Simplex.ToTeX
+import Simplex.Backend (renderDocument)
+import Simplex.Backend.HTML (htmlBackend)
 import Simplex.Util
 
 import Text.Printf
@@ -159,7 +161,7 @@ build opts file = do
         say x   = putStr x >> hFlush stdout
         say' x  = unless (optPrint opts) (say x)
         -- the output is only written for a dry run if it is TeX or HTML
-        writesOutput = optType opts `elem` [TeX, HTML] || not (optDryRun opts)
+        writesOutput = optType opts `elem` [TeX, HTML, HTML5] || not (optDryRun opts)
 
     say' $ "Processing " ++ file
 
@@ -177,7 +179,7 @@ build opts file = do
                      then return (newSpec, parsed)
                      else processSpecials opts newSpec parsed
 
-    let tex = toTeX cfg doc
+    let tex = if optType opts == HTML5 then renderDocument htmlBackend cfg doc else toTeX cfg doc
         -- the specials replace each block by exactly one block, so the
         -- positions of the parsed document still line up
         where' i = maybe file showPos (lookup i (zip [0 :: Int ..] positions))
@@ -190,7 +192,11 @@ build opts file = do
     mapM_ (hPutStrLn stderr) ws
     say' "."
 
-    when writesOutput $ do
+    when (writesOutput && optType opts == HTML5) $ do
+        io [] $ withFile (base ++ ".html") WriteMode $ \hOut -> hSetEncoding hOut utf8 >> hPutStr hOut tex
+        say' "."
+
+    when (writesOutput && optType opts /= HTML5) $ do
         io [] $ writeFile (base ++ ".tex") tex
         say' "."
 

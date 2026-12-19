@@ -147,7 +147,18 @@ Keep the leniency described above; each step is checked against the golden tests
 - [ ] Experimental Typst backend for a core subset. Raw TeX math and
       `.latex` / `@preamble` blocks stay LaTeX-only. Depends on the item above
       and on the inline parser.
-- [ ] A native HTML backend instead of `lwarp`, which proved fragile.
+- [ ] A native HTML backend instead of `lwarp`, which proved fragile. Started:
+      `--type=html5` (`Simplex.Backend.HTML`) writes one HTML5 file: headings,
+      paragraphs, lists, descriptions, tables, verbatim and listing blocks,
+      images, figures, columns, links, footnotes (inline, in parentheses),
+      symbols as Unicode, math through MathJax (CDN, only when needed), a
+      default stylesheet and `@css`. Not done: a table of contents and
+      section numbers, footnotes as notes at the end, cross-reference
+      numbers (`\<label>` shows the label), splitting into several files
+      (`@filedepth`), letter documents, an offline math option (KaTeX or
+      MathML), copying or embedding the images, and checking the output with
+      a browser (only well-formedness was checked here). When it is complete,
+      `--type=html` can switch to it and lwarp can go.
 
 ## 6. Build, CI and distribution
 

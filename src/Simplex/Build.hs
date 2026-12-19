@@ -38,6 +38,7 @@ pdfOpts = ["-interaction=nonstopmode", "-file-line-error"]
 latexSteps :: Opts -> Bool -> FilePath -> [Step]
 latexSteps opts cjk base = case optType opts of
     TeX  -> []
+    HTML5 -> []
     HTML -> [ Step (siblingTool "latexmk" pdflatex) ["-pdf", mkOpt, tex] True
             , Step (siblingTool "lwarpmk" pdflatex) ["html1"] True ]
     _    -> Step latex (pdfOpts ++ [tex]) True

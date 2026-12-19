@@ -16,7 +16,10 @@ import sys
 
 MANUAL = "doc/Simplex.simplex"
 SRC = {n: open("src/Simplex/%s.hs" % n, encoding="utf-8").read()
-       for n in ("Config", "ToTeX", "Parser", "Specials")}
+       for n in ("Config", "Parser", "Specials")}
+# the warnings and checks are in ToTeX, the LaTeX writer in Backend/LaTeX
+SRC["ToTeX"] = (open("src/Simplex/ToTeX.hs", encoding="utf-8").read()
+                + open("src/Simplex/Backend/LaTeX.hs", encoding="utf-8").read())
 SRC["simplex"] = open("src/simplex.hs", encoding="utf-8").read()
 
 # (kind, name): why only one side has it
@@ -40,7 +43,7 @@ def section(src, start, end=None):
 
 def code_blocks():
     names = set()
-    lb = section(SRC["ToTeX"], "listingBlocks =", "toTeX cfg doc")
+    lb = section(SRC["ToTeX"], "listingBlocks =", "-- | The preamble and the start")
     names |= set(re.findall(r'\(\s*"([^"]+)"\s*,', lb))
     vn = section(SRC["ToTeX"], "verbatimNames =", "\n\n")
     for s in re.findall(r'\[("verbatim".*?)\]', vn, re.S):

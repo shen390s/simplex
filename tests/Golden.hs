@@ -28,6 +28,7 @@ import Simplex.ConfigData (Config (..), defaultConfig)
 import Simplex.EscapeTeX (escapeTeX, plainTeX, renderInline)
 import Simplex.Backend (Backend (..), renderDocument)
 import Simplex.Backend.LaTeX (latexBackend)
+import Simplex.Backend.HTML (htmlBackend, safeUrl)
 import Simplex.Parser (Block (..), Document (..), Pos (..), Token (..), directivesOf, lex, lexLocated, loadIncludesFrom, parse, parseLocated, showPos)
 import Simplex.Specials (Plan (..), newSpec, plan, processSpecials, rendererFor, stemFor)
 import Simplex.ToTeX (directiveProblems, toTeX, verbatimNames, warnings)
@@ -71,6 +72,16 @@ golden update src = do
                     >> return ok
 
 -- | Small direct checks that do not need a fixture file.
+-- | The HTML for a document.
+html :: String -> String
+html = renderDocument htmlBackend defaultConfig . parse . lex
+
+hasAll :: String -> [String] -> Bool
+hasAll s = all (`isInfixOf` s)
+
+notInfixOf :: String -> String -> Bool
+notInfixOf a b = not (a `isInfixOf` b)
+
 -- | The texts of the warnings for a document.
 warns :: String -> [String]
 warns = map snd . warnings . parse . lex
@@ -446,6 +457,36 @@ unitTests =
                                         , bHeading = \_ _ i -> "H(" ++ renderInline i ++ ")" }
                            defaultConfig (parse (lex "=   T *x*\n\n.   hi\n"))
             == "<H(T \\emph{x})P(hi)>")
+    , ("html: structure of a small document",
+            html "@title T & U\n\n=   Head *em*\n\n.   Text with a < b and \\#code#.\n\n*   one\n*   two\n"
+            `hasAll` [ "<title>T &amp; U</title>", "<h2>Head <em>em</em></h2>"
+                     , "<p>Text with a &lt; b and <code>code</code>.</p>"
+                     , "<ul>\n<li>one</li>\n<li>two</li>\n</ul>" ])
+    , ("html: text and attributes are escaped",
+            "<script>" `notInfixOf` html ".   <script>alert(1)</script> \\[javascript:alert(1) x]\n"
+            && "href=\"#\"" `isInfixOf` html ".   \\[javascript:alert(1) x]\n")
+    , ("html: urls keep http and relative links only",
+            map safeUrl ["http://a.b/c", "mailto:x@y", "a/b.html", "JavaScript:x", "data:text/html,x", "#sec"]
+            == ["http://a.b/c", "mailto:x@y", "a/b.html", "#", "#", "#sec"])
+    , ("html: MathJax is loaded only for documents with math",
+            not ("MathJax" `isInfixOf` html ".   plain \\alpha and \\infty\n")
+            && "MathJax" `isInfixOf` html ".   a $x^2$ b\n"
+            && "MathJax" `isInfixOf` html ".math\n    x = 1\n")
+    , ("html: symbols become characters",
+            "\945\8734" `isInfixOf` html ".   \\alpha \\infty\n")
+    , ("html: nested lists, descriptions and tables",
+            html "*   a\n**  b\n*   c\n" `hasAll` [ "<li>a<ul>\n<li>b</li>\n</ul>\n</li>", "<li>c</li>" ]
+            && html ":   term: explanation\n" `hasAll` [ "<dt>term</dt>", "<dd> explanation</dd>" ]
+            && html ">   a\n>   b\n" `hasAll` [ "<table>", "<td>a</td>", "<td>b</td>" ])
+    , ("html: figures, images and columns",
+            html "figure\nimage x.png\ncaption Hi\nendfigure\n"
+            `hasAll` [ "<figure>", "<img src=\"x.png\"", "<figcaption>Hi</figcaption>", "</figure>" ]
+            && html "columns 2\n\n.   a\n\nendcolumns\n" `hasAll` [ "column-count:2", "</div>" ])
+    , ("html: a document still open at the end is closed",
+            html "figure\n\n.   a\n" `hasAll` [ "</figure>\n</main>" ])
+    , ("html: LaTeX-only parts are left out",
+            not ("documentclass" `isInfixOf` html ".   a\n")
+            && "LaTeX block left out" `isInfixOf` html ".latex\n    \\foo\n")
     , ("a bare paragraph starts on its first line",
             snd (parseLocated (lexLocated "f" "    one\n    two\n\n    three\n"))
             == [Pos "f" 1, Pos "f" 4])

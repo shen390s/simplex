@@ -35,6 +35,8 @@ import Simplex.Parser
 import Simplex.Specials (processSpecials, newSpec)
 import Simplex.Table (mkAsciiTable, mkTable)
 import Simplex.ToTeX (directiveProblems, toTeX, warnings)
+import Simplex.Backend (renderDocument)
+import Simplex.Backend.HTML (htmlBackend)
 
 -- generator ------------------------------------------------------------
 
@@ -118,7 +120,8 @@ pipeline :: Config -> String -> Int
 pipeline cfg s =
     let doc = parse (lex s)
         out = toTeX cfg doc
-    in length out + length (show (warnings doc))
+        html = renderDocument htmlBackend cfg doc
+    in length out + length html + length (show (warnings doc))
        + length (show (directiveProblems (directivesOf (lexLocated "" s))))
 
 data Verdict = Fine | Threw String | Hung

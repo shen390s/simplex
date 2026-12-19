@@ -8,7 +8,7 @@
 -- text, like an unclosed group in TeX.  The tree records that, so that it
 -- can be reported ('inlineProblems').
 module Simplex.Inline (
-        Inline(..), parseInline, inlineProblems
+        Inline(..), parseInline, inlineProblems, flatten
     ) where
 
 import Simplex.Symbols
@@ -178,3 +178,18 @@ inlineProblems = concatMap node
         unclosed True _ _  = []
         unclosed False m w = [open m w]
         open m w = "`" ++ m ++ "' is not closed; the rest of the text " ++ w
+
+-- | All the nodes of a text, the ones inside markers too.
+flatten :: [Inline] -> [Inline]
+flatten = concatMap node
+    where
+        node n = n : case n of
+            Emph is _          -> flatten is
+            Bold is _          -> flatten is
+            SmallCaps is _     -> flatten is
+            Underline is _     -> flatten is
+            Footnote is _      -> flatten is
+            FootnoteLink _ t _ -> maybe [] flatten t
+            Link _ t _         -> maybe [] flatten t
+            LinkCode _ t _     -> maybe [] flatten t
+            _                  -> []

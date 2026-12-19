@@ -43,6 +43,9 @@
 
 ### Added
 
+* Experimental native HTML output: `--type=html5` writes a single HTML5 file
+  without running TeX. The `html` type (lwarp) is unchanged.
+
 * Warnings for inline markers that are not closed (`*`, `**`, `_`, `//`, `$`,
   `\#`, `\^`, `\[`, `\{`): the rest of the text is affected, as before, but
   it is now said. The manual had two such spans; fixed.
