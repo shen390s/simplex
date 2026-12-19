@@ -97,76 +97,86 @@ parse :: [Token] -> Document
 parse = fst . parseLocated . map (\t -> (Pos "" 0, t))
 
 -- | Like 'parse', and also tells where each block starts: the position list
--- has one entry per block of the document.  The positions are computed on
--- demand, so asking for none of them costs nothing.
+-- has one entry per block of the document.
 parseLocated :: [Located] -> (Document, [Pos])
-parseLocated located = (Document (map snd blocks) props, map position blocks)
+parseLocated located = (Document (map snd blocks) props, map fst blocks)
     where
-        tokens = map snd located
-        total  = length tokens
-        PDoc reversed props _ = parse' (PDoc [] [] total) tokens
+        PDoc reversed props = parse' (PDoc [] []) located
         blocks = reverse reversed
-        -- @n@ is how many tokens were left when the block began
-        position (n, _) = fst (located !! (total - n))
 
--- | The parser state: the blocks so far (latest first, each with the number
--- of tokens that were left before it), the directives, and the number of
--- tokens left now.
-data PDoc = PDoc [(Int, Block)] [(String, String)] Int
+-- | The parser state: the blocks so far (latest first, each with the
+-- position where it began) and the directives.
+data PDoc = PDoc [(Pos, Block)] [(String, String)]
 
-parse' :: PDoc -> [Token] -> PDoc
+-- | Blocks made of one control symbol and one block of text, by control
+-- symbol.  Anything else with a text block is an unknown block ('BAny').
+simpleBlocks :: [(String, String -> Block)]
+simpleBlocks =
+    [ (".",   BParagraph)
+    , ("=",   BSection)
+    , ("==",  BSubsection)
+    , ("===", BSubsubsection)
+    , ("!!",  BChapter)
+    , ("!!!", BPart)
+    , (":=",  mkDefine)
+    , (":-",  mkRemark)
+    ]
 
-parse' (PDoc blocks prop _) _s@(TControl ('@':cs) : TBlock b : xs)
-    = parse' (PDoc blocks ((cs, b):prop) (length xs)) xs
+-- | Blocks made of a run of the same control symbol (consecutive items).
+runBlocks :: [(String, [String] -> Block)]
+runBlocks =
+    [ (":",  BDescription . map parseItem)
+    , ("::", BDescribeItems . map parseItem)
+    , ("->", BAdvise)
+    ]
 
-parse' doc _s@(TCommand cmd args : xs)
-    = upd doc xs $ BCommand cmd args
+parse' :: PDoc -> [Located] -> PDoc
 
-parse' doc _s@(TControl ('.':cs@(_:_)) : xs)
-    =   let (b, bs) = break (not.isBlock) xs
+parse' (PDoc blocks prop) ((_, TControl ('@':cs)) : (_, TBlock b) : xs)
+    = parse' (PDoc blocks ((cs, b):prop)) xs
+
+parse' doc ((p, TCommand cmd args) : xs)
+    = upd doc p xs $ BCommand cmd args
+
+parse' doc ((p, TControl ('.':cs@(_:_))) : xs)
+    =   let (b, bs) = break (not . isBlock . snd) xs
             concat' = concat . intersperse "\n\n"
-        in  upd doc bs $ BVerbatim cs $ concat' [x | TBlock x <- b]
+        in  upd doc p bs $ BVerbatim cs $ concat' [x | (_, TBlock x) <- b]
 
-parse' doc s@(TControl _c@('>':_) : _xs)
-    =   let (t, r) = parseTable s in upd doc r $ BTable t
+parse' doc s@((p, TControl ('>':_)) : _)
+    =   let (t, r) = parseTable s in upd doc p r $ BTable t
 
 -- a line of four dashes is a horizontal rule
-parse' doc (TControl "----" : TBlock b : xs)
-    | all isSpace b = upd doc xs BLine
+parse' doc ((p, TControl "----") : (_, TBlock b) : xs)
+    | all isSpace b = upd doc p xs BLine
 
 -- a list item marker (*, **, +, ++, -, ...) starts a list
-parse' doc s@(TControl c : TBlock _ : _)
+parse' doc s@((p, TControl c) : (_, TBlock _) : _)
     | isJust (listMarker c)
-    = let (l, r) = parseItems s in upd doc r $ BItems l
+    = let (l, r) = parseItems s in upd doc p r $ BItems l
 
-parse' doc s@(TControl c : TBlock b : xs)
-    =   case c of
-            "."   -> upd doc xs $ BParagraph b
-            "="   -> upd doc xs $ BSection b
-            "=="  -> upd doc xs $ BSubsection b
-            "===" -> upd doc xs $ BSubsubsection b
+parse' doc s@((p, TControl c) : (_, TBlock b) : xs)
+    | Just mk <- lookup c simpleBlocks = upd doc p xs (mk b)
+    | Just mk <- lookup c runBlocks
+    = let (bs, r) = takeRun c s in upd doc p r (mk bs)
+    | otherwise = upd doc p xs $ BAny c b
 
-            "!!"  -> upd doc xs $ BChapter b
-            "!!!" -> upd doc xs $ BPart b
-
-            ":="  -> upd doc xs $ mkDefine b
-            ":-"  -> upd doc xs $ mkRemark b
-
-            ":"   -> let (l, r) = parseDescription s in upd doc r $ BDescription l
-            "::"  -> let (l, r) = parseDescribeItems s in upd doc r $ BDescribeItems l
-            "->"  -> let (l, r) = parseAdvise s in upd doc r $ BAdvise l
-
-            _ -> upd doc xs $ BAny c b
-
-parse' doc (TBlock b : xs)
-    = upd doc xs $ BParagraph b
+parse' doc ((p, TBlock b) : xs)
+    = upd doc p xs $ BParagraph b
 
 -- a control token without a following block
-parse' doc (TControl c : xs)
-    = upd doc xs $ BAny c ""
+parse' doc ((p, TControl c) : xs)
+    = upd doc p xs $ BAny c ""
 
 parse' doc []
     = doc
+
+-- | The texts of a run of blocks that start with the same control symbol,
+-- and the tokens after the run.
+takeRun :: String -> [Located] -> ([String], [Located])
+takeRun c ((_, TControl c') : (_, TBlock b) : xs)
+    | c == c' = let (l, r) = takeRun c xs in (b : l, r)
+takeRun _ xs = ([], xs)
 
 mkDefine :: String -> Block
 mkDefine xs
@@ -187,26 +197,8 @@ splitHead (x:xs) = (x:x', xs')
     where (x', xs') = splitHead xs
 
 
-upd :: PDoc -> [Token] -> Block -> PDoc
-upd (PDoc blocks prop before) xs block = parse' (PDoc ((before, block):blocks) prop (length xs)) xs
-
-parseAdvise :: [Token] -> ([String], [Token])
-parseAdvise (TControl "->" : TBlock b : xs)
-  = let (l, r) = parseAdvise xs
-    in  (b:l, r)
-parseAdvise xs = ([], xs)
-
-parseDescription :: [Token] -> ([(String, String)], [Token])
-parseDescription (TControl ":" : TBlock b : xs)
-  = let (l, r) = parseDescription xs
-    in  ((parseItem b):l, r)
-parseDescription xs = ([], xs)
-
-parseDescribeItems :: [Token] -> ([(String, String)], [Token])
-parseDescribeItems (TControl "::" : TBlock b : xs)
-  = let (l, r) = parseDescribeItems xs
-    in  ((parseItem b):l, r)
-parseDescribeItems xs = ([], xs)
+upd :: PDoc -> Pos -> [Located] -> Block -> PDoc
+upd (PDoc blocks prop) p xs block = parse' (PDoc ((p, block):blocks) prop) xs
 
 -- | A line of four dashes and nothing else is a horizontal rule, not an item.
 isRule :: String -> String -> Bool
@@ -227,11 +219,11 @@ listMarker _ = Nothing
 -- one level deeper than the item before it (deeper jumps are clamped, so no
 -- empty list is made).  A different kind of item at the first level ends the
 -- list; at a deeper level it starts a new list of that kind.
-parseItems :: [Token] -> (Items, [Token])
+parseItems :: [Located] -> (Items, [Located])
 parseItems = go []
     where
         -- the open lists, innermost first, with their items in reverse
-        go stack toks@(TControl c : TBlock b : rest)
+        go stack toks@((_, TControl c) : (_, TBlock b) : rest)
             | Just (t, d) <- listMarker c, not (isRule c b) = item stack toks t d b rest
         go stack toks = (finish stack, toks)
 
@@ -265,34 +257,34 @@ parseItem i
     | otherwise = (w, r)
         where (w, r) = splitHead i
 
-parseTable :: [Token] -> (Table, [Token])
+parseTable :: [Located] -> (Table, [Located])
 -- ^ parses Tokens as a Table, returns the Table and the remaining Tokens.
 parseTable = parseTable' (newTableOpt, [(NoBorder, [])])
 
-parseTable' :: Table -> [Token] -> (Table, [Token])
+parseTable' :: Table -> [Located] -> (Table, [Located])
 
-parseTable' (opt, rows) (TControl ">@" : TBlock b : xs)
+parseTable' (opt, rows) ((_, TControl ">@") : (_, TBlock b) : xs)
   = parseTable' (opt { tableDef = b }, rows) xs
 
-parseTable' (opt, rows) (TControl ">X" : TBlock b : xs)
+parseTable' (opt, rows) ((_, TControl ">X") : (_, TBlock b) : xs)
   = parseTable' (opt { tableDef = b, tableX = True }, rows) xs
 
-parseTable' (opt, rows) (TControl ">^" : TBlock b : xs)
+parseTable' (opt, rows) ((_, TControl ">^") : (_, TBlock b) : xs)
   = parseTable' (opt { tableCaptionTop = Just b }, rows) xs
 
-parseTable' (opt, rows) (TControl ">_" : TBlock b : xs)
+parseTable' (opt, rows) ((_, TControl ">_") : (_, TBlock b) : xs)
   = parseTable' (opt { tableCaptionBottom = Just b }, rows) xs
 
-parseTable' (opt, _rows@((_t,r):rs)) (TControl ">-" : TBlock _b : xs)
+parseTable' (opt, _rows@((_t,r):rs)) ((_, TControl ">-") : (_, TBlock _b) : xs)
   = parseTable' (opt, ((NoBorder, []) : (SingleBorder, r) : rs)) xs
 
-parseTable' (opt, _rows@((_t,r):rs)) (TControl ">=" : TBlock _b : xs)
+parseTable' (opt, _rows@((_t,r):rs)) ((_, TControl ">=") : (_, TBlock _b) : xs)
   = parseTable' (opt, ((NoBorder, []) : (DoubleBorder, r) : rs)) xs
 
-parseTable' (opt, _rows@((_t,r):rs)) (TControl ">+" : TBlock _b : xs)
+parseTable' (opt, _rows@((_t,r):rs)) ((_, TControl ">+") : (_, TBlock _b) : xs)
   = parseTable' (opt, ((NoBorder, []) : (NoBorder, r) : rs)) xs
 
-parseTable' (opt, _rows@((t,r):rs)) (TControl ('>':c) : TBlock b : xs)
+parseTable' (opt, _rows@((t,r):rs)) ((_, TControl ('>':c)) : (_, TBlock b) : xs)
   = parseTable' (opt, ((t, (parseCell c, b):r):rs)) xs
 
 parseTable' (opt, rows) xs
