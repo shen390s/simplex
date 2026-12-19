@@ -27,6 +27,7 @@ latexBackend = Backend {
         bHead         = latexHead,
         bFoot         = latexFoot,
         bHeading      = latexHeading,
+        bToc          = \_ _ -> "\\tableofcontents\n",
         bParagraph    = \s -> text s ++ "\n\n",
         bRule         = "\n\\hspace{\\fill}\\rule{0.8\\linewidth}{0.7pt}\\hspace{\\fill}\n\n",
         bArrow        = latexArrow,
@@ -371,8 +372,8 @@ latexFoot opt = concat (
             ("\\closing{" ++ escapeTeX' "}\n\\end{letter}\n" (oLetterClosing opt))
     : ["\\end{document}\n"])
 
-latexHeading :: Config -> Heading -> [Inline] -> String
-latexHeading opt h s = case h of
+latexHeading :: Config -> HeadingInfo -> [Inline] -> String
+latexHeading opt info s = case hLevel info of
     HSection -> when' (doNewPageOnTopLevelHeading opt) "\\newpage\n"
                 ++ "\\section" ++ when' (not $ doNumberSections opt) "*" ++ arg
     HSubsection -> "\\subsection" ++ when' (not $ doNumberSections opt) "*" ++ arg

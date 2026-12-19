@@ -28,6 +28,7 @@ htmlBackend = Backend {
         bHead         = htmlHead,
         bFoot         = htmlFoot,
         bHeading      = htmlHeading,
+        bToc          = htmlToc,
         bParagraph    = \s -> "<p>" ++ htmlText s ++ "</p>\n",
         bRule         = "<hr>\n",
         bArrow        = \a s -> "<p class=\"arrow\"><span class=\"sym\">" ++ arrowSymbol a ++ "</span> "
@@ -116,15 +117,49 @@ usesMath = any block
         node (Tex s)    = "\\(" `isInfixOf` texSymbol s
         node _          = False
 
-htmlHeading :: Config -> Heading -> [Inline] -> String
-htmlHeading _ h s = "<" ++ tag ++ cls ++ ">" ++ htmlText s ++ "</" ++ tag ++ ">\n"
+htmlHeading :: Config -> HeadingInfo -> [Inline] -> String
+htmlHeading _ info s = "<" ++ tag ++ " id=\"" ++ headingId info ++ "\"" ++ cls ++ ">"
+    ++ number info ++ htmlText s ++ "</" ++ tag ++ ">\n"
     where
-        (tag, cls) = case h of
+        (tag, cls) = case hLevel info of
             HPart          -> ("h1", " class=\"part\"")
             HChapter       -> ("h1", " class=\"chapter\"")
             HSection       -> ("h2", "")
             HSubsection    -> ("h3", "")
             HSubsubsection -> ("h4", "")
+
+-- | The anchor of a heading.
+headingId :: HeadingInfo -> String
+headingId info = "heading-" ++ show (hIndex info)
+
+-- | The section number in front of a heading, if sections are numbered.
+number :: HeadingInfo -> String
+number info
+    | null (hNumber info) = ""
+    | otherwise           = "<span class=\"num\">" ++ hNumber info ++ "</span> "
+
+-- | The table of contents: the headings as nested lists, as deep as
+-- @tocdepth allows (like LaTeX, 3 if it is not given: parts are -1, chapters
+-- 0, sections 1).
+htmlToc :: [(String, String)] -> [(HeadingInfo, [Inline])] -> String
+htmlToc props entries
+    | null shown = ""
+    | otherwise  = "<nav class=\"toc\">\n<h2>Contents</h2>\n" ++ list shown ++ "</nav>\n"
+    where
+        depth = fromMaybe 3 (lookup "tocdepth" props >>= readInt)
+        shown = [ (rank (hLevel i), "<a href=\"#" ++ headingId i ++ "\">" ++ number i ++ htmlText t ++ "</a>")
+                | (i, t) <- entries, rank (hLevel i) <= depth ]
+        rank h = case h of
+            HPart -> -1; HChapter -> 0; HSection -> 1; HSubsection -> 2; HSubsubsection -> 3 :: Int
+        list es = "<ol>\n" ++ items es ++ "</ol>\n"
+        -- the deeper headings after an entry are inside it
+        items [] = ""
+        items ((r, h) : rest) =
+            let (deeper, rest') = span ((> r) . fst) rest
+            in  "<li>" ++ h ++ (if null deeper then "" else "\n" ++ list deeper) ++ "</li>\n" ++ items rest'
+        readInt v = case reads v of
+            [(n, "")] -> Just n
+            _         -> Nothing
 
 ------------------------------------------------------------------------
 -- Lists
@@ -384,6 +419,9 @@ defaultStyle = unlines
     , "tr.b1 > * { border-bottom: 1px solid; } tr.b2 > * { border-bottom: 3px double; }"
     , "table.top1 { border-top: 1px solid; } table.top2 { border-top: 3px double; }"
     , ".sc { font-variant: small-caps; }"
+    , ".num { margin-right: 0.4em; }"
+    , "nav.toc { margin: 1.5em 0; } nav.toc ol { list-style: none; padding-left: 1.2em; } nav.toc > ol { padding-left: 0; }"
+    , "nav.toc a { text-decoration: none; }"
     , ".footnote { font-size: 0.85em; } .footnote::before { content: \" (\"; } .footnote::after { content: \")\"; }"
     , "ul.advise { list-style: none; padding-left: 1.5em; font-family: sans-serif; font-size: 0.95em; }"
     , "ul.advise li::before { content: \"\\2192  \"; margin-left: -1.5em; }"

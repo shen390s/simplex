@@ -152,8 +152,10 @@ Keep the leniency described above; each step is checked against the golden tests
       paragraphs, lists, descriptions, tables, verbatim and listing blocks,
       images, figures, columns, links, footnotes (inline, in parentheses),
       symbols as Unicode, math through MathJax (CDN, only when needed), a
-      default stylesheet and `@css`. Not done: a table of contents and
-      section numbers, footnotes as notes at the end, cross-reference
+      default stylesheet and `@css`. Table of contents (`tableofcontents`,
+      honours `@tocdepth`) and section numbers (as in LaTeX, numbered when
+      there is a table of contents; chapters prefix their sections).
+      Not done: footnotes as end notes, cross-reference
       numbers (`\<label>` shows the label), splitting into several files
       (`@filedepth`), letter documents, an offline math option (KaTeX or
       MathML), copying or embedding the images, and checking the output with

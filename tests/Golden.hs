@@ -459,7 +459,7 @@ unitTests =
             == "<H(T \\emph{x})P(hi)>")
     , ("html: structure of a small document",
             html "@title T & U\n\n=   Head *em*\n\n.   Text with a < b and \\#code#.\n\n*   one\n*   two\n"
-            `hasAll` [ "<title>T &amp; U</title>", "<h2>Head <em>em</em></h2>"
+            `hasAll` [ "<title>T &amp; U</title>", "<h2 id=\"heading-0\">Head <em>em</em></h2>"
                      , "<p>Text with a &lt; b and <code>code</code>.</p>"
                      , "<ul>\n<li>one</li>\n<li>two</li>\n</ul>" ])
     , ("html: text and attributes are escaped",
@@ -482,6 +482,21 @@ unitTests =
             html "figure\nimage x.png\ncaption Hi\nendfigure\n"
             `hasAll` [ "<figure>", "<img src=\"x.png\"", "<figcaption>Hi</figcaption>", "</figure>" ]
             && html "columns 2\n\n.   a\n\nendcolumns\n" `hasAll` [ "column-count:2", "</div>" ])
+    , ("html: table of contents and section numbers",
+            html "tableofcontents\n\n=   A\n\n==  B\n\n==  C\n\n=   D\n"
+            `hasAll` [ "<nav class=\"toc\">", "<a href=\"#heading-1\"><span class=\"num\">1</span> A</a>"
+                     , "<span class=\"num\">1.2</span> C</a>", "<span class=\"num\">2</span> D</a>"
+                     , "<h2 id=\"heading-1\"><span class=\"num\">1</span> A</h2>"
+                     , "<h3 id=\"heading-3\"><span class=\"num\">1.2</span> C</h3>" ]
+            && "<li><a href=\"#heading-1\"><span class=\"num\">1</span> A</a>\n<ol>" `isInfixOf` html "tableofcontents\n\n=   A\n\n==  B\n")
+    , ("html: no numbers and no contents without tableofcontents",
+            not ("class=\"num\"" `isInfixOf` html "=   A\n\n==  B\n") && not ("<nav" `isInfixOf` html "=   A\n"))
+    , ("html: chapters number their sections, tocdepth limits the contents",
+            "<span class=\"num\">2.1</span> S" `isInfixOf` html "tableofcontents\n\n!!  X\n\n!!  Y\n\n=   S\n"
+            && "href=\"#heading-1\"" `isInfixOf` html "@tocdepth 1\n\ntableofcontents\n\n=   A\n\n==  B\n"
+            && not ("href=\"#heading-2\"" `isInfixOf` html "@tocdepth 1\n\ntableofcontents\n\n=   A\n\n==  B\n"))
+    , ("latex: the table of contents stays a command",
+            "\\tableofcontents\n" `isInfixOf` translate "tableofcontents\n\n=   A\n")
     , ("html: a document still open at the end is closed",
             html "figure\n\n.   a\n" `hasAll` [ "</figure>\n</main>" ])
     , ("html: LaTeX-only parts are left out",

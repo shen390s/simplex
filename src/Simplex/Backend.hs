@@ -8,7 +8,7 @@
 -- calls the backend; it knows nothing about the output format.  The LaTeX
 -- backend is "Simplex.Backend.LaTeX".
 module Simplex.Backend (
-        Backend (..), Heading (..), Arrow (..), DescKind (..), ListItem (..),
+        Backend (..), Heading (..), HeadingInfo (..), Arrow (..), DescKind (..), ListItem (..),
         renderDocument, blockTexts
     ) where
 
@@ -19,10 +19,20 @@ import Simplex.Inline
 import Simplex.Table (mkAsciiTable)
 
 import Data.Char (isSpace)
+import Data.List (intercalate)
 
 -- | The levels of headings.
 data Heading = HPart | HChapter | HSection | HSubsection | HSubsubsection
     deriving (Eq, Show)
+
+-- | What a backend is told about a heading besides its level and text: its
+-- place among the blocks (a stable number for an anchor) and its section
+-- number (empty when sections are not numbered).
+data HeadingInfo = HeadingInfo {
+        hLevel  :: Heading,
+        hIndex  :: Int,
+        hNumber :: String
+    } deriving (Eq, Show)
 
 -- | The paragraphs that start with an arrow (@=>@, @<=>@, ...).
 data Arrow = Implies | NotImplies | ImpliedBy | NotImpliedBy | Equivalent | NotEquivalent
@@ -47,7 +57,10 @@ data Backend = Backend {
         bHead :: Config -> [Block] -> [(String, String)] -> String,
         -- | Everything after the last block, closing what is still open.
         bFoot :: Config -> String,
-        bHeading :: Config -> Heading -> [Inline] -> String,
+        bHeading :: Config -> HeadingInfo -> [Inline] -> String,
+        -- | The table of contents (the @tableofcontents command): the
+        -- directives and every heading of the document.
+        bToc :: [(String, String)] -> [(HeadingInfo, [Inline])] -> String,
         bParagraph :: [Inline] -> String,
         bRule :: String,
         bArrow :: Arrow -> [Inline] -> String,
@@ -70,20 +83,49 @@ data Backend = Backend {
 -- | Writes a document.
 renderDocument :: Backend -> Config -> Document -> String
 renderDocument be cfg doc@(Document blocks props) =
-    concat (bHead be cfg' blocks props : go cfg' blocks)
+    concat (bHead be cfg' blocks props : go cfg' (zip [0 ..] blocks))
     where
         cfg' = config cfg doc
-        go opt []       = [bFoot be opt]
-        go opt (b : bs) = let (opt', s) = renderBlock be opt b in s : go opt' bs
+        heads = headings (doNumberSections cfg') blocks
+        go opt []            = [bFoot be opt]
+        go opt ((i, b) : bs) = let (opt', s) = renderBlock be props heads opt i b in s : go opt' bs
+
+-- | The headings of a document, with the number of each: the chapter number
+-- if there are chapters, then the section, subsection and subsubsection
+-- numbers.  Parts are not numbered.
+headings :: Bool -> [Block] -> [(Int, (HeadingInfo, [Inline]))]
+headings numbered blocks = go (0, 0, 0, 0 :: Int) (zip [0 ..] blocks)
+    where
+        chapters = not (null [ () | BChapter _ <- blocks ])
+        go _ [] = []
+        go c ((i, b) : bs) = case level b of
+            Just (h, s) -> let (c', n) = count h c
+                           in  (i, (HeadingInfo h i (if numbered then n else ""), parseInline (dropWhile isSpace s))) : go c' bs
+            Nothing     -> go c bs
+        level b = case b of
+            BPart s          -> Just (HPart, s)
+            BChapter s       -> Just (HChapter, s)
+            BSection s       -> Just (HSection, s)
+            BSubsection s    -> Just (HSubsection, s)
+            BSubsubsection s -> Just (HSubsubsection, s)
+            _                -> Nothing
+        -- the counters: chapter, section, subsection, subsubsection
+        count h (c, s, ss, sss) = case h of
+            HPart          -> ((c, s, ss, sss), "")
+            HChapter       -> ((c + 1, 0, 0, 0), show (c + 1))
+            HSection       -> ((c, s + 1, 0, 0), prefix [s + 1])
+            HSubsection    -> ((c, s, ss + 1, 0), prefix [s, ss + 1])
+            HSubsubsection -> ((c, s, ss, sss + 1), prefix [s, ss, sss + 1])
+            where prefix ns = intercalate "." (map show ((if chapters then [c] else []) ++ ns))
 
 -- | Writes one block, and tells the configuration for the next ones.
-renderBlock :: Backend -> Config -> Block -> (Config, String)
-renderBlock be opt block = case block of
-    BSection s       -> heading HSection s
-    BSubsection s    -> heading HSubsection s
-    BSubsubsection s -> heading HSubsubsection s
-    BPart s          -> heading HPart s
-    BChapter s       -> heading HChapter s
+renderBlock :: Backend -> [(String, String)] -> [(Int, (HeadingInfo, [Inline]))] -> Config -> Int -> Block -> (Config, String)
+renderBlock be props heads opt i block = case block of
+    BSection _       -> heading
+    BSubsection _    -> heading
+    BSubsubsection _ -> heading
+    BPart _          -> heading
+    BChapter _       -> heading
     BLine            -> same (bRule be)
 
     BAny "=>"  s -> arrow Implies s
@@ -110,13 +152,16 @@ renderBlock be opt block = case block of
     BTable t            -> same (bTable be t)
 
     BParagraph s -> same (bParagraph be (parseInline s))
+    BCommand "tableofcontents" _ -> same (bToc be props (map snd heads))
     BCommand c args -> bCommand be opt c args
 
     -- blocks the parser never produces today (BImport)
     _ -> same ""
     where
         same s = (opt, s)
-        heading h s = same (bHeading be opt h (parseInline (dropWhile isSpace s)))
+        heading = case lookup i heads of
+            Just (info, text) -> same (bHeading be opt info text)
+            Nothing           -> same ""
         arrow a s = same (bArrow be a (parseInline s))
         pairs l = [ (parseInline a, parseInline b) | (a, b) <- l ]
         listItem (Item x)     = LItem (parseInline x)
