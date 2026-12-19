@@ -77,9 +77,6 @@ data Document = Document [Block] [(String, String)]
 data Token = TControl String | TBlock String | TCommand String [String]
     deriving (Eq, Show)
 
-data State = SStart | SNewline | SControl | SControlAfter | SSymbol | SSpace | SCommand
-    deriving (Eq, Show)
-
 isBlock (TBlock _) = True
 isBlock _ = False
 
@@ -359,10 +356,9 @@ directivesOf (_ : xs) = directivesOf xs
 directivesOf [] = []
 
 lexLocated :: FilePath -> String -> [Located]
--- ^ Lexes a String into Tokens that know the line they start on.  The line
--- of a paragraph is the line that ends it.
+-- ^ Lexes a String into Tokens that know the line they start on.
 lexLocated file xs =
-    [ (Pos file l, t) | (l, t) <- lex' 1 0 [] SStart (normalizeNewlines xs ++ "\n\n") ]
+    [ (Pos file l, t) | (l, t) <- lexLines 1 Nothing (normalizeNewlines xs ++ "\n\n") ]
 
 -- | Makes every kind of line ending (CR LF, CR or LF) a plain LF, as TeX
 -- treats them all as the end of a line.
@@ -372,72 +368,102 @@ normalizeNewlines ('\r':xs)      = '\n' : normalizeNewlines xs
 normalizeNewlines (x:xs)         = x : normalizeNewlines xs
 normalizeNewlines []             = []
 
-lex' :: Int -> Int -> String -> State -> String -> [(Int, Token)]
-lex' _ _ _ _ [] = []
+-- | The text block that is being read: the line it began on and its text so
+-- far.  A line is one of
+--
+--   * blank: it ends the block;
+--   * a command (it starts with an ASCII letter): a command and its arguments;
+--   * a control line (it starts with another ASCII character): a control
+--     symbol, then the text of the block;
+--   * text (indented, or starting with a non-ASCII character): it belongs to
+--     the block being read, or starts a paragraph.
+--
+-- A command or control line also ends the block that is being read.
+type Pending = Maybe (Int, String)
 
-lex' l c _m SStart _s@(x:xs)
-    | x == ' '          = lex' l (c+1) []  SSpace xs
-    | x == '\n'         = lex' (l+1) 0 []  SStart xs
-    | x == '\t'         = lex' l (c+1) []  SSymbol xs
-    | isAscii x && isAlpha x = lex' l (c+1) [x] SCommand xs
-    -- text that is not indented but starts with a non-ASCII character
-    -- (Chinese, accented letters, quotation marks) is text, not a command
-    | not (isAscii x)   = lex' l (c+1) [x] SSymbol xs
-    | x == '\\' && xs ^= "begin{code}"
-      = let (haskell, simplex) = split xs'
-            xs'                = drop 12 xs
-            split ('\n':'\\':xs)
-                | xs ^= "end{code}" = ("", drop 9 xs)
-            split (x:xs) = let (r, rs) = split xs in (x:r, rs)
+lexLines :: Int -> Pending -> String -> [(Int, Token)]
+lexLines _ _ [] = []
+lexLines l pend s = case line of
+    []                           -> flush pend ++ next Nothing
+    (c:cs)
+        | c == ' '               -> spaces
+        | c == '\t'              -> next (addText cs)
+        | isAscii c && isAlpha c -> flush pend ++ command ++ next Nothing
+        | not (isAscii c)        -> next (addText line)
+        | pend == Nothing, c == '\\', cs ^= "begin{code}" -> literate
+        | otherwise              -> flush pend ++ control
+  where
+    (line, rest) = break (== '\n') s
+    next p       = lexLines (l + 1) p (drop 1 rest)
+
+    -- a line of text goes to the block being read
+    addText t = case pend of
+        Nothing         -> Just (l, t)
+        Just (b, acc)   -> Just (b, acc ++ "\n" ++ t)
+
+    -- at most four columns of indentation are not part of the text
+    spaces
+        | null r    = flush' ++ next Nothing
+        | otherwise = next (addText (case r of ('\t':t) -> t; _ -> r))
+        where r = dropIndent line
+              flush' = case pend of
+                  Nothing -> [(l, TBlock "")]
+                  _       -> flush pend
+
+    command =
+        let (w, after) = break (`elem` " \t") line
+        in  [(l, TCommand w (filter (/= "") (splitOn " \t" after)))]
+
+    control =
+        let (sym, after) = break (`elem` " \t") line
+            ctl          = (l, TControl (convertAlias sym))
+            len          = length sym
+        in  ctl : case after of
+                [] -> next (Just (l, ""))
+                ('\t':r) -> next (Just (l, r))
+                (_:r)
+                    | len < 4   -> next (Just (l, dropSpaces (4 - (len + 1)) r))
+                    | otherwise -> next (Just (l, r))
+
+    -- a code block of a literate Haskell file, up to the line @\end{code}@
+    literate =
+        let xs'                = drop 13 s
+            split ('\n':'\\':ys)
+                | ys ^= "end{code}" = ("", drop 9 ys)
+            split (y:ys) = let (r, rs) = split ys in (y:r, rs)
             split [] = ("", [])
-        in  (l, TControl ".haskell") : (l, TBlock haskell) : (l, TControl ".") : lex' (l+1) 11 "" SSpace simplex
-    | otherwise         = lex' l (c+1) [x] SControl xs
+            (haskell, simplex) = split xs'
+            l'                 = l + length (filter (== '\n') (take (length s - length simplex) s))
+            toks               = [(l, TControl ".haskell"), (l, TBlock haskell), (l, TControl ".")]
+            (r, rest')         = break (== '\n') simplex
+        in  toks ++ case () of
+                _ | null simplex -> []
+                  | null r       -> (l', TBlock "") : lexLines (l' + 1) Nothing (drop 1 rest')
+                  | otherwise    -> lexLines (l' + 1) (Just (l', case r of ('\t':t) -> t; _ -> r)) (drop 1 rest')
 
-lex' l c m SNewline _s@(x:xs)
-    | x == '\n'         = (l, mkBlock m) : lex' (l+1) 0 [] SStart xs
-    | x == ' '          = lex' l (c+1) m SSpace xs
-    | x == '\t'         = lex' l (c+1) ('\n':m) SSymbol xs
-    | isAscii x && isAlpha x = (l, mkBlock m) : lex' l (c+1) [x] SCommand xs
-    | not (isAscii x)   = lex' l (c+1) (x:'\n':m) SSymbol xs
-    | otherwise         = (l, mkBlock m) : lex' l (c+1) [x] SControl xs
+flush :: Pending -> [(Int, Token)]
+flush Nothing        = []
+flush (Just (b, acc)) = [(b, mkBlock' acc)]
 
-lex' l c m SCommand _s@(x:xs)
-    | x == '\n'         = (l, TCommand (reverse m) []) : lex' (l+1) 0 [] SStart xs
-    | x == ' '          = lexCommand l (c+1) (reverse m) "" [] xs
-    | x == '\t'         = lexCommand l (c+1) (reverse m) "" [] xs
-    | otherwise         = lex' l (c+1) (x:m) SCommand xs
+-- | Drops the first four columns of indentation, if they are spaces.
+dropIndent :: String -> String
+dropIndent line = replicate (max 0 (length sp - 4)) ' ' ++ body
+    where (sp, body) = span (== ' ') line
 
-lex' l c m SControl _s@(x:xs)
-    | x == ' ' && c < 4 = (l, TControl (convertAlias (reverse m))) : lex' l (c+1) [] SControlAfter xs
-    | x == ' '          = (l, TControl (convertAlias (reverse m))) : lex' l (c+1) [] SSymbol xs
-    | x == '\t'         = (l, TControl (convertAlias (reverse m))) : lex' l (c+1) [] SSymbol xs
-    | x == '\n'         = (l, TControl (convertAlias (reverse m))) : lex' (l+1) 0 [] SNewline xs
-    | otherwise         = lex' l (c+1) (x:m) SControl xs
+-- | Drops at most @n@ leading spaces.
+dropSpaces :: Int -> String -> String
+dropSpaces n (' ' : r) | n > 0 = dropSpaces (n - 1) r
+dropSpaces _ r = r
 
-lex' l c _m SControlAfter _s@(x:xs)
-    | x == '\n'         = lex' (l+1) 0 [] SNewline xs
-    | x == ' ' && c < 4 = lex' l (c+1) [] SControlAfter xs
-    | otherwise         = lex' l (c+1) [x] SSymbol xs
+-- | Splits at any of the given characters.
+splitOn :: String -> String -> [String]
+splitOn seps s = case break (`elem` seps) s of
+    (a, [])     -> [a]
+    (a, _:rest) -> a : splitOn seps rest
 
-lex' l c m SSymbol _s@(x:xs)
-    | x == '\n'         = lex' (l+1) 0 m SNewline xs
-    | otherwise         = lex' l (c+1) (x:m) SSymbol xs
+mkBlock' :: String -> Token
+mkBlock' = TBlock . dropWhile (== '\n')
 
-lex' l c m SSpace _s@(x:xs)
-    | x == '\n'         = (l, mkBlock m) : lex' (l+1) 0 m SStart xs
-    | x == ' ' && c < 4 = lex' l (c+1) m SSpace xs
-    | x == '\t'         = lex' l (c+1) ('\n':m) SSymbol xs
-    | otherwise         = lex' l (c+1) (x:'\n':m) SSymbol xs
-
-lexCommand l c cmd b a _s@(x:xs)
-    | x == ' '          = lexCommand l (c+1) cmd "" (reverse b : a) xs
-    | x == '\t'         = lexCommand l (c+1) cmd "" (reverse b : a) xs
-    | x == '\n'         = (l, TCommand cmd (reverse $ filter (/= "") (reverse b : a))) : lex' (l+1) 0 [] SStart xs
-    | otherwise         = lexCommand l (c+1) cmd (x:b) a xs
-lexCommand l _ cmd b a []
-    = [(l, TCommand cmd (reverse $ filter (/= "") (reverse b : a)))]
-
-mkBlock = TBlock . dropWhile (== '\n') . reverse
 
 
 loadHashbangs :: [Located] -> IO [Located]
