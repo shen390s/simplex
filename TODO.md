@@ -54,16 +54,16 @@ and parser, the manual, and the tree-sitter grammar.
       other punctuation always yields LaTeX that compiles. Done with
       `tests/tools/escape-compile.py` (generated documents compiled by the real
       `pdflatex`; 0 failures in 115 documents over 5 seeds). It found one bug,
-      fixed: an inline `\#...#` span over a line break. Left over, found with
-      `--markup` and `--exotic`:
-      - [ ] An unclosed `\<` or `\(` runs to the end of the block and puts that
-            text into `\ref{...}`, which fails in TeX. Warn, or stop at the
-            line end.
-      - [ ] An inline `\#...#` inside `_..._`, `*...*` or a footnote gives
-            `\verb` in an argument, which TeX rejects.
-      - [ ] Unicode math symbols (`∞ ≠ → ≤ α`) in running text fail with
-            `pdflatex` ("Unicode character not set up"). Convert them like the
-            symbols in math, or warn. (CJK needs `@cjk`, as documented.)
+      fixed: an inline `\#...#` span over a line break. Three more found with
+      `--markup` and `--exotic`, all fixed:
+      - [x] An unclosed `\<` or `\(` is printed literally (the label may not
+            contain a space).
+      - [x] An inline `\#...#` inside `_..._`, `*...*`, `**...**`, `//...//` or
+            a footnote is set with `\texttt`.
+      - [x] Unicode math symbols (`∞ ≠ → ≤ α`) in running text are converted
+            like the symbols in math. (CJK needs `@cjk`, as documented.)
+      Still open: `--markup` finds unclosed `\[`, `\{` and `\^` spans, and
+      `\#...#` with a Unicode symbol inside is not converted (verbatim).
       A bare `$` opens raw TeX math on purpose, so an unclosed one fails in TeX.
 - [x] Documentation against implementation: every block, command, symbol and
       directive in the code is in the manual, and the other way round. Done

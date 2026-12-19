@@ -32,7 +32,7 @@ UNICODE = ["ä", "ö", "ü", "ß", "é", "è", "ñ", "ç", "å", "ø", "§", "�
            "…", "µ", "¿", "¡"]
 # Not in the default pool: pdflatex has no glyphs for these in running text
 # (CJK needs the `@cjk` directive).  Use --exotic to see what happens.
-EXOTIC = ["α", "β", "→", "≤", "≠", "∞", "中", "文"]
+EXOTIC = ["α", "β", "→", "≤", "≠", "∞"]
 WORDS = ["word", "text", "x", "a1", "Lorem", "ipsum"]
 
 

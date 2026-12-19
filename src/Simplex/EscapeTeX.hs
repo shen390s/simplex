@@ -36,7 +36,7 @@ escapeTeX t ('\\':'^':'^':xs) = let (m, ms) = break (== '^') xs
                                         ) ++ '}' : escapeTeX t (tail' ms)
 
 escapeTeX t ('\\':'^':xs) = let (m, ms) = break (== '^') xs
-                            in  "\\footnote{" ++ escapeTeX "}" m ++ escapeTeX t (tail' ms)
+                            in  "\\footnote{" ++ unverb (escapeTeX "}" m) ++ escapeTeX t (tail' ms)
 
 escapeTeX t ('\\':'[':xs) = let (m, ms) = break (== ']') xs
                                 (n, ns) = break (== ' ') m
@@ -52,11 +52,16 @@ escapeTeX t ('\\':'{':xs) = let (m, ms) = break (== '}') xs
                                             else "\\href{" ++ url ++ "}{\\texttt{" ++ url ++ "} -- " ++ escapeTeX "}" ns)
                                 ++ escapeTeX t (tail' ms)
 
-escapeTeX t ('\\':'<':xs) = let (m, ms) = break (== '>') xs
-                            in  "\\ref{" ++ m ++ "}" ++ escapeTeX t (tail' ms)
+-- a reference whose label is not closed (labels have no spaces) is printed literally
+escapeTeX t ('\\':'<':xs) = let (m, ms) = break (`elem` "> \n") xs
+                            in  case ms of
+                                  ('>':ns) -> "\\ref{" ++ m ++ "}" ++ escapeTeX t ns
+                                  _        -> "\\textbackslash{}\\textless{}" ++ escapeTeX t xs
 
-escapeTeX t ('\\':'(':xs) = let (m, ms) = break (== ')') xs
-                            in  "\\pageref{" ++ m ++ "}" ++ escapeTeX t (tail' ms)
+escapeTeX t ('\\':'(':xs) = let (m, ms) = break (`elem` ") \n") xs
+                            in  case ms of
+                                  (')':ns) -> "\\pageref{" ++ m ++ "}" ++ escapeTeX t ns
+                                  _        -> "\\textbackslash{}(" ++ escapeTeX t xs
 
 escapeTeX t ('\\':x:xs)
     | x `elem` verbs = let (m, ms) = break (== x) xs
@@ -74,19 +79,19 @@ escapeTeX t ('\\':x:xs)
 
 escapeTeX t ('_':' ':xs) = '\\' : '_' : escapeTeX t xs
 escapeTeX t ('_':xs) = let (m, ms) = break (== '_') xs
-                       in "\\underline{" ++ escapeTeX "" m ++ '}' : escapeTeX t (tail' ms)
+                       in "\\underline{" ++ unverb (escapeTeX "" m) ++ '}' : escapeTeX t (tail' ms)
 
 escapeTeX t ('/':'/':' ':xs) = '/' : '/' : escapeTeX t xs
 escapeTeX t ('/':'/':xs) = let (m, ms) = splitPair '/' xs
-                       in "\\textsc{" ++ escapeTeX "" m ++ '}' : escapeTeX t ms
+                       in "\\textsc{" ++ unverb (escapeTeX "" m) ++ '}' : escapeTeX t ms
 
 escapeTeX t ('*':'*':' ':xs) = '*' : '*' : escapeTeX t xs
 escapeTeX t ('*':'*':xs) = let (m, ms) = splitPair '*' xs
-                       in "\\textbf{" ++ escapeTeX "" m ++ '}' : escapeTeX t ms
+                       in "\\textbf{" ++ unverb (escapeTeX "" m) ++ '}' : escapeTeX t ms
 
 escapeTeX t ('*':' ':xs) = '*' : escapeTeX t xs
 escapeTeX t ('*':xs) = let (m, ms) = splitEmph xs
-                       in "\\emph{" ++ escapeTeX "" m ++ '}' : escapeTeX t ms
+                       in "\\emph{" ++ unverb (escapeTeX "" m) ++ '}' : escapeTeX t ms
 
 escapeTeX t (x:xs)
     | wordChar x, Just (lit, rest) <- protectedShortcut xs
@@ -112,6 +117,15 @@ escapeTeX t [] = t
 ensureText :: String -> (String, String)
 ensureText s@(c:_) | c `elem` "\228\246\252\196\214\220\248\216\229\197\230\198" = ("", s)
 ensureText s = ensureTeX s
+
+-- | \\verb is not allowed in the argument of another command; inside one,
+-- the span is set with \\texttt instead.
+unverb :: String -> String
+unverb ('\\':'v':'e':'r':'b':d:r)
+    | d `elem` verbs = let (m, rest) = break (== d) r
+                       in "\\texttt{" ++ plainTeX m ++ "}" ++ unverb (drop 1 rest)
+unverb (c:r) = c : unverb r
+unverb []    = []
 
 escapeTeX' :: String -> String -> String
 escapeTeX' t = concat . (++ [t]) . intersperse "\\\\" . map (escapeTeX "") . lines
@@ -244,7 +258,25 @@ ensureTeX str = case str of
     ('\968':xs) -> ("\\ensuremath{\\psi}", xs)
     ('\969':xs) -> ("\\ensuremath{\\omega}", xs)
 
+    (c:xs) | Just w <- lookup c unicodeSymbols -> ("\\ensuremath{\\" ++ w ++ "}", xs)
+
     xs -> ("", xs)
+
+-- | Unicode symbols that pdflatex has no glyph for, written as TeX symbols.
+unicodeSymbols :: [(Char, String)]
+unicodeSymbols =
+    [ ('\8734', "infty"), ('\8800', "neq"), ('\8801', "equiv"), ('\8776', "approx")
+    , ('\8592', "leftarrow"), ('\8594', "rightarrow"), ('\8596', "leftrightarrow")
+    , ('\8656', "Leftarrow"), ('\8658', "Rightarrow"), ('\8660', "Leftrightarrow")
+    , ('\8712', "in"), ('\8713', "notin"), ('\8834', "subset"), ('\8835', "supset")
+    , ('\8838', "subseteq"), ('\8839', "supseteq"), ('\8745', "cap"), ('\8746', "cup")
+    , ('\8743', "wedge"), ('\8744', "vee"), ('\172', "neg"), ('\8704', "forall")
+    , ('\8707', "exists"), ('\8709', "emptyset"), ('\8706', "partial"), ('\8711', "nabla")
+    , ('\8721', "sum"), ('\8719', "prod"), ('\8747', "int"), ('\8730', "surd")
+    , ('\8804', "leq"), ('\8805', "geq"), ('\8810', "ll"), ('\8811', "gg")
+    , ('\8226', "bullet"), ('\8728', "circ"), ('\8943', "cdots"), ('\8942', "vdots")
+    , ('\8869', "bot"), ('\8868', "top"), ('\8741', "parallel"), ('\8764', "sim")
+    ]
 
 
 

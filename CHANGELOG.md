@@ -34,6 +34,13 @@
   producing TeX that fails.
 * A failing diagram renderer shows the tool's own output in the document.
 
+* An unclosed `\<` or `\(` (no closing `>` or `)` before the next space) is
+  printed literally, instead of swallowing the text into `\ref{...}`.
+* A `\#...#` span inside `_..._`, `**...**`, `//...//`, `*...*` or a footnote
+  is set with `\texttt`, since TeX rejects `\verb` in an argument.
+* `∞ ≠ ≡ ≈ → ← ↔ ⇒ ⇔ ∈ ∉ ⊂ ⊆ ∪ ∩ ∀ ∃ ∅ ∑ ∏ ∫` and similar symbols work in
+  running text (they are converted like the symbols in math).
+
 ### Added
 
 * More warnings on stderr, with `file:line`: a directive given twice, a

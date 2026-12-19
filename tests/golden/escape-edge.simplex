@@ -1,0 +1,5 @@
+    unclosed \< ref and
+    more text, also \( page and \<ok> and \(ok) fine.
+    emphasised *a \#x_y# b* and _under \#z# line_ and **bold \!q! b**
+    and //sc \@w@ x// and a note\^ with \#v# inside^ end.
+    unicode ∞ ≠ → ≤ α and ¬ ∈ ∅.
