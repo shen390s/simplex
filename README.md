@@ -21,7 +21,8 @@ What's new in v0.4.0
 
   * Native HTML output (experimental): `--type=html5` writes one HTML5 file
     without a TeX run. Math is shown with MathJax (loaded from a CDN, only
-    for documents with math). TeX-only parts (`@preamble`, lengths, `.latex`
+    for documents with math), or offline with `@katex <dir>` (a local KaTeX)
+    or `@mathjax <script>`. TeX-only parts (`@preamble`, lengths, `.latex`
     blocks, page styles) are left out. Images are linked, not embedded.
   * HTML output. Use `--type=html`; the document is built with
     `lwarp` and `latexmk`. New directives control the HTML:

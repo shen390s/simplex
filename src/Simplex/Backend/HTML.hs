@@ -18,7 +18,7 @@ import Simplex.Inline
 import Simplex.Symbols (safeTeX)
 import Simplex.Util (when')
 
-import Data.Char (isAlphaNum, isDigit)
+import Data.Char (isAlphaNum, isDigit, isSpace)
 import Data.List (isPrefixOf, isSuffixOf, isInfixOf, intercalate, stripPrefix)
 import Data.Maybe (fromMaybe)
 
@@ -68,7 +68,7 @@ htmlHead _cfg blocks props = concat
     , maybe "" (\t -> "<title>" ++ stripTags (htmlText (parseInline (unwords (lines t)))) ++ "</title>\n") (lookup "title" props)
     , "<style>\n", defaultStyle, "</style>\n"
     , maybe "" (\c -> "<link rel=\"stylesheet\" href=\"" ++ escape (safeUrl c) ++ "\">\n") (lookup "css" props)
-    , if usesMath blocks then mathjax else ""
+    , if usesMath blocks then mathSupport props else ""
     , "</head>\n<body>\n"
     , header
     , abstract
@@ -87,8 +87,29 @@ htmlHead _cfg blocks props = concat
                          (lookup "abstract" props)
         inlineLines = intercalate "<br>\n" . map (htmlText . parseInline) . lines
 
-mathjax :: String
-mathjax = "<script id=\"MathJax-script\" async src=\"https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js\"></script>\n"
+-- | What the page needs to show math: KaTeX from a local directory
+-- (@katex), MathJax from a given address (@mathjax) or from the CDN.  The
+-- math is written as @\\(...\\)@ and @\\[...\\]@.
+mathSupport :: [(String, String)] -> String
+mathSupport props = case (lookup "katex" props, lookup "mathjax" props) of
+    (Just dir, _) ->
+        let d = escape (safeUrl (dropTrailingSlash (trim dir)))
+        in  "<link rel=\"stylesheet\" href=\"" ++ d ++ "/katex.min.css\">\n"
+            ++ "<script defer src=\"" ++ d ++ "/katex.min.js\"></script>\n"
+            ++ "<script defer src=\"" ++ d ++ "/contrib/auto-render.min.js\"></script>\n"
+            ++ "<script>document.addEventListener(\"DOMContentLoaded\", function () {\n"
+            ++ "  renderMathInElement(document.body, {delimiters: [\n"
+            ++ "    {left: \"\\\\[\", right: \"\\\\]\", display: true},\n"
+            ++ "    {left: \"\\\\(\", right: \"\\\\)\", display: false}]});\n"
+            ++ "});</script>\n"
+    (_, Just url) -> mathjax (escape (safeUrl (trim url)))
+    _             -> mathjax "https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"
+    where
+        trim = reverse . dropWhile isSpace . reverse . dropWhile isSpace
+        dropTrailingSlash d = if "/" `isSuffixOf` d then dropTrailingSlash (init d) else d
+
+mathjax :: String -> String
+mathjax url = "<script id=\"MathJax-script\" async src=\"" ++ url ++ "\"></script>\n"
 
 htmlFoot :: Config -> String
 htmlFoot opt = when' (oFigure opt) "</figure>\n"

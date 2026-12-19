@@ -19,7 +19,8 @@ SRC = {n: open("src/Simplex/%s.hs" % n, encoding="utf-8").read()
        for n in ("Config", "Parser", "Specials")}
 # the warnings and checks are in ToTeX, the LaTeX writer in Backend/LaTeX
 SRC["ToTeX"] = (open("src/Simplex/ToTeX.hs", encoding="utf-8").read()
-                + open("src/Simplex/Backend/LaTeX.hs", encoding="utf-8").read())
+                + open("src/Simplex/Backend/LaTeX.hs", encoding="utf-8").read()
+                + open("src/Simplex/Backend/HTML.hs", encoding="utf-8").read())
 SRC["simplex"] = open("src/simplex.hs", encoding="utf-8").read()
 
 # (kind, name): why only one side has it

@@ -103,8 +103,12 @@ directiveRules = [
     ,   ("pagestyle",    \v -> not (null v) && all isAlpha v)
     ,   ("language",     \v -> not (null v) && all (\c -> isAlphaNum c || c `elem` ",=-_") v)
     ,   ("css",          \v -> not (null v) && not (any (`elem` "{}\\%#$&^~\n") v))
+    ,   ("katex",        addressOk)
+    ,   ("mathjax",      addressOk)
     ]
     where
+        -- an address that goes into an attribute of the page
+        addressOk v = not (null v) && not (any (`elem` "\"'<>\\ \n\t") v)
         number v = case v of
             ('-':ds) -> digits ds
             ds       -> digits ds

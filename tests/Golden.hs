@@ -497,6 +497,17 @@ unitTests =
             && not ("href=\"#heading-2\"" `isInfixOf` html "@tocdepth 1\n\ntableofcontents\n\n=   A\n\n==  B\n"))
     , ("latex: the table of contents stays a command",
             "\\tableofcontents\n" `isInfixOf` translate "tableofcontents\n\n=   A\n")
+    , ("html: math can come from a local KaTeX or MathJax",
+            html "@katex vendor/katex/\n\n.   a $x$ b\n"
+            `hasAll` [ "href=\"vendor/katex/katex.min.css\"", "src=\"vendor/katex/katex.min.js\""
+                     , "src=\"vendor/katex/contrib/auto-render.min.js\"", "renderMathInElement" ]
+            && not ("jsdelivr" `isInfixOf` html "@katex vendor/katex\n\n.   a $x$ b\n")
+            && "src=\"js/mj.js\"" `isInfixOf` html "@mathjax js/mj.js\n\n.   a $x$ b\n"
+            && not ("jsdelivr" `isInfixOf` html "@mathjax js/mj.js\n\n.   a $x$ b\n")
+            && "jsdelivr" `isInfixOf` html ".   a $x$ b\n"
+            && not ("katex" `isInfixOf` html "@katex k\n\n.   no math\n"))
+    , ("html: a bad address for the math library is reported",
+            length (directiveProblems (directivesOf (lexLocated "f" "@katex a\"b\n\n@mathjax x y\n"))) == 2)
     , ("html: a document still open at the end is closed",
             html "figure\n\n.   a\n" `hasAll` [ "</figure>\n</main>" ])
     , ("html: LaTeX-only parts are left out",

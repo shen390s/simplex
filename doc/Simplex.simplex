@@ -1627,6 +1627,13 @@ newpage
 ::  @fontsize:
     The standard font size in this document. Defaults to 12pt.
 
+::  @katex:
+    Only for \#html5# output: the directory with a local copy of KaTeX
+    (the files \#katex.min.css#, \#katex.min.js# and
+    \#contrib/auto-render.min.js#). Math is then rendered by KaTeX from
+    these files and the page works offline. Without it (and without
+    \#@mathjax#) math is rendered by MathJax loaded from a CDN.
+
 ::  @landscape:
     Sets \#landscape# mode (90 degree rotated).
 
@@ -1663,6 +1670,11 @@ newpage
 ::  @margins:
     Sets the margins of the documents. A white-space separated list
     of lengths. The first value is the top-margin and then clockwise.
+
+::  @mathjax:
+    Only for \#html5# output: the address of the MathJax script to use
+    instead of the one on the CDN, for example a local
+    \#mathjax/es5/tex-chtml.js#. \#@katex# takes precedence.
 
 ::  @newpagesections:
     Automatically insert \#newpage# commands before new top level sections.
