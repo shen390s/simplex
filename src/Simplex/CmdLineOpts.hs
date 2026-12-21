@@ -16,11 +16,12 @@ import Simplex.UserCommands (UserCommand)
 import Simplex.Util (readNat)
 
 -- | The kinds of output simplex can produce.
-data OutType = TeX | PDF | PNG | JPG | GIF | HTML | Lwarp
+data OutType = TeX | PDF | PNG | JPG | GIF | HTML | Lwarp | Typst | TypstPDF
     deriving (Eq, Show)
 
 outTypes :: [(String, OutType)]
-outTypes = [("tex", TeX), ("pdf", PDF), ("png", PNG), ("jpg", JPG), ("gif", GIF), ("html", HTML), ("html5", HTML), ("lwarp", Lwarp)]
+outTypes = [("tex", TeX), ("pdf", PDF), ("png", PNG), ("jpg", JPG), ("gif", GIF), ("html", HTML), ("html5", HTML), ("lwarp", Lwarp)
+           , ("typst", Typst), ("typst-pdf", TypstPDF)]
 
 parseOutType :: String -> Maybe OutType
 parseOutType = flip lookup outTypes
@@ -35,6 +36,8 @@ outExt t = case t of
     GIF -> "gif"
     HTML -> "html"
     Lwarp -> "html"
+    Typst -> "typ"
+    TypstPDF -> "pdf"
 
 isImageType :: OutType -> Bool
 isImageType t = t `elem` [PNG, JPG, GIF]
@@ -46,7 +49,7 @@ data Flag = Help | Verbose | Print | NoClean
           | Mermaid String | Java String
           | Watch String | DryRun | Type String
           | Density String | Quality String | Crop
-          | Convert String | Force | Version
+          | Convert String | Force | Version | TypstPath String
           | ListSymbols String | ThreeTimes | Strict | ListStyles
           | NoCache | CacheDir String | Init String
           | CommandsFile String | NoUserCommands
@@ -83,7 +86,8 @@ data Opts = Opts {
     optDitaa    :: String,
     optPlantUML :: String,
     optMermaid  :: String,
-    optConvert  :: String
+    optConvert  :: String,
+    optTypst    :: String
   }
 
 defOpts = Opts {
@@ -117,7 +121,8 @@ defOpts = Opts {
     optDitaa    = "ditaa.jar",
     optPlantUML = "plantuml.jar",
     optMermaid  = "mmdc",
-    optConvert  = "convert"
+    optConvert  = "convert",
+    optTypst    = "typst"
   }
 
 cmdOpts = [
@@ -129,12 +134,13 @@ cmdOpts = [
         Option "p" ["print"]    (NoArg Print)         "Print processed tex to stdout.",
         Option "c" ["crop"]     (NoArg Crop)          "Crops the document so that no margins are left.",
         Option "f" ["force"]    (NoArg Force)         "Forces the creation of output files.",
-        Option "tT" ["type"]    (ReqArg Type      "") "Specify type of output (pdf, png, tex, html, lwarp)",
+        Option "tT" ["type"]    (ReqArg Type      "") "Specify type of output (pdf, png, tex, html, lwarp, typst, typst-pdf)",
         Option "x" ["pdflatex"] (ReqArg Pdflatex  "") "Path to `pdflatex' executable",
         Option "k" ["pdfcrop"]  (ReqArg Pdfcrop   "") "Path to `pdfcrop'",
         Option "z" ["graphviz"] (ReqArg Graphviz  "") "Path to `dot' (graphviz)",
         Option "g" ["gnuplot"]  (ReqArg Gnuplot   "") "Path to `gnuplot'",
         Option "m" ["convert"]  (ReqArg Convert   "") "Path to `convert' (ImageMagick)",
+        Option ""  ["typst"]    (ReqArg TypstPath "") "Path to `typst' (for --type=typst-pdf)",
         Option ""  ["java"]     (ReqArg Java     "")  "Path to `java'",
         Option ""  ["mmdc"]     (ReqArg Mermaid  "")  "Path to `mmdc'",
         Option ""  ["ditaa"]    (ReqArg Ditaa    "")  "Path to ditaai.jar",
@@ -214,6 +220,7 @@ parseFlags argv =
                 PlantUML c -> opts { optPlantUML = c }
                 Gnuplot  c -> opts { optGnuplot  = c }
                 Convert  c -> opts { optConvert  = c }
+                TypstPath c -> opts { optTypst   = c }
         parseOpts opts _ = opts
 
 

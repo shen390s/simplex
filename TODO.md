@@ -196,9 +196,16 @@ Keep the leniency described above; each step is checked against the golden tests
       commands (`bCommand`, which run on `Config` and give TeX), the table
       writer, `Config` (`oColumns`, `oFigure`, ...) and the directives
       (`@preamble`, lengths). A second backend has to deal with those.
-- [ ] Experimental Typst backend for a core subset. Raw TeX math and
-      `.latex` / `@preamble` blocks stay LaTeX-only. Depends on the item above
-      and on the inline parser.
+- [x] Experimental Typst backend for a core subset. Done:
+      `Simplex.Backend.Typst` (`--type=typst`, `--type=typst-pdf`): see the
+      manual, "Typst output". Checked with the real Typst 0.15
+      (`tests/tools/check-renderers.py`, CI). Raw TeX math is converted for
+      the common symbols and shown as code otherwise; `.latex` and
+      `@preamble` stay LaTeX-only. Not done: the other layouts of letters,
+      `@pagestyle` and headers, `@endnotes` (footnotes stay footnotes), the
+      `@template` styles' `@htmlstyle` equivalent for Typst, the
+      shorthand `\frac13` in math, and checking the output in a viewer for
+      more than one sample.
 - [x] A native HTML backend instead of `lwarp`, which proved fragile. Done:
       `--type=html` (`Simplex.Backend.HTML`) writes HTML5: headings,
       paragraphs, lists, descriptions, tables, verbatim and listing blocks,

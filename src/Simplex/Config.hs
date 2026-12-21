@@ -24,6 +24,8 @@ config cfg (Document blocks props)
                    oLetterSignature = maybe "" id (lookup "signature" props),
                    oBibFile = lookup "bibliography" props,
                    oBibStyle = lookup "bibstyle" props,
+                   oHasParts = not (null [ () | BPart _ <- blocks ]),
+                   oHasChapters = not (null [ () | BChapter _ <- blocks ]),
                    doNewPageOnTopLevelHeading = maybe False (const True)
                                                       (lookup "newpagesections" props) }
  where

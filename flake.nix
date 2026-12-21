@@ -118,7 +118,7 @@
         # test suite itself only uses fake scripts).  mermaid-cli needs a
         # browser, so it is left out; the check skips it.
         devShells.renderers = pkgs.mkShell {
-          nativeBuildInputs = [ pkgs.python3 pkgs.graphviz pkgs.gnuplot pkgs.jre pkgs.plantuml pkgs.ditaa ];
+          nativeBuildInputs = [ pkgs.python3 pkgs.graphviz pkgs.gnuplot pkgs.jre pkgs.plantuml pkgs.ditaa pkgs.typst ];
           SIMPLEX_JAVA = java;
           SIMPLEX_PLANTUML = plantumlJar;
           SIMPLEX_DITAA = ditaaJar;

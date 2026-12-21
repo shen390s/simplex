@@ -21,8 +21,9 @@ jobs:
             python3 tests/tools/check-docs.py
             python3 tests/tools/check-grammar.py --simplex "$(cabal list-bin --offline simplex)"'
 
-  # the diagram blocks with the real graphviz, gnuplot, plantuml and ditaa (the
-  # tests use fake tools; mermaid needs a browser and is not run here)
+  # the diagram blocks with the real graphviz, gnuplot, plantuml and ditaa, and
+  # the Typst output compiled by Typst (the tests use fake tools; mermaid needs
+  # a browser and is not run here)
   renderers:
     runs-on: ubuntu-latest
     steps:
@@ -31,7 +32,7 @@ jobs:
       - name: Build simplex
         run: echo "SIMPLEX=$(nix build .#simplex-unwrapped --no-link --print-out-paths | head -1)/bin/simplex" >> "$GITHUB_ENV"
       - name: Render one block of each kind
-        run: nix develop .#renderers --command python3 tests/tools/check-renderers.py --simplex "$SIMPLEX" --require dot gnuplot plantuml ditaa
+        run: nix develop .#renderers --command python3 tests/tools/check-renderers.py --simplex "$SIMPLEX" --require dot gnuplot plantuml ditaa typst
 
   # the Nix packages build: the wrapper with the tools of the PDF and HTML
   # output, and the one with the optional diagram tools

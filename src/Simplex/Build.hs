@@ -6,7 +6,7 @@
 module Simplex.Build (
         Step (..),
         siblingTool, latexSteps, engineStep, bibtexStep, usesBibtex, usesPasses, passLimits, needsRerun, texPasses,
-        cropStep, convertStep, cleanFiles, errorLines
+        cropStep, convertStep, typstStep, cleanFiles, errorLines
     ) where
 
 import Simplex.CmdLineOpts
@@ -125,6 +125,10 @@ readIfThere :: FilePath -> IO (Maybe B.ByteString)
 readIfThere f = do
     r <- try (B.readFile f) :: IO (Either IOException B.ByteString)
     return (either (const Nothing) Just r)
+
+-- | Typst on @base.typ@: it makes @base.pdf@.
+typstStep :: Opts -> FilePath -> Step
+typstStep opts base = Step (optTypst opts) ["compile", base ++ ".typ", base ++ ".pdf"] True
 
 -- | Crops @base.pdf@ into @base-crop.pdf@ (the caller renames it back).
 cropStep :: Opts -> FilePath -> Step

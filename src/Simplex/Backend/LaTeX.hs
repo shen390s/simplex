@@ -26,6 +26,7 @@ latexBackend = Backend {
         bHead         = latexHead,
         bFoot         = \c _ -> latexFoot c,
         bResolve      = False,
+        bNativeNotes  = False,
         bNotes        = const "",
         bHeading      = latexHeading,
         bToc          = \_ _ _ -> "\\tableofcontents\n",

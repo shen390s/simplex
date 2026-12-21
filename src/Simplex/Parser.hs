@@ -597,7 +597,7 @@ isMacro defs inline name = or [ i == inline && n == name | ((i, n, _), _) <- def
 
 -- | The backends a macro can have text for.
 macroBackends :: [String]
-macroBackends = ["latex", "html"]
+macroBackends = ["latex", "html", "typst"]
 
 -- | User-defined macros.  A definition is the command @define@ and the name
 -- of the macro, and the text of the macro on the indented lines that follow
@@ -696,7 +696,7 @@ defineMacro env ws body = case ws of
     (name:ks)
         | (w:_) <- [ k | k <- ks, k `notElem` ("inline" : macroBackends) ]
         -> Left ("define: unexpected `" ++ w ++ "' after the name of the macro "
-                 ++ "(expected inline, " ++ intercalate " or " macroBackends ++ ")")
+                 ++ "(expected " ++ listOr ("inline" : macroBackends) ++ ")")
         | length (filter (== "inline") ks) > 1 || length backends > 1
         -> Left ("define: `" ++ name ++ "' is given the same kind of word twice")
         | inline && not (all inlineChar name)
@@ -712,6 +712,12 @@ defineMacro env ws body = case ws of
               backends = [ k | k <- ks, k `elem` macroBackends ]
   where joinLines = intercalate " " . filter (not . null) . map trimSpace . lines
         trimSpace = f . f where f = reverse . dropWhile isSpace
+
+-- | Words as a list: @a, b or c@.
+listOr :: [String] -> String
+listOr ws = case reverse ws of
+    (l : r@(_ : _)) -> intercalate ", " (reverse r) ++ " or " ++ l
+    _               -> concat ws
 
 -- | The characters of the name of an inline macro: the letters of a symbol.
 inlineChar :: Char -> Bool

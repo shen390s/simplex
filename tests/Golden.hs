@@ -37,6 +37,7 @@ import Simplex.EscapeTeX (escapeTeX, plainTeX, renderInline)
 import Simplex.Backend (Backend (..), renderDocument, renderPages)
 import Simplex.Backend.LaTeX (latexBackend)
 import Simplex.Backend.HTML (htmlBackend, safeImage, safeUrl)
+import Simplex.Backend.Typst (typstBackend, typstMath)
 import Simplex.Embed (base64, dataUri, embedImages)
 import Simplex.Parser (Block (..), Document (..), Pos (..), Token (..), directivesOf, collectMacros, expandMacros, expandMacrosWith, MacroEnv (..), lex, lexLocated, loadIncludesFrom, parse, parseLocated, showPos)
 import Simplex.Specials (Plan (..), newSpec, plan, processSpecials, processTextCommands, processTextCommandsWith, pruneCache, rendererFor, stemFor)
@@ -572,6 +573,66 @@ unitTests =
                 && "\\bibliographystyle{unsrt}\n\\bibliography{refs}" `isInfixOf` tex "@bibliography refs\n\nbibliography\n"
                 && not ("\\bibliography{" `isInfixOf` tex "@bibliography a{b}\n\nbibliography\n")
                 && not ("\\bibliography{" `isInfixOf` tex "bibliography\n"))
+    , ("the Typst backend writes the core of a document",
+            let typ src = renderDocument typstBackend defaultConfig (parse (lex src))
+                has needle hay = needle `isInfixOf` hay
+            in  -- headings: the sections are level 1, or shifted by chapters and parts
+                has "\n= One\n" (typ "=   One\n")
+                && has "\n== Sub\n" (typ "=   One\n\n==  Sub\n")
+                && has "\n= Chap\n" (typ "!!  Chap\n\n.   t\n") && has "\n== Sec\n" (typ "!!  Chap\n\n=   Sec\n")
+                && has "#heading(level: 1, numbering: none)[Part]" (typ "!!! Part\n\n!!  Chap\n")
+                && has "\n== Chap\n" (typ "!!! Part\n\n!!  Chap\n") && has "\n=== Sec\n" (typ "!!! Part\n\n!!  Chap\n\n=   Sec\n")
+                -- the head: the title, numbering and the contents
+                && has "#set document(title: [T])" (typ "@title\n    T\n\n.   x\n")
+                && has "#set heading(numbering: \"1.1\")" (typ "tableofcontents\n\n=   S\n")
+                && has "#outline(depth: 3)" (typ "tableofcontents\n\n=   S\n")
+                && has "#outline(depth: 2)" (typ "@tocdepth 1\n\ntableofcontents\n\n!!  C\n\n=   S\n")
+                && has "#set text(size: 11pt, lang: \"de\")" (typ "@fontsize 11pt\n@language ngerman\n\n.   x\n")
+                && has "#set page(paper: \"a4\", margin: (top: 1cm, right: 2cm, bottom: 3cm, left: 4cm))" (typ "@margins 1cm 2cm 3cm 4cm\n\n.   x\n")
+                -- text
+                && has "Some #emph[em], #strong[bold], #underline[under], #smallcaps[sc] and #raw(\"code\")."
+                       (typ ".   Some *em*, **bold**, _under_, //sc// and \\#code#.\n")
+                && has "\\# \\$ \\*\\@ x \\[ \\]" (typ ".   # \\$ * @ \\<x> [ ]\n")
+                && has "\\- not a list" (typ ".   - not a list\n") && has "\\+ x" (typ ".   + x\n") && has "1\\. x" (typ ".   1. x\n")
+                && has "#link(\"http://example.org\")[Example]" (typ ".   \\[http://example.org Example]\n")
+                && has "#footnote[The note.]" (typ ".   Text\\^The note.^ more.\n")
+                && has "\945 and" (typ ".   \\alpha and\n") == False
+                -- lists and descriptions
+                && has "- a\n  - b\n- c\n" (typ "*   a\n**  b\n*   c\n")
+                && has "+ one\n+ two\n" (typ "+   one\n+   two\n")
+                && has "/ Term: Text\n" (typ ":   Term: Text\n")
+                -- code, math
+                && has "```python\nx = 1\n```" (typ ".python\n    x = 1\n")
+                && has "````\na ``` b\n````" (typ ".!\n    a ``` b\n")
+                && has "$ a ^(2) + b ^(2) $" (typ ".math\n    a^2 + b^2\n")
+                && has "```\n\\foo{x}\n```" (typ ".math\n    \\foo{x}\n")
+                && typstMath "a^2 + b^2" == Just "a ^(2) + b ^(2)"
+                && typstMath "\\frac{1}{x_{i}}" == Just "frac(1, x _( i ))"
+                && typstMath "\\sum_{i=1}^n \\alpha_i" == Just "sum _( i =1)^(n) alpha _(i)"
+                && typstMath "\\sqrt{x}\\le y" == Just "sqrt( x ) <= y"
+                && typstMath "\\text{if } x" == Just "\"if \" x"
+                && isNothing (typstMath "\\unknown{x}") && isNothing (typstMath "x \\over y")
+                -- tables, figures, columns, labels
+                && has "#table(\n  columns: 3,\n  stroke: none,\n  align: (left, center, right,)," (typ ">@  lcr\n>   a\n>   b\n>R  c\n")
+                && has "table.cell(align: right)[c]" (typ ">@  lcr\n>   a\n>   b\n>R  c\n")
+                && has "table.hline()," (typ ">@  lcr\n>-\n>   a\n>   b\n>   c\n>-\n")
+                && has "#figure(\n" (typ ">^  Cap\n>   a\n") && has "caption: [Cap]" (typ ">^  Cap\n>   a\n")
+                && has "#figure([\n#image(\"z.jpg\")\n\n], caption: [A zebra])" (typ "figure\nimage z.jpg\ncaption A zebra\n")
+                && has "#columns(2)[\n" (typ "columns 2\n") && has "]\n" (typ "columns 2\nendcolumns\n")
+                && has "#pagebreak()" (typ "newpage\n")
+                && has "#metadata(none) <sec:a>" (typ "=   A\nlabel sec:a\n")
+                && has "#link(<sec:a>)[1]" (typ "tableofcontents\n\n=   A\nlabel sec:a\n\n.   See \\<sec:a>.\n")
+                -- citations and the bibliography are Typst's own
+                && let withBib src = renderDocument typstBackend defaultConfig { oBib = snd (parseBib "@book{a, title = {T}}\n@book{b, title = {U}}") }
+                                                    (parse (lex ("@bibliography refs\n@bibstyle alpha\n\n" ++ src)))
+                   in  has "#cite(<a>)" (withBib ".   x \\cite{a}\n\nbibliography\n")
+                       && has "#cite(<a>, supplement: [p. 3])" (withBib ".   x \\cite{a|p. 3}\n\nbibliography\n")
+                       && has "#cite(<a>) #cite(<b>)" (withBib ".   x \\cite{a,b}\n\nbibliography\n")
+                       && has "#text(fill: red)[?]" (withBib ".   x \\cite{zz}\n\nbibliography\n")
+                       && has "#cite(<b>, form: none)" (withBib ".   x \\nocite{b}\n\nbibliography\n")
+                       && has "#bibliography(\"refs.bib\", style: \"alphanumeric\")" (withBib ".   x \\cite{a}\n\nbibliography\n")
+                       && has ", full: true)" (withBib ".   x \\nocite{*}\n\nbibliography\n")
+                       && not (has "#bibliography" (withBib ".   x\n")))
     , ("a macro can have text for one backend",
             let via b s = toTeX defaultConfig (parse (map snd (expandMacros (MacroEnv isReserved b) (lexLocated "f" s))))
                 msgs b s = [ m | (TControl ".error", TBlock m) <- zip ts (drop 1 ts) ]
@@ -596,7 +657,7 @@ unitTests =
                 && msgs "latex" "define x inline html\n    w\n\n.   \\x\n" == ["macro `x' has no text for latex"]
                 && msgs "latex" "define x latex html\n    .   w\n" == ["define: `x' is given the same kind of word twice"]
                 && msgs "latex" "define x pdf\n    .   w\n"
-                    == ["define: unexpected `pdf' after the name of the macro (expected inline, latex or html)"])
+                    == ["define: unexpected `pdf' after the name of the macro (expected inline, latex, html or typst)"])
     , ("inline macros are replaced inside the text of blocks",
             let viaMacros s = toTeX defaultConfig (parse (map snd (expandMacros (MacroEnv isReserved "latex") (lexLocated "f" s))))
                 tm = "define tm inline\n    Simplex(TM)\n\n"

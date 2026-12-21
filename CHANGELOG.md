@@ -65,6 +65,13 @@
 
 ### Added
 
+* An experimental Typst backend: `--type=typst` writes `name.typ`, and
+  `--type=typst-pdf` runs `typst compile` too (`--typst=PATH`). It writes the
+  core: headings and numbering, the contents, text markup, lists, tables,
+  code, images, figures, columns, links, footnotes, references, TeX math that
+  is made of the common symbols (the rest as code), citations and the
+  bibliography (Typst reads the `.bib` files), and the per-backend text of
+  macros (`define name typst`).
 * `nix build .#simplex-full`: simplex with Java, PlantUML, ditaa and
   mermaid-cli wrapped in, for the `.plantuml`, `.ditaa` and `.mermaid` blocks.
   `tests/tools/check-renderers.py` (CI job `renderers`, shell

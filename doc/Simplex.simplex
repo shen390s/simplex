@@ -1564,6 +1564,33 @@ label sec:include-directive
     \!image "picture.png"! -- won't work (quots will be regarded
                               as part of the filename)
 
+==  Typst output (experimental)
+label sec:typst
+
+    \#--type=typst# writes \#name.typ#, a document for *Typst*
+    (see typst.app), and \#--type=typst-pdf# also runs \#typst compile#
+    on it (\#--typst=# says where Typst is) and keeps only the PDF. The
+    backend writes the core of the language: headings (with the numbers of
+    \#tableofcontents#, parts, chapters, sections and below), paragraphs, the
+    text markup, lists and descriptions, tables (alignment, spans, colours,
+    rules, captions), code blocks, images, figures with captions, columns,
+    links, footnotes (as Typst footnotes), references to sections and
+    figures, the table of contents, letters in a simple layout, and
+    citations and the bibliography, which Typst makes from the \#.bib#
+    files itself (\#@bibstyle# \#alpha# gives \#alphanumeric#, \#apalike# gives
+    \#apa#, the others \#ieee#).
+
+    Math is converted when it is made of letters and digits, the usual
+    operators, the Greek letters, \#\frac#, \#\sqrt#, \#\binom#, sub- and
+    superscripts, \#\text#, the big operators and some functions (\#\sin# and
+    so on). Math with anything else, and inline math that is not understood, is shown
+    as code. The things that only make sense for TeX are left out: \#@preamble#,
+    the lengths and page styles, and \#.latex# blocks. The diagrams (\#.digraph#
+    and the other blocks of tools) make images as for the other
+    outputs. It is experimental: there may be documents that Typst does not
+    take, and what is written there is not as complete as the output for
+    LaTeX.
+
 ==  Citations and bibliography
 label sec:citations
 
@@ -1686,7 +1713,8 @@ label sec:macros
     for any other word.
 
     A macro can have a text for one backend: the word \#latex# (for
-    \#pdf#, \#png#, \#tex# and \#lwarp# output) or \#html# after the name (and
+    \#pdf#, \#png#, \#tex# and \#lwarp# output), \#html# or \#typst# (for
+    \#typst# and \#typst-pdf# output) after the name (and
     after \#inline#, in either order). The text for the backend of the
     build is used; if there is none, the text without a backend is used.
     A macro that has only texts for other backends is reported as an error
@@ -3412,12 +3440,14 @@ newpage
                                     are left.
       -f        --force             Forces the creation of output files.
       -t , -T   --type=             Specify type of output (pdf, png,
-                                    tex, html, lwarp)
+                                    tex, html, lwarp, typst, typst-pdf)
       -x        --pdflatex=         Path to `pdflatex' executable
       -k        --pdfcrop=          Path to `pdfcrop'
       -z        --graphviz=         Path to `dot' (graphviz)
       -g        --gnuplot=          Path to `gnuplot'
       -m        --convert=          Path to `convert' (ImageMagick)
+                --typst=            Path to `typst' (for
+                                    --type=typst-pdf)
                 --java=             Path to `java'
                 --mmdc=             Path to `mmdc' (mermaid)
                 --ditaa=            Path to ditaa.jar

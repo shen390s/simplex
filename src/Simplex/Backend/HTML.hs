@@ -5,7 +5,8 @@
 -- document has math.  Things that only make sense for TeX (the @preamble,
 -- lengths, @latex blocks, page styles) are left out.
 module Simplex.Backend.HTML (
-        htmlBackend, htmlText, safeUrl, safeImage, htmlPageFile
+        htmlBackend, htmlText, safeUrl, safeImage, htmlPageFile,
+        languageCode, symbols, textSymbols, typography
     ) where
 
 import Simplex.Parser hiding (Math, Verb)
@@ -29,6 +30,7 @@ htmlBackend = Backend {
         bHead         = htmlHead,
         bFoot         = htmlFoot,
         bResolve      = True,
+        bNativeNotes  = False,
         bNotes        = htmlNotes,
         bHeading      = htmlHeading,
         bToc          = htmlToc,

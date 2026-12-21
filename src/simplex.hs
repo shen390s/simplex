@@ -12,12 +12,13 @@ import Simplex.Specials
 import Simplex.Bib (BibEntry, bibFileNames, parseBib)
 import Simplex.Styles (applyStyles, listStyles)
 import Simplex.ToTeX
-import Simplex.Backend (renderPages)
+import Simplex.Backend (renderDocument, renderPages)
 import Simplex.Embed (embedImages)
 import Simplex.Templates (initFile)
 import Simplex.UserCommands (UserCommand (..), loadUserCommands)
 import Simplex.Watch (Watcher, awaitChange, openWatcher)
 import Simplex.Backend.HTML (htmlBackend, htmlPageFile)
+import Simplex.Backend.Typst (typstBackend)
 import Simplex.Util
 
 import Text.Printf
@@ -212,7 +213,8 @@ build opts file = do
         say x   = putStr x >> hFlush stdout
         say' x  = unless (optPrint opts) (say x)
         -- the output is only written for a dry run if it is TeX or HTML
-        writesOutput = optType opts `elem` [TeX, HTML, Lwarp] || not (optDryRun opts)
+        writesOutput = optType opts `elem` [TeX, HTML, Lwarp, Typst] || not (optDryRun opts)
+        isTypst = optType opts `elem` [Typst, TypstPDF]
 
     say' $ "Processing " ++ file
 
@@ -220,7 +222,7 @@ build opts file = do
     hSetEncoding h utf8
     c <- io [] $ do { s <- hGetContents h; _ <- evaluate (length s); hClose h; return s }
 
-    let menv = MacroEnv isReserved (if optType opts == HTML then "html" else "latex")
+    let menv = MacroEnv isReserved (case optType opts of { HTML -> "html"; Typst -> "typst"; TypstPDF -> "typst"; _ -> "latex" })
     raw <- loadIncludesRaw file (lexLocated file c) >>= applyStyles
     tok0 <- loadHashbangs (expandMacros menv raw)
     -- the commands of the user that make text run before the document is read;
@@ -248,7 +250,9 @@ build opts file = do
         _ -> return (doc0, [])
 
     let htmlPages = renderPages htmlBackend cfg doc
-        tex = if optType opts == HTML then concat htmlPages else toTeX cfg doc
+        tex | optType opts == HTML = concat htmlPages
+            | isTypst              = renderDocument typstBackend cfg doc
+            | otherwise            = toTeX cfg doc
         -- the specials replace each block by exactly one block, so the
         -- positions of the parsed document still line up
         where' i extra = maybe file (showPos . down extra) (lookup i (zip [0 :: Int ..] positions))
@@ -260,7 +264,8 @@ build opts file = do
               ++ [ file ++ ": warning: " ++ m | m <- bibProblems ]
         cjk = isJust (lookup "cjk" (docProps doc))
         -- what BibTeX leaves behind
-        bibFiles = [ base ++ e | isJust (lookup "bibliography" (docProps doc)), optType opts /= TeX, e <- [".bbl", ".blg"] ]
+        bibFiles = [ base ++ e | isJust (lookup "bibliography" (docProps doc))
+                   , optType opts `elem` [PDF, PNG, JPG, GIF, Lwarp], e <- [".bbl", ".blg"] ]
         generated = sRemoveFiles spec
 
     unless (null ws) $ hPutStrLn stderr ""
@@ -278,7 +283,16 @@ build opts file = do
             io [] $ withFile (htmlPageFile base n) WriteMode $ \hOut -> hSetEncoding hOut utf8 >> hPutStr hOut text
             say' "."
 
-    when (writesOutput && optType opts /= HTML) $ do
+    -- Typst: the source, and the PDF that Typst makes of it
+    when (writesOutput && isTypst) $ do
+        io [] $ writeFile (base ++ ".typ") tex
+        say' "."
+        when (optType opts == TypstPDF) $ do
+            runStep opts generated (typstStep opts base)
+            say' "."
+            unless (optNoClean opts) $ mapM_ removeIfExists ((base ++ ".typ") : generated)
+
+    when (writesOutput && optType opts /= HTML && not isTypst) $ do
         io [] $ writeFile (base ++ ".tex") tex
         say' "."
 

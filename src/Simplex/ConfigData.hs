@@ -26,6 +26,9 @@ data Config = Config {
     oCites :: [String],
     oBibFile :: Maybe String,
     oBibStyle :: Maybe String,
+    oCiteAll :: Bool,
+    oHasParts :: Bool,
+    oHasChapters :: Bool,
     
     oImageWidth :: Maybe String,
     oImageHeight :: Maybe String,
@@ -55,6 +58,9 @@ defaultConfig = Config {
     oCites = [],
     oBibFile = Nothing,
     oBibStyle = Nothing,
+    oCiteAll = False,
+    oHasParts = False,
+    oHasChapters = False,
     
     oImageWidth = Nothing,
     oImageHeight = Nothing,

@@ -22,6 +22,7 @@ import Simplex.Table (mkAsciiTable)
 
 import Data.Char (isSpace)
 import Data.List (intercalate, mapAccumL, nub)
+import Data.Maybe (isJust)
 
 -- | The levels of headings.
 data Heading = HPart | HChapter | HSection | HSubsection | HSubsubsection
@@ -87,6 +88,9 @@ data Backend = Backend {
         -- they stand for ('NumRef') and footnotes collected as end notes
         -- ('NoteRef', 'bNotes').  LaTeX does both itself.
         bResolve :: Bool,
+        -- | Whether the backend writes footnotes itself, as Typst and LaTeX do,
+        -- when it wants the references resolved ('bResolve').
+        bNativeNotes :: Bool,
         -- | The end notes collected so far, written where the @endnotes
         -- command is (only when 'bResolve' is set).
         bNotes :: [Note] -> String,
@@ -143,7 +147,8 @@ renderPages be cfg doc@(Document blocks props) =
         pageOf i = length (filter (<= i) splits)
         heads = [ (i, (info { hPage = pageOf i }, t)) | (i, (info, t)) <- heads0 ]
         labels = labelTable pageOf heads blocks
-        page n = cfg' { oPage = n, oPages = 1 + length splits, oCites = citedKeys (oBib cfg) blocks }
+        page n = cfg' { oPage = n, oPages = 1 + length splits, oCites = citedKeys (oBib cfg) blocks
+                          , oCiteAll = (True, "*") `elem` concatMap blockCites blocks }
 
         -- @fresh@: no block of the page has been written yet
         pages _ opt (Notes _ pending) acc [] = [finish opt pending acc]
@@ -258,6 +263,7 @@ renderBlock be props heads labels opt st i block = case block of
         -- a text: its references are resolved and its footnotes numbered, if
         -- the backend wants that
         text st' s
+            | bResolve be && bNativeNotes be = (st', rewrite ref (parseInline s))
             | bResolve be = numberNotes st' (rewrite ref (parseInline s))
             | otherwise   = (st', parseInline s)
         ref n = case n of
@@ -266,6 +272,7 @@ renderBlock be props heads labels opt st i block = case block of
             PageRef l | Just (num, pg) <- lookup l labels -> NumRef l num (bTarget be opt pg l)
             -- a citation: the number of the entry, and a link to it
             Cite ks note _ -> CiteNum [ (k, cited k) | k <- ks ] note
+            NoCite ks c -> NoCite [ k | k <- ks, k == "*" || isJust (findEntry k (oBib opt)) ] c
             _                                   -> n
 
         -- the number of an entry that the bibliography has, and the address of

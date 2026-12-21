@@ -181,12 +181,13 @@ you when you ask it for help (`--help` or `-h`):
       -p        --print             Print processed tex to stdout.
       -c        --crop              Crops the document so that no margins are left.
       -f        --force             Forces the creation of output files.
-      -t , -T   --type=             Specify type of output (pdf, png, tex, html, lwarp)
+      -t , -T   --type=             Specify type of output (pdf, png, tex, html, lwarp, typst, typst-pdf)
       -x        --pdflatex=         Path to `pdflatex' executable
       -k        --pdfcrop=          Path to `pdfcrop'
       -z        --graphviz=         Path to `dot' (graphviz)
       -g        --gnuplot=          Path to `gnuplot'
       -m        --convert=          Path to `convert' (ImageMagick)
+                --typst=            Path to `typst' (for --type=typst-pdf)
                 --java=             Path to `java'
                 --mmdc=             Path to `mmdc' (mermaid)
                 --ditaa=            Path to ditaa.jar
