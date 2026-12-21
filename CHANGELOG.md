@@ -58,6 +58,12 @@
 
 ### Added
 
+* Macros: `#define name` with the text of the macro on the indented lines
+  after it, used with `&name arg1 | arg2`. `%1` to `%9` in the text are
+  replaced by the arguments. They only replace text (nothing is run), work
+  on whole blocks (not inside a line of text), and can use each other up to
+  16 deep. A wrong number of arguments or an unknown name is a warning at
+  the line of the use.
 * `--watch` reacts to changes reported by the operating system (inotify on
   Linux, through the C library, with no new package): a saved file is built
   after 200 ms without further changes, instead of up to the polling

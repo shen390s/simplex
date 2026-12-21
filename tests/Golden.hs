@@ -33,7 +33,7 @@ import Simplex.Backend (Backend (..), renderDocument, renderPages)
 import Simplex.Backend.LaTeX (latexBackend)
 import Simplex.Backend.HTML (htmlBackend, safeImage, safeUrl)
 import Simplex.Embed (base64, dataUri, embedImages)
-import Simplex.Parser (Block (..), Document (..), Pos (..), Token (..), directivesOf, lex, lexLocated, loadIncludesFrom, parse, parseLocated, showPos)
+import Simplex.Parser (Block (..), Document (..), Pos (..), Token (..), directivesOf, expandMacros, lex, lexLocated, loadIncludesFrom, parse, parseLocated, showPos)
 import Simplex.Specials (Plan (..), newSpec, plan, processSpecials, pruneCache, rendererFor, stemFor)
 import Simplex.ToTeX (directiveProblems, toTeX, verbatimNames, warnings, warningsAt)
 import Simplex.Templates (Template (..), initFile, templateFor, templateNames, templates)
@@ -365,6 +365,29 @@ unitTests =
             && (case parseFlags ["--init"] of
                 Right _ -> True
                 _ -> False))
+    , ("a macro is replaced by its text with the arguments",
+            let viaMacros s = toTeX defaultConfig (parse (map snd (expandMacros (lexLocated "f" s))))
+            in  viaMacros "#define note\n    .   Note: %1 (%2) 100%%\n\n&note A | B\n"
+                    == translate ".   Note: A (B) 100%\n"
+                && viaMacros "#define two\n    *   %1\n    *   %2\n\n&two a \\| b | c\n"
+                    == translate "*   a | b\n*   c\n"
+                && viaMacros "#define hi\n    .   Hello\n\n&hi\n&hi\n"
+                    == translate ".   Hello\n\n.   Hello\n"
+                -- a later definition replaces an earlier one; macros use macros
+                && viaMacros "#define a\n    .   one\n\n#define a\n    .   two\n\n&a\n"
+                    == translate ".   two\n"
+                && viaMacros "#define in\n    .   [%1]\n\n#define out\n    &in <%1>\n\n&out x\n"
+                    == translate ".   [<x>]\n")
+    , ("macro mistakes are errors at the place of use",
+            let msgs s = [ m | (TControl ".error", TBlock m) <- zip ts (drop 1 ts) ]
+                    where ts = map snd (expandMacros (lexLocated "f" s))
+            in  msgs "&nothing x\n" == ["unknown macro `nothing'"]
+                && msgs "#define n\n    .   %1 %2\n\n&n a\n"
+                    == ["macro `n' takes 2 arguments, but is given 1"]
+                && msgs "#define n\n    .   x\n\n&n a\n"
+                    == ["macro `n' takes 0 arguments, but is given 1"]
+                && length (msgs "#define r\n    &r\n\n&r\n") == 1
+                && length (msgs "#define a b\n    .   x\n\n#define\n\n#define a.b\n    .   x\n") == 3)
     , ("every template is sound, translates and builds without warnings",
             not (null templates)
             && length (nub templateNames) == length templateNames

@@ -5,7 +5,7 @@ module Simplex.Parser (
         Token(..), Block(..), Document (Document),
         Table, Cell(..), CellType(..), RowType(..),
         Items(..), ItemType(..), TableOpt(..),
-        loadIncludes, loadIncludesFrom, loadHashbangs, newTableOpt
+        loadIncludes, loadIncludesFrom, expandMacros, loadHashbangs, newTableOpt
     ) where
 
 import Simplex.Util
@@ -510,14 +510,14 @@ loadHashbang c b = do
 
 loadIncludes :: Bool -> [Located] -> IO [Located]
 -- ^ load other simplex files included via `#include`
-loadIncludes = includes []
+loadIncludes inc toks = fmap expandMacros (includes [] inc toks)
 
 -- | Like 'loadIncludes', for tokens that come from the given file, so that an
 -- include leading back to that file is recognised.
 loadIncludesFrom :: FilePath -> [Located] -> IO [Located]
 loadIncludesFrom file toks = do
     chain <- if null file then return [] else fmap (: []) (canonical file)
-    includes chain True toks
+    fmap expandMacros (includes chain True toks)
 
 -- | The files being included are kept (the innermost first): an include of
 -- one of them would never end, so it is replaced by an error block.  The
@@ -564,6 +564,103 @@ maxIncludeDepth = 64
 -- | The tokens of a block that shows a problem in the document.
 errorTokens :: Pos -> String -> [Located]
 errorTokens p msg = [(p, TControl ".error"), (p, TBlock msg)]
+
+-- | A macro: its name and its text (the lines of the definition).
+type Macro = (String, String)
+
+-- | User-defined macros.  A definition is a block that starts with
+-- @#define@, the name and, on the lines that follow, the text of the macro:
+--
+-- >   #define note
+-- >       .   *Note:* %1 (%2)
+--
+-- (the lines of the text are indented as the text of any block is; the
+-- text is Simplex, as it would stand at the left margin).  An empty line
+-- ends the definition.  A line that
+-- starts with @&@ and the name uses it, with the arguments after the name,
+-- separated by @|@:
+--
+-- >   &note Do not panic. | page 3
+--
+-- @%1@ to @%9@ in the text are replaced by the arguments (@%%@ is a percent
+-- sign), and the result is read as if it stood in the document.  Macros
+-- only substitute text: nothing is run.  A macro can use other macros, up to
+-- 'maxMacroDepth' deep.  Problems become error blocks at the place of use.
+expandMacros :: [Located] -> [Located]
+expandMacros = expandWith 0 []
+
+expandWith :: Int -> [Macro] -> [Located] -> [Located]
+expandWith depth defs ((p, TControl "#define") : (_, TBlock b) : xs) =
+    case defineMacro b of
+        Left msg    -> errorTokens p msg ++ expandWith depth defs xs
+        Right m     -> expandWith depth (m : filter ((/= fst m) . fst) defs) xs
+expandWith depth defs ((p, TControl ('&':name)) : xs) =
+    callMacro depth defs p name args ++ expandWith depth defs rest
+    where (args, rest) = case xs of
+              (_, TBlock b) : r -> (splitArgs b, r)
+              _                 -> ([], xs)
+expandWith depth defs (x : xs) = x : expandWith depth defs xs
+expandWith _ _ [] = []
+
+maxMacroDepth :: Int
+maxMacroDepth = 16
+
+defineMacro :: String -> Either String Macro
+defineMacro b = case words header of
+    [name] | all macroChar name -> Right (name, drop 1 body)
+           | otherwise          -> Left ("`" ++ name ++ "' cannot be the name of a macro "
+                                         ++ "(letters, digits, - and _)")
+    []     -> Left "#define needs the name of the macro"
+    (_:w:_) -> Left ("#define: unexpected `" ++ w ++ "' after the name of the macro")
+  where (header, body) = break (== '\n') b
+
+macroChar :: Char -> Bool
+macroChar c = isAscii c && (isAlpha c || isDigit c || c `elem` "-_")
+
+-- | The arguments of a use, split at @|@ (@\\|@ is a bar of the text).
+splitArgs :: String -> [String]
+splitArgs b
+    | all isSpace b = []
+    | otherwise     = map trim (go "" b)
+    where
+        go acc ('\\':'|':r) = go ('|' : acc) r
+        go acc ('|':r)      = reverse acc : go "" r
+        go acc (c:r)        = go (c : acc) r
+        go acc []           = [reverse acc]
+        trim = f . f where f = reverse . dropWhile isSpace
+
+callMacro :: Int -> [Macro] -> Pos -> String -> [String] -> [Located]
+callMacro depth defs p name args = case lookup name defs of
+    Nothing -> errorTokens p ("unknown macro `" ++ name ++ "'")
+    Just text
+        | depth >= maxMacroDepth
+            -> errorTokens p ("macros nested more than " ++ show maxMacroDepth
+                              ++ " deep: " ++ name)
+        | length args /= need
+            -> errorTokens p ("macro `" ++ name ++ "' takes " ++ show need
+                              ++ " argument" ++ (if need == 1 then "" else "s")
+                              ++ ", but is given " ++ show (length args))
+        | otherwise
+            -> expandWith (depth + 1) defs
+                  [ (p, t) | (_, t) <- lexLocated "" (substitute args text) ]
+        where need = argumentsUsed text
+
+-- | The number of arguments a text asks for: the highest @%n@ in it.
+argumentsUsed :: String -> Int
+argumentsUsed ('%':'%':r) = argumentsUsed r
+argumentsUsed ('%':d:r)
+    | d `elem` ['1'..'9'] = max (fromEnum d - fromEnum '0') (argumentsUsed r)
+argumentsUsed (_:r) = argumentsUsed r
+argumentsUsed [] = 0
+
+substitute :: [String] -> String -> String
+substitute args = go
+    where
+        go ('%':'%':r) = '%' : go r
+        go ('%':d:r)
+            | d `elem` ['1'..'9'] = (args !! (fromEnum d - fromEnum '1')) ++ go r
+        go (c:r) = c : go r
+        go [] = []
 
 -- | The absolute form of a path, or the path itself when that is not possible.
 canonical :: FilePath -> IO FilePath
