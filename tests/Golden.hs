@@ -1079,6 +1079,35 @@ processTests =
                         && blocks v == [BVerbatim "verbatim" "HELLO *X*\n", BParagraph "after"]
                         && blocks e == [BVerbatim "error" "up .up failed: broken", BParagraph "after"]
                         && none == toks))
+    , ("the commands of the user can be in the files of a folder",
+            withTempDir $ \dir -> do
+                let folder = dir </> "cmds"
+                createDirectoryIfMissing True (folder </> "sub")
+                writeFile (folder </> "20-b.conf") "beta prog {in} {out}\nshared prog {in} {out}\n"
+                writeFile (folder </> "10-a.conf") "alpha prog {in} {out}\nshared other {in} {out}\nbad\n"
+                writeFile (folder </> ".hidden") "hidden prog {in} {out}\n"
+                writeFile (folder </> "old.conf~") "old prog {in} {out}\n"
+                writeFile (folder </> "sub" </> "x") "sub prog {in} {out}\n"
+                old <- lookupEnv "XDG_CONFIG_HOME"
+                (do (e1, c1) <- loadUserCommands (const False) (Just folder)
+                    -- the default places: the file `commands` and the folder `commands.d`
+                    let base = dir </> "xdg" </> "simplex"
+                    createDirectoryIfMissing True (base </> "commands.d")
+                    writeFile (base </> "commands") "first prog {in} {out}\n"
+                    writeFile (base </> "commands.d" </> "b") "third prog {in} {out}\nfirst prog {in} {out}\n"
+                    writeFile (base </> "commands.d" </> "a") "second prog {in} {out}\n"
+                    setEnv "XDG_CONFIG_HOME" (dir </> "xdg")
+                    (e2, c2) <- loadUserCommands (const False) Nothing
+                    (e3, _) <- loadUserCommands (const False) (Just (dir </> "nothing"))
+                    return (map ucName c1 == ["alpha", "shared", "beta"]
+                            && ucArgv (c1 !! 1) == ["other", "{in}", "{out}"]
+                            && length e1 == 2
+                            && any ("10-a.conf:3:" `isInfixOf`) e1
+                            && any ("20-b.conf: `shared' is already defined in " `isInfixOf`) e1
+                            && map ucName c2 == ["first", "second", "third"]
+                            && length e2 == 1 && "`first' is already defined in" `isInfixOf` concat e2
+                            && length e3 == 1 && "no such file or folder" `isInfixOf` concat e3))
+                  `finally` maybe (unsetEnv "XDG_CONFIG_HOME") (setEnv "XDG_CONFIG_HOME") old)
     , ("the commands of the user are read from the given or the default file",
             withTempDir $ \dir -> do
                 let file = dir </> "commands"

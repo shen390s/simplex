@@ -25,9 +25,10 @@ module Simplex.UserCommands (
     ) where
 
 import Control.Exception (IOException, try)
+import Control.Monad (filterM)
 import Data.Char (isAlphaNum, isAscii, isDigit, isLower, isSpace)
-import Data.List (isInfixOf)
-import System.Directory (XdgDirectory (..), doesFileExist, getXdgDirectory)
+import Data.List (isInfixOf, sort)
+import System.Directory (XdgDirectory (..), doesDirectoryExist, doesFileExist, getDirectoryContents, getXdgDirectory)
 import System.FilePath ((</>))
 
 -- | What a command makes.
@@ -61,22 +62,56 @@ outputFormats = ["png", "jpg", "jpeg", "pdf", "simplex", "verbatim"]
 defaultCommandsFile :: IO FilePath
 defaultCommandsFile = fmap (</> "commands") (getXdgDirectory XdgConfig "simplex")
 
--- | Reads the commands from the given file, or else from the default one
--- (which need not exist).  Gives the problems found, as lines to show, and
--- the commands that are right.  The first argument tells which names cannot
--- be used (those of blocks that exist).
+-- | Reads the commands from the given file or folder, or else from the
+-- default ones: the file @commands@ and the folder @commands.d@ of the
+-- configuration folder (which need not exist).  The files of a folder are
+-- read in the order of their names, except those that start with a dot or
+-- end with a tilde.  Gives the problems found, as lines to show, and the
+-- commands that are right.  A name that is defined twice (also in two files)
+-- is used as it is in the first place.  The first argument tells which names
+-- cannot be used (those of blocks that exist).
 loadUserCommands :: (String -> Bool) -> Maybe FilePath -> IO ([String], [UserCommand])
 loadUserCommands reserved given = do
-    file <- maybe defaultCommandsFile return given
-    there <- doesFileExist file
-    if not there
-        then return (if given == Nothing then ([], []) else ([file ++ ": no such file"], []))
-        else do
+    (missing, files) <- case given of
+        Just path -> do
+            fs <- filesAt path
+            return ([ path ++ ": no such file or folder" | null fs ], fs)
+        Nothing -> do
+            base <- getXdgDirectory XdgConfig "simplex"
+            fs <- mapM (filesAt . (base </>)) ["commands", "commands.d"]
+            return ([], concat fs)
+    parts <- mapM readOne files
+    let (errs, cmds) = merge [] parts
+    return (missing ++ errs, cmds)
+    where
+        -- the files that a path stands for: itself, or those in it
+        filesAt path = do
+            isDir <- doesDirectoryExist path
+            isFile <- doesFileExist path
+            if isDir
+                then do names <- fmap (either (const []) id)
+                                      (try (getDirectoryContents path) :: IO (Either IOException [FilePath]))
+                        let wanted n = take 1 n /= "." && take 1 (reverse n) /= "~"
+                        keep <- filterM (doesFileExist . (path </>)) (sort (filter wanted names))
+                        return (map (path </>) keep)
+                else return [ path | isFile ]
+        readOne file = do
             r <- try (readFile file >>= \s -> length s `seq` return s)
-            case r of
-                Left e  -> return ([file ++ ": " ++ show (e :: IOException)], [])
+            return $ case r of
+                Left e  -> (file, ([file ++ ": " ++ show (e :: IOException)], []))
                 Right s -> let (errs, cmds) = parseUserCommands reserved s
-                           in  return ([ file ++ ":" ++ e | e <- errs ], cmds)
+                           in  (file, ([ file ++ ":" ++ e | e <- errs ], cmds))
+        -- a name that an earlier file defined is not defined again
+        merge _ [] = ([], [])
+        merge seen ((file, (errs, cmds)) : rest) =
+            let (old, new) = partitionBy seen cmds
+                dups = [ file ++ ": `" ++ ucName c ++ "' is already defined in " ++ f | (c, f) <- old ]
+                seen' = seen ++ [ (ucName c, file) | c <- new ]
+                (errs', cmds') = merge seen' rest
+            in  (errs ++ dups ++ errs', new ++ cmds')
+        partitionBy seen cmds =
+            ( [ (c, f) | c <- cmds, Just f <- [lookup (ucName c) seen] ]
+            , [ c | c <- cmds, lookup (ucName c) seen == Nothing ] )
 
 -- | Parses the text of a file of commands.  A problem is a line number and
 -- a message (@"3: ..."@); the lines with a problem are left out.

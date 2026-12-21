@@ -142,7 +142,7 @@ cmdOpts = [
         Option ""  ["strict"]   (NoArg Strict)        "Treat warnings as errors: a document with warnings is not built.",
         Option ""  ["no-cache"] (NoArg NoCache)      "Render diagrams again, even when an image of them is cached.",
         Option ""  ["cache-dir"] (ReqArg CacheDir "") "Where rendered diagrams are kept (default .simplex-cache).",
-        Option ""  ["commands"] (ReqArg CommandsFile "FILE") "The file with the commands of the user (default ~/.config/simplex/commands): names of blocks that external programs render to images.",
+        Option ""  ["commands"] (ReqArg CommandsFile "FILE") "The file (or folder of files) with the commands of the user (default ~/.config/simplex/commands and commands.d): names of blocks that external programs make images or text of.",
         Option ""  ["no-user-commands"] (NoArg NoUserCommands) "Do not read the commands of the user.",
         Option ""  ["init"]     (ReqArg Init "TEMPLATE") ("Create a document from a template (" ++ unwords templateNames ++ "); an optional file name follows."),
         Option "s" ["symbols"]  (OptArg (ListSymbols . fromMaybe "\\%s\n") "") "Show a list of symboles known to simplex.",

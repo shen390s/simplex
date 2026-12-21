@@ -173,7 +173,7 @@ you when you ask it for help (`--help` or `-h`):
                 --strict            Treat warnings as errors: a document with warnings is not built.
                 --no-cache          Render diagrams again, even when an image of them is cached.
                 --cache-dir=        Where rendered diagrams are kept (default .simplex-cache).
-                --commands=FILE     The file with the commands of the user (default ~/.config/simplex/commands): names of blocks that external programs render to images.
+                --commands=FILE     The file (or folder of files) with the commands of the user (default ~/.config/simplex/commands and commands.d): names of blocks that external programs make images or text of.
                 --no-user-commands  Do not read the commands of the user.
                 --init=TEMPLATE     Create a document from a template (minimal article report letter); an optional file name follows.
       -s[]      --symbols[=]        Show a list of symbols known to simplex.

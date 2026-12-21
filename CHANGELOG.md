@@ -58,6 +58,9 @@
 
 ### Added
 
+* The commands of the user can be in several files: the folder
+  `~/.config/simplex/commands.d` is read after the file `commands` (its files
+  in the order of their names), and `--commands` can name a folder.
 * Commands of the user can make text: `out=simplex` (what the program writes
   is read as part of the document, in place of the block) and `out=verbatim`
   (shown as it is). They run before the document is read, are cached like the

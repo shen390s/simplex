@@ -168,8 +168,9 @@ Keep the leniency described above; each step is checked against the golden tests
       images (`Simplex.UserCommands`, manual "Commands of the user"); a
       document cannot name a program. They can make images, or text
       (`out=simplex`, `out=verbatim`). Macros are replaced in the text
-      that a command makes. Not done: user commands in that text, and a
-      directory of command files.
+      that a command makes. The files of
+      `commands.d` are read too. Not done: user commands in the text that a
+      command makes.
 - [ ] Citations and a bibliography (`.bib`, a bibtex/biber build step). The
       syntax must not clash with `\[` (hyperlink) and `\@...@` (inline
       verbatim).
