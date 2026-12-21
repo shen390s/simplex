@@ -58,13 +58,14 @@
 
 ### Added
 
-* Macros: `#define name` with the text of the macro on the indented lines
-  after it, used with `&name arg1 | arg2`. `%1` to `%9` in the text are
+* Macros: the command `define name` with the text of the macro on the
+  indented lines after it, used like a command: `name arg1 | arg2`. The
+  name of a command of simplex cannot be a macro. `%1` to `%9` in the text are
   replaced by the arguments. They only replace text (nothing is run), work
   on whole blocks (not inside a line of text), and can use each other up to
   16 deep. A wrong number of arguments or an unknown name is a warning at
   the line of the use.
-* Inline macros: `#define name inline` with one line of text, used inside
+* Inline macros: `define name inline` with one line of text, used inside
   any line of text as `\&name{arg1|arg2}`. A line of text that contains
   `\&` followed by a letter now needs a defined macro (it is a warning
   otherwise); `\&` followed by anything else is as before.

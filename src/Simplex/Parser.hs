@@ -508,16 +508,16 @@ loadHashbang c b = do
         (\d -> (c, normalizeNewlines d))
 
 
-loadIncludes :: Bool -> [Located] -> IO [Located]
+loadIncludes :: (String -> Bool) -> Bool -> [Located] -> IO [Located]
 -- ^ load other simplex files included via `#include`
-loadIncludes inc toks = fmap expandMacros (includes [] inc toks)
+loadIncludes isCmd inc toks = fmap (expandMacros isCmd) (includes [] inc toks)
 
 -- | Like 'loadIncludes', for tokens that come from the given file, so that an
 -- include leading back to that file is recognised.
-loadIncludesFrom :: FilePath -> [Located] -> IO [Located]
-loadIncludesFrom file toks = do
+loadIncludesFrom :: (String -> Bool) -> FilePath -> [Located] -> IO [Located]
+loadIncludesFrom isCmd file toks = do
     chain <- if null file then return [] else fmap (: []) (canonical file)
-    fmap expandMacros (includes chain True toks)
+    fmap (expandMacros isCmd) (includes chain True toks)
 
 -- | The files being included are kept (the innermost first): an include of
 -- one of them would never end, so it is replaced by an error block.  The
@@ -568,67 +568,74 @@ errorTokens p msg = [(p, TControl ".error"), (p, TBlock msg)]
 -- | A macro: its name and its text (the lines of the definition).
 type Macro = ((Bool, String), String)
 
--- | User-defined macros.  A definition is a block that starts with
--- @#define@, the name and, on the lines that follow, the text of the macro:
+-- | User-defined macros.  A definition is the command @define@ and the name
+-- of the macro, and the text of the macro on the indented lines that follow
+-- it:
 --
--- >   #define note
+-- >   define note
 -- >       .   *Note:* %1 (%2)
 --
 -- (the lines of the text are indented as the text of any block is; the
 -- text is Simplex, as it would stand at the left margin).  An empty line
--- ends the definition.  A line that
--- starts with @&@ and the name uses it, with the arguments after the name,
--- separated by @|@:
+-- ends the definition.  The macro is used like a command, with the
+-- arguments after the name, separated by @|@:
 --
--- >   &note Do not panic. | page 3
+-- >   note Do not panic. | page 3
 --
 -- @%1@ to @%9@ in the text are replaced by the arguments (@%%@ is a percent
 -- sign), and the result is read as if it stood in the document.  Macros
 -- only substitute text: nothing is run.  A macro can use other macros, up to
 -- 'maxMacroDepth' deep.  Problems become error blocks at the place of use.
-expandMacros :: [Located] -> [Located]
-expandMacros = expandWith 0 []
+-- The name of a command of the language cannot be used for a macro: the
+-- function tells which names those are.
+expandMacros :: (String -> Bool) -> [Located] -> [Located]
+expandMacros isCmd = expandWith isCmd 0 []
 
-expandWith :: Int -> [Macro] -> [Located] -> [Located]
-expandWith depth defs ((p, TControl "#define") : (_, TBlock b) : xs) =
-    case defineMacro b of
-        Left msg    -> errorTokens p msg ++ expandWith depth defs xs
-        Right m     -> expandWith depth (m : filter ((/= fst m) . fst) defs) xs
-expandWith depth defs ((p, TControl ('&':name)) : xs) =
-    callMacro depth defs p name args ++ expandWith depth defs rest
-    where (args, rest) = case xs of
-              (_, TBlock b) : r -> (splitArgs b, r)
-              _                 -> ([], xs)
+expandWith :: (String -> Bool) -> Int -> [Macro] -> [Located] -> [Located]
+expandWith isCmd depth defs ((p, TCommand "define" ws) : xs) =
+    case defineMacro isCmd ws body of
+        Left msg    -> errorTokens p msg ++ expandWith isCmd depth defs rest
+        Right m     -> expandWith isCmd depth (m : filter ((/= fst m) . fst) defs) rest
+    where
+        -- the text of the macro starts on the line after the command
+        (body, rest) = case xs of
+            (Pos f l, TBlock b) : r | Pos f (l - 1) == p -> (b, r)
+            _                                            -> ("", xs)
+expandWith isCmd depth defs ((p, TCommand name args) : xs)
+    | Just _ <- lookup (False, name) defs
+    = callMacro isCmd depth defs p name (splitArgs (unwords args))
+        ++ expandWith isCmd depth defs xs
 -- the text of a block that is code, or a file name, is not touched
-expandWith depth defs (x@(_, TControl c) : xs)
+expandWith isCmd depth defs (x@(_, TControl c) : xs)
     | c /= "." && (take 1 c == "." || take 1 c == "#")
-    = x : kept ++ expandWith depth defs rest
+    = x : kept ++ expandWith isCmd depth defs rest
     where (kept, rest) = span (isBlock . snd) xs
 -- the text of any other block may use inline macros
-expandWith depth defs ((p, TControl c) : (q, TBlock b) : xs) =
-    errs ++ (p, TControl c) : (q, TBlock b') : expandWith depth defs xs
+expandWith isCmd depth defs ((p, TControl c) : (q, TBlock b) : xs) =
+    errs ++ (p, TControl c) : (q, TBlock b') : expandWith isCmd depth defs xs
     where (b', errs) = inlineMacros depth defs q b
-expandWith depth defs ((q, TBlock b) : xs) =
-    errs ++ (q, TBlock b') : expandWith depth defs xs
+expandWith isCmd depth defs ((q, TBlock b) : xs) =
+    errs ++ (q, TBlock b') : expandWith isCmd depth defs xs
     where (b', errs) = inlineMacros depth defs q b
-expandWith depth defs (x : xs) = x : expandWith depth defs xs
-expandWith _ _ [] = []
+expandWith isCmd depth defs (x : xs) = x : expandWith isCmd depth defs xs
+expandWith _ _ _ [] = []
 
 maxMacroDepth :: Int
 maxMacroDepth = 16
 
-defineMacro :: String -> Either String Macro
-defineMacro b = case words header of
-    []       -> Left "#define needs the name of the macro"
+-- | A definition: the words after @define@ and the text of the macro.
+defineMacro :: (String -> Bool) -> [String] -> String -> Either String Macro
+defineMacro isCmd ws body = case ws of
+    []       -> Left "define needs the name of the macro"
     (name:_) | not (all macroChar name)
              -> Left ("`" ++ name ++ "' cannot be the name of a macro "
                       ++ "(letters, digits, - and _)")
-    [name]   -> Right ((False, name), drop 1 body)
-    [name, "inline"] -> Right ((True, name), joinLines (drop 1 body))
-    (_:w:_)  -> Left ("#define: unexpected `" ++ w ++ "' after the name of the macro")
-  where (header, body) = break (== '\n') b
-        joinLines = unwords' . lines
-        unwords' = intercalate " " . filter (not . null) . map trimSpace
+             | isCmd name || name == "define"
+             -> Left ("`" ++ name ++ "' is a command of simplex and cannot be a macro")
+    [name]   -> Right ((False, name), body)
+    [name, "inline"] -> Right ((True, name), joinLines body)
+    (_:w:_)  -> Left ("define: unexpected `" ++ w ++ "' after the name of the macro")
+  where joinLines = intercalate " " . filter (not . null) . map trimSpace . lines
         trimSpace = f . f where f = reverse . dropWhile isSpace
 
 macroChar :: Char -> Bool
@@ -646,8 +653,8 @@ splitArgs b
         go acc []           = [reverse acc]
         trim = f . f where f = reverse . dropWhile isSpace
 
-callMacro :: Int -> [Macro] -> Pos -> String -> [String] -> [Located]
-callMacro depth defs p name args = case lookup (False, name) defs of
+callMacro :: (String -> Bool) -> Int -> [Macro] -> Pos -> String -> [String] -> [Located]
+callMacro isCmd depth defs p name args = case lookup (False, name) defs of
     Nothing -> errorTokens p ("unknown macro `" ++ name ++ "'")
     Just text
         | depth >= maxMacroDepth
@@ -658,7 +665,7 @@ callMacro depth defs p name args = case lookup (False, name) defs of
                               ++ " argument" ++ (if need == 1 then "" else "s")
                               ++ ", but is given " ++ show (length args))
         | otherwise
-            -> expandWith (depth + 1) defs
+            -> expandWith isCmd (depth + 1) defs
                   [ (p, t) | (_, t) <- lexLocated "" (substitute args text) ]
         where need = argumentsUsed text
 

@@ -1568,28 +1568,29 @@ label sec:include-directive
 label sec:macros
 
     A macro is a piece of text that is written once and used many times.
-    It is defined with \#\#define#, followed by the name of the macro (letters,
-    digits, \#-# and \#_#). The lines after it, indented like the text of any
-    block, are the text of the macro. The text is *Simplex* as it would
-    stand at the left margin of the document, so a paragraph needs its
-    \#.# in front. The definition ends with the next empty line.
+    It is defined with the command \#define#, followed by the name of the
+    macro (letters, digits, \#-# and \#_#). The lines after it, indented like
+    the text of any block, are the text of the macro. The text is *Simplex*
+    as it would stand at the left margin of the document, so a paragraph
+    needs its \#.# in front. The definition ends with the next empty line.
+    The name of a command of simplex cannot be used for a macro.
 
-.!  #define note
+.!  define note
         .   *Note:* %1 (%2)
 
-    A line that starts with \#&# and the name of a macro uses the macro. The
-    arguments follow, separated by \#|# (write \#\|# for a bar that belongs to
-    the text). In the text of the macro, \#%1# to \#%9# stand for the arguments
+    A macro is used like a command: its name, then the arguments, separated
+    by \#|# (write \#\|# for a bar that belongs to the text). In the text of the macro, \#%1# to \#%9# stand for the arguments
     and \#%%# for a percent sign. A macro takes as many arguments as the
     highest number in its text.
 
-.!  &note Do not panic. | page 3
+.!  note Do not panic. | page 3
 
     The result is the same as writing
     \#.   *Note:* Do not panic. (page 3)# there. A macro that is given the
-    wrong number of arguments, a name that was not defined, and macros that
-    use each other more than 16 deep are reported as errors (warnings at the
-    line of the use, errors with \#--strict#).
+    wrong number of arguments and macros that use each other more than 16
+    deep are reported as errors (warnings at the line of the use, errors with
+    \#--strict#). A name that was not defined is an unknown command, as
+    for any other word.
 
     Macros are replaced after the files are included, so a macro that is
     defined in an included file can be used in the file that includes it, but
@@ -1600,7 +1601,7 @@ label sec:macros
     \#inline# after the name, and its text is one line of text (several
     lines are joined by a space):
 
-.!  #define tm inline
+.!  define tm inline
         Simplex(TM)
 
     It is used with \#\&name{arg1|arg2}#, for example \#\&tm{}#. The braces
@@ -1924,6 +1925,10 @@ newpage
 
 ::  Huge:
     Like \#\Huge# in \LaTeX.
+
+::  define:
+    Defines a macro: the name, and the text on the lines after it.
+    \break Usage: *define <name>* (see \<sec:macros>)
 
 ::  ignore:
     Ignores the document upto the next \#endignore#.

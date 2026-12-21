@@ -83,7 +83,7 @@ def code_commands():
     sc = section(SRC["Config"], "specialCommands", "\n   ]")
     names |= set(re.findall(r'^\s*[=\[ ,]*"([A-Za-z-]+)"\s*~>', sc, re.M))
     # handled by the parser or the translator, not by the tables
-    for n in ("ignore", "endignore", "noinclude", "endnoinclude", "float-barrier"):
+    for n in ("ignore", "endignore", "noinclude", "endnoinclude", "float-barrier", "define"):
         if '"%s"' % n in SRC["Parser"] + SRC["ToTeX"] + SRC["Config"]:
             names.add(n)
     return names

@@ -1,7 +1,7 @@
 {-# LANGUAGE Haskell2010 #-}
 
 module Simplex.Config (
-        verbs, knownLengths, knownSymbols, knownCommands,
+        verbs, knownLengths, knownSymbols, knownCommands, isCommand,
         specialCommands, specialSymbols,
         Config (..), config, defaultConfig,
         documentClasses, directiveFlags, directiveValues, directiveRequired, defaultClosing, defaultOpening
@@ -14,6 +14,7 @@ import Simplex.ConfigData
 import Simplex.Util
 
 import Data.List
+import Data.Maybe (isJust)
 
 config cfg (Document blocks props)
  = configuration { oLetter = maybe False (const True)
@@ -385,3 +386,11 @@ specialCommands
                             ("\\caption{" ++ concat (intersperse " " x) ++ "}"))
    ]
 
+
+-- | Whether a word is a command of the language (so a macro cannot have that
+-- name).
+isCommand :: String -> Bool
+isCommand c = c `elem` knownCommands
+    || c `elem` ["ignore", "image", "define"]
+    || isJust (lookup c knownLengths)
+    || isJust (lookup c specialCommands)

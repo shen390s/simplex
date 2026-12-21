@@ -27,6 +27,7 @@ import System.Timeout (timeout)
 
 import Simplex.Build
 import Simplex.CmdLineOpts (OutType (..), Opts (..), defOpts, outExt, parseFlags, parseOutType)
+import Simplex.Config (isCommand)
 import Simplex.ConfigData (Config (..), defaultConfig)
 import Simplex.EscapeTeX (escapeTeX, plainTeX, renderInline)
 import Simplex.Backend (Backend (..), renderDocument, renderPages)
@@ -366,41 +367,45 @@ unitTests =
                 Right _ -> True
                 _ -> False))
     , ("a macro is replaced by its text with the arguments",
-            let viaMacros s = toTeX defaultConfig (parse (map snd (expandMacros (lexLocated "f" s))))
-            in  viaMacros "#define note\n    .   Note: %1 (%2) 100%%\n\n&note A | B\n"
+            let viaMacros s = toTeX defaultConfig (parse (map snd (expandMacros isCommand (lexLocated "f" s))))
+            in  viaMacros "define note\n    .   Note: %1 (%2) 100%%\n\nnote A | B\n"
                     == translate ".   Note: A (B) 100%\n"
-                && viaMacros "#define two\n    *   %1\n    *   %2\n\n&two a \\| b | c\n"
+                && viaMacros "define two\n    *   %1\n    *   %2\n\ntwo a \\| b | c\n"
                     == translate "*   a | b\n*   c\n"
-                && viaMacros "#define hi\n    .   Hello\n\n&hi\n&hi\n"
+                && viaMacros "define hi\n    .   Hello\n\nhi\nhi\n"
                     == translate ".   Hello\n\n.   Hello\n"
                 -- a later definition replaces an earlier one; macros use macros
-                && viaMacros "#define a\n    .   one\n\n#define a\n    .   two\n\n&a\n"
+                && viaMacros "define a\n    .   one\n\ndefine a\n    .   two\n\na\n"
                     == translate ".   two\n"
-                && viaMacros "#define in\n    .   [%1]\n\n#define out\n    &in <%1>\n\n&out x\n"
+                && viaMacros "define in\n    .   [%1]\n\ndefine out\n    in <%1>\n\nout x\n"
                     == translate ".   [<x>]\n")
     , ("macro mistakes are errors at the place of use",
             let msgs s = [ m | (TControl ".error", TBlock m) <- zip ts (drop 1 ts) ]
-                    where ts = map snd (expandMacros (lexLocated "f" s))
-            in  msgs "&nothing x\n" == ["unknown macro `nothing'"]
-                && msgs "#define n\n    .   %1 %2\n\n&n a\n"
+                    where ts = map snd (expandMacros isCommand (lexLocated "f" s))
+                viaMacrosOf s = toTeX defaultConfig (parse (map snd (expandMacros isCommand (lexLocated "f" s))))
+            in  msgs "nothing x\n" == []
+                && msgs "define newpage\n    .   x\n" == ["`newpage' is a command of simplex and cannot be a macro"]
+                && msgs "define label\n    .   x\n\ndefine tableofcontents\n    .   x\n" /= []
+                && viaMacrosOf "define e\n\n    text\n\ne\n" == viaMacrosOf "    text\n"
+                && msgs "define n\n    .   %1 %2\n\nn a\n"
                     == ["macro `n' takes 2 arguments, but is given 1"]
-                && msgs "#define n\n    .   x\n\n&n a\n"
+                && msgs "define n\n    .   x\n\nn a\n"
                     == ["macro `n' takes 0 arguments, but is given 1"]
-                && length (msgs "#define r\n    &r\n\n&r\n") == 1
-                && length (msgs "#define a b\n    .   x\n\n#define\n\n#define a.b\n    .   x\n") == 3)
+                && length (msgs "define r\n    r\n\nr\n") == 1
+                && length (msgs "define a b\n    .   x\n\ndefine\n\ndefine a.b\n    .   x\n") == 3)
     , ("inline macros are replaced inside the text of blocks",
-            let viaMacros s = toTeX defaultConfig (parse (map snd (expandMacros (lexLocated "f" s))))
-                tm = "#define tm inline\n    Simplex(TM)\n\n"
+            let viaMacros s = toTeX defaultConfig (parse (map snd (expandMacros isCommand (lexLocated "f" s))))
+                tm = "define tm inline\n    Simplex(TM)\n\n"
             in  viaMacros (tm ++ ".   Use \\&tm and \\&tm{}, \\&tm.\n")
                     == translate ".   Use Simplex(TM) and Simplex(TM), Simplex(TM).\n"
                 && viaMacros (tm ++ "=   About \\&tm\n") == translate "=   About Simplex(TM)\n"
                 && viaMacros (tm ++ "*   \\&tm\n*   two\n") == translate "*   Simplex(TM)\n*   two\n"
-                && viaMacros "#define b inline\n    **%1**-%2\n\n.   \\&b{x|y} z \\&b{a \\| b|c}\n"
+                && viaMacros "define b inline\n    **%1**-%2\n\n.   \\&b{x|y} z \\&b{a \\| b|c}\n"
                     == translate ".   **x**-y z **a | b**-c\n"
                 -- the arguments can use macros, and macros use macros
-                && viaMacros "#define i inline\n    <%1>\n\n.   \\&i{a \\&i{b} c}\n"
+                && viaMacros "define i inline\n    <%1>\n\n.   \\&i{a \\&i{b} c}\n"
                     == translate ".   <a <b> c>\n"
-                && viaMacros (tm ++ "#define two\n    .   \\&tm and \\&tm\n\n&two\n")
+                && viaMacros (tm ++ "define two\n    .   \\&tm and \\&tm\n\ntwo\n")
                     == translate ".   Simplex(TM) and Simplex(TM)\n"
                 -- code, and the text of a macro of blocks, are not touched
                 && viaMacros (tm ++ ".   \\#\\&tm# and \\!\\&tm!\n") == translate ".   \\#\\&tm# and \\!\\&tm!\n"
@@ -408,12 +413,12 @@ unitTests =
                 && viaMacros ".   AT \\& T \\&\n" == translate ".   AT \\& T \\&\n")
     , ("inline macro mistakes are errors at the place of use",
             let msgs s = [ m | (TControl ".error", TBlock m) <- zip ts (drop 1 ts) ]
-                    where ts = map snd (expandMacros (lexLocated "f" s))
-                b = "#define b inline\n    %1%2\n\n"
+                    where ts = map snd (expandMacros isCommand (lexLocated "f" s))
+                b = "define b inline\n    %1%2\n\n"
             in  msgs ".   a \\&zz b\n" == ["unknown inline macro `zz'"]
                 && msgs (b ++ ".   \\&b{x}\n") == ["macro `b' takes 2 arguments, but is given 1"]
                 && msgs (b ++ ".   \\&b{x|y\n") == ["the arguments of macro `b' are not closed (missing })"]
-                && length (msgs "#define r inline\n    \\&r\n\n.   \\&r\n") == 1)
+                && length (msgs "define r inline\n    \\&r\n\n.   \\&r\n") == 1)
     , ("every template is sound, translates and builds without warnings",
             not (null templates)
             && length (nub templateNames) == length templateNames
@@ -904,7 +909,7 @@ includeResult files = withTempDir $ \dir -> do
     mapM_ (\(name, text) -> writeFile (path name) (replace "DIR" dir text)) files
     src <- readFile (path "main.simplex")
     r <- timeout 5000000 $ do
-        toks <- loadIncludesFrom (path "main.simplex")
+        toks <- loadIncludesFrom isCommand (path "main.simplex")
                     (lexLocated (path "main.simplex") (replace "DIR" dir src))
         _ <- evaluate (length (show toks))
         return (map snd toks)

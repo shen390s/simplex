@@ -156,8 +156,8 @@ Keep the leniency described above; each step is checked against the golden tests
       `article`, `report`, `letter`; `Simplex.Templates`; `--force` to
       overwrite).
 - [x] User-defined commands as templates in the document (substitution of
-      numbered parameters). No scripting language. Done: `#define` and
-      `&name args` (manual, "Macros"), `#define name inline` and
+      numbered parameters). No scripting language. Done: `define` and
+      `name args` (manual, "Macros"), `define name inline` and
       `\&name{args}` inside lines of text.
       Not done: text that differs per backend, a body with empty lines, a user-level config file that maps names to
       external commands (a document must not run commands on its own).
