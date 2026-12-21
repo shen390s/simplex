@@ -43,6 +43,15 @@
 
 ### Added
 
+* More warnings, each with `file:line`: an unclosed marker is now reported at
+  the line where it is (for a paragraph, heading or definition), also in
+  arrow paragraphs, remarks, table cells and captions; an empty heading; a
+  directive that needs a value and has none (`@tocdepth`, `@margin-left`, ...;
+  `@lhead`, `@date` and the like may be empty on purpose); an unknown
+  directive, with a suggestion (`@titel`); an unknown option, colour or a
+  second alignment in a table cell (`>Lpurple`); a column specification
+  (`>@`) with fewer columns than a row has cells.
+
 * Experimental native HTML output: `--type=html5` writes a single HTML5 file
   without running TeX. The `html` type (lwarp) is unchanged. It has a table
   of contents, section numbers, numbered figures, footnotes as end notes and

@@ -43,6 +43,7 @@ render nested = concatMap node
         node (PageRef l) = "\\pageref{" ++ l ++ "}"
         node (NumRef l _ _) = "\\ref{" ++ l ++ "}"
         node (NoteRef _) = ""
+        node (At _) = ""
 
         noNewline c = if c == '\n' then ' ' else c
 

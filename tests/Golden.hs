@@ -31,7 +31,7 @@ import Simplex.Backend.LaTeX (latexBackend)
 import Simplex.Backend.HTML (htmlBackend, safeUrl)
 import Simplex.Parser (Block (..), Document (..), Pos (..), Token (..), directivesOf, lex, lexLocated, loadIncludesFrom, parse, parseLocated, showPos)
 import Simplex.Specials (Plan (..), newSpec, plan, processSpecials, rendererFor, stemFor)
-import Simplex.ToTeX (directiveProblems, toTeX, verbatimNames, warnings)
+import Simplex.ToTeX (directiveProblems, toTeX, verbatimNames, warnings, warningsAt)
 import Simplex.Util (exec, isValidLength, readNat)
 
 goldenDir :: FilePath
@@ -94,6 +94,14 @@ breakOn pat s = go "" s
 
 notInfixOf :: String -> String -> Bool
 notInfixOf a b = not (a `isInfixOf` b)
+
+-- | The warnings of a document with the line inside their block.
+warnLines :: String -> [(Int, String)]
+warnLines src = [ (l, m) | (_, l, m) <- warningsAt (parse (lex src)) ]
+
+-- | The messages about the directives of a document.
+directiveWarns :: String -> [String]
+directiveWarns = map snd . directiveProblems . directivesOf . lexLocated "f"
 
 -- | The texts of the warnings for a document.
 warns :: String -> [String]
@@ -610,6 +618,52 @@ unitTests =
     , ("html: LaTeX-only parts are left out",
             not ("documentclass" `isInfixOf` html ".   a\n")
             && "LaTeX block left out" `isInfixOf` html ".latex\n    \\foo\n")
+    , ("an unclosed marker is reported on its own line",
+            warnLines ".   one\n    two *three\n    four\n" == [(1, "`*' is not closed; the rest of the text is emphasised")]
+            && warnLines ".   one\n    two\n    three _four\n" == [(2, "`_' is not closed; the rest of the text is underlined")]
+            && map fst (warnLines "=   Title *x\n") == [0]
+            && map fst (warnLines ".   a *b\n    c _d\n") == [0, 1])
+    , ("the line of a marker in a definition counts from the term",
+            map fst (warnLines ":=  Term: some *text\n") == [0]
+            && map fst (warnLines ":=  Term\n    on two lines: some *text\n") == [1])
+    , ("items are named when there are several",
+            map snd (warnLines "*   a *b\n") == ["`*' is not closed; the rest of the text is emphasised"]
+            && map snd (warnLines "*   fine\n*   a *b\n")
+               == ["item 2: `*' is not closed; the rest of the text is emphasised"]
+            && map snd (warnLines ":   t: d\n:   u: v *x\n")
+               == ["item 2: `*' is not closed; the rest of the text is emphasised"])
+    , ("arrow paragraphs and remarks are checked too",
+            length (warns "=>  a *b\n") == 1 && length (warns ":-  t: a *b\n") == 1)
+    , ("an empty heading is reported",
+            warns "=\n\n.   x\n" == ["empty heading"] && null (warns "=   T\n"))
+    , ("a directive that needs a value and has none is reported",
+            directiveWarns "@tocdepth\n\n@margin-left\n\n@css\n\n=   T\n"
+            == ["@tocdepth needs a value", "@margin-left needs a value", "@css needs a value"])
+    , ("directives that may be empty are not reported",
+            null (directiveWarns "@lhead\n\n@rhead\n\n@date\n\n@title\n\n@cjk\n\n@draft\n\n@book\n\n=   T\n"))
+    , ("an unknown directive is reported, with a suggestion",
+            directiveWarns "@frobnicate x\n\n@titel T\n\n@fontsize 11pt\n"
+            == ["unknown directive @frobnicate", "unknown directive @titel; did you mean `@title'?"])
+    , ("a value that is not usable is still reported once",
+            directiveWarns "@tocdepth abc\n" == ["invalid value for @tocdepth: \"abc\" (ignored)"])
+    , ("unknown cell options are reported",
+            warns ">%  a\n" == ["unknown cell option `%' in `>%'"]
+            && warns ">purple  a\n" == ["unknown colour `purple' in `>purple' (red, yellow, blue, green or gray)"]
+            && warns ">LR  a\n" == ["more than one alignment in `>LR' (use one of L, R or C)"]
+            && warns ">Q  a\n" == ["unknown cell option `Q' in `>Q'"])
+    , ("known cell options are not reported",
+            null (warns ">2Lred  a\n>|C$  b\n>#  c\n>!R  d\n>1,2  e\n"))
+    , ("a column specification shorter than the cells is reported",
+            warns ">@  cl\n>   a\n>   b\n>   c\n"
+            == ["the column specification `cl' describes 2 columns, but a row has 3 cells; the others are left-aligned"]
+            && null (warns ">@  p{3cm}l\n>   a\n>   b\n")
+            && null (warns ">   a\n>   b\n>   c\n"))
+    , ("a short row is not a problem",
+            null (warns ">   a\n>   b\n>+\n>   c\n"))
+    , ("unclosed markers in table cells and captions are reported",
+            warns ">   a\n>   b *c\n" == ["row 1, cell 2: `*' is not closed; the rest of the text is emphasised"]
+            && warns ">^  Cap _x\n>   a\n" == ["caption: `_' is not closed; the rest of the text is underlined"]
+            && null (warns ">#  *x\n>$  $y\n"))
     , ("a bare paragraph starts on its first line",
             snd (parseLocated (lexLocated "f" "    one\n    two\n\n    three\n"))
             == [Pos "f" 1, Pos "f" 4])

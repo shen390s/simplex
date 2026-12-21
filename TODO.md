@@ -108,12 +108,18 @@ Keep the leniency described above; each step is checked against the golden tests
 - [x] Make the parser table-driven: `simpleBlocks` and `runBlocks` map a
       control symbol to a block kind. List nesting already counts the repeated
       markers.
-- [ ] Collect diagnostics from the lexer and parser with positions. Done:
-      unclosed inline markers in paragraphs, headings, list items and
-      descriptions, shown with the position of the block. Still open: a
-      directive without a value, a malformed table row, unclosed markers in
-      table cells, and the position of the marker inside the block (not just
-      the block start).
+- [x] Collect diagnostics from the lexer and parser with positions. All
+      warnings, never fatal: unclosed inline markers (in paragraphs, headings,
+      definitions, arrow paragraphs, lists, descriptions, table cells and
+      captions), shown with the line of the marker for a text in one piece;
+      an empty heading; a directive that needs a value and has none; an
+      unknown directive (with a suggestion); unknown cell options, an unknown
+      colour or two alignments in a table cell; a column specification with
+      fewer columns than a row has cells; plus the ones from before (unknown
+      block or command, wrong arguments, groups left open). Not exact: a
+      problem in a list item, a description or a table cell is shown at the
+      start of the block and names the item, row and cell, because the line
+      of each item is not kept.
 
 ## 4. Features (from the Typst / Pollen / Punct review)
 

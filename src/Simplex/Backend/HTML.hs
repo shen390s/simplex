@@ -404,6 +404,7 @@ htmlText = concatMap node
         node (FootnoteLink u t _) = "<span class=\"footnote\">" ++ link u (Just (code u)) ++ maybe "" ((" \8211 " ++) . htmlText . lead) t ++ "</span>"
         node (Link u t _)     = link u (fmap (htmlText . lead) t)
         node (LinkCode u t _) = link u (Just (code u ++ maybe "" ((" \8211 " ++) . htmlText . lead) t))
+        node (At _) = ""
         node (NoteRef k) = "<sup class=\"fnref\"><a id=\"fnref-" ++ show k ++ "\" href=\"#fn-" ++ show k
                            ++ "\">" ++ show k ++ "</a></sup>"
         node (NumRef l n href) = "<a href=\"" ++ escape href ++ "\">" ++ escape (if null n then l else n) ++ "</a>"

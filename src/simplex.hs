@@ -183,8 +183,9 @@ build opts file = do
         tex = if optType opts == HTML5 then concat htmlPages else toTeX cfg doc
         -- the specials replace each block by exactly one block, so the
         -- positions of the parsed document still line up
-        where' i = maybe file showPos (lookup i (zip [0 :: Int ..] positions))
-        ws  = [ where' i ++ ": warning: " ++ m | (i, m) <- warnings doc ]
+        where' i extra = maybe file (showPos . down extra) (lookup i (zip [0 :: Int ..] positions))
+        down extra (Pos f l) = Pos f (l + extra)
+        ws  = [ where' i extra ++ ": warning: " ++ m | (i, extra, m) <- warningsAt doc ]
               ++ [ showPos p ++ ": warning: " ++ m | (p, m) <- directiveProblems (directivesOf tok) ]
         cjk = isJust (lookup "cjk" (docProps doc))
         generated = sRemoveFiles spec

@@ -8,7 +8,7 @@
 -- text, like an unclosed group in TeX.  The tree records that, so that it
 -- can be reported ('inlineProblems').
 module Simplex.Inline (
-        Inline(..), parseInline, inlineProblems, flatten, rewrite
+        Inline(..), parseInline, inlineProblems, inlineProblemsAt, flatten, rewrite
     ) where
 
 import Simplex.Symbols
@@ -35,95 +35,110 @@ data Inline
     | PageRef String                       -- ^ @\\(label)@
     | NoteRef Int                          -- ^ the mark of an end note (made by a backend's driver)
     | NumRef String String String          -- ^ a reference: label, the number it stands for (may be empty), address
+    | At Int                               -- ^ where the next marker is, when it is not closed (offset in the text; no output)
     deriving (Eq, Show)
 
 -- | Parses a text.
 parseInline :: String -> [Inline]
-parseInline [] = []
+parseInline = parseAt 0
 
-parseInline xs
-    | a /= "" = Tex a : (if endsWord xs then keepShortcut' b else parseInline b)
-        where (a, b) = ensureText xs
+-- | Parses a text that starts at the given offset of the text it was cut
+-- from.  A marker that is not closed is preceded by an 'At' node, which says
+-- where the marker is.  The offsets are worked out only when they are asked
+-- for, so parsing for output does not pay for them.
+parseAt :: Int -> String -> [Inline]
+parseAt base str = go str
+    where
+        total = length str
+        -- the offset of the place where the rest of the text @s@ starts
+        off s = base + total - length s
+        -- the 'At' node for an unclosed marker that starts at @s@
+        mark s ok = if ok then [] else [At (off s)]
+        -- the text that starts @n@ characters after the start of @s@
+        sub s n = parseAt (off s + n)
+        subMaybe _ _ [] = Nothing
+        subMaybe s n ns = Just (sub s n ns)
 
-parseInline ('$':' ':xs) = Tex "\\$" : parseInline xs
-parseInline ('$':xs) = let (m, ms) = break (== '$') xs
-                       in Math m (closed ms) : parseInline (tail' ms)
+        go [] = []
 
-parseInline ('\\':' ':xs) = Tex "\\textbackslash{}" : parseInline xs
+        go xs
+            | a /= "" = Tex a : (if endsWord xs then keep b else go b)
+            where (a, b) = ensureText xs
 
-parseInline ('\\':'^':'^':xs) =
-    let (m, ms) = break (== '^') xs
-        (url, ns) = break (== ' ') m
-    in  FootnoteLink url (text ns) (closed ms) : parseInline (tail' ms)
+        go ('$':' ':xs) = Tex "\\$" : go xs
+        go s@('$':xs) = let (m, ms) = break (== '$') xs
+                        in  mark s (closed ms) ++ Math m (closed ms) : go (tail' ms)
 
-parseInline ('\\':'^':xs) = let (m, ms) = break (== '^') xs
-                            in  Footnote (parseInline m) (closed ms) : parseInline (tail' ms)
+        go ('\\':' ':xs) = Tex "\\textbackslash{}" : go xs
 
-parseInline ('\\':'[':xs) =
-    let (m, ms) = break (== ']') xs
-        (url, ns) = break (== ' ') m
-    in  Link url (text ns) (closed ms) : parseInline (tail' ms)
+        go s@('\\':'^':'^':xs) =
+            let (m, ms) = break (== '^') xs
+                (url, ns) = break (== ' ') m
+            in  mark s (closed ms) ++ FootnoteLink url (subMaybe s (3 + length url) ns) (closed ms) : go (tail' ms)
 
-parseInline ('\\':'{':xs) =
-    let (m, ms) = break (== '}') xs
-        (url, ns) = break (== ' ') m
-    in  LinkCode url (text ns) (closed ms) : parseInline (tail' ms)
+        go s@('\\':'^':xs) =
+            let (m, ms) = break (== '^') xs
+            in  mark s (closed ms) ++ Footnote (sub s 2 m) (closed ms) : go (tail' ms)
 
--- a reference whose label is not closed (labels have no spaces) is printed literally
-parseInline ('\\':'<':xs) = case break (`elem` "> \n") xs of
-    (m, '>':ns) -> Ref m : parseInline ns
-    _           -> Tex "\\textbackslash{}\\textless{}" : parseInline xs
+        go s@('\\':'[':xs) =
+            let (m, ms) = break (== ']') xs
+                (url, ns) = break (== ' ') m
+            in  mark s (closed ms) ++ Link url (subMaybe s (2 + length url) ns) (closed ms) : go (tail' ms)
 
-parseInline ('\\':'(':xs) = case break (`elem` ") \n") xs of
-    (m, ')':ns) -> PageRef m : parseInline ns
-    _           -> Tex "\\textbackslash{}(" : parseInline xs
+        go s@('\\':'{':xs) =
+            let (m, ms) = break (== '}') xs
+                (url, ns) = break (== ' ') m
+            in  mark s (closed ms) ++ LinkCode url (subMaybe s (2 + length url) ns) (closed ms) : go (tail' ms)
 
-parseInline ('\\':x:xs)
-    | x `elem` verbs = let (m, ms) = break (== x) xs
-                       in Verb x m (closed ms) : parseInline (tail' ms)
+        -- a reference whose label is not closed (labels have no spaces) is printed literally
+        go ('\\':'<':xs) = case break (`elem` "> \n") xs of
+            (m, '>':ns) -> Ref m : go ns
+            _           -> Tex "\\textbackslash{}\\textless{}" : go xs
 
--- a backslash before an inline marker prints the marker
-parseInline ('\\':x:xs)
-    | x `elem` "*_$/\\" = Tex (literal x) : parseInline xs
-    where literal c = case c of
-              '_'  -> "\\_"
-              '$'  -> "\\$"
-              '\\' -> "\\textbackslash{}"
-              _    -> [c]
+        go ('\\':'(':xs) = case break (`elem` ") \n") xs of
+            (m, ')':ns) -> PageRef m : go ns
+            _           -> Tex "\\textbackslash{}(" : go xs
 
-parseInline ('_':' ':xs) = Tex "\\_" : parseInline xs
-parseInline ('_':xs) = let (m, ms) = break (== '_') xs
-                       in Underline (parseInline m) (closed ms) : parseInline (tail' ms)
+        go s@('\\':x:xs)
+            | x `elem` verbs = let (m, ms) = break (== x) xs
+                               in  mark s (closed ms) ++ Verb x m (closed ms) : go (tail' ms)
 
-parseInline ('/':'/':' ':xs) = Tex "//" : parseInline xs
-parseInline ('/':'/':xs) = let (m, ms) = splitPair '/' xs
-                           in SmallCaps (parseInline m) (isJust' ms) : parseInline (fromMaybe "" ms)
+        -- a backslash before an inline marker prints the marker
+        go ('\\':x:xs)
+            | x `elem` "*_$/\\" = Tex (literal x) : go xs
+            where literal c = case c of
+                      '_'  -> "\\_"
+                      '$'  -> "\\$"
+                      '\\' -> "\\textbackslash{}"
+                      _    -> [c]
 
-parseInline ('*':'*':' ':xs) = Tex "**" : parseInline xs
-parseInline ('*':'*':xs) = let (m, ms) = splitPair '*' xs
-                           in Bold (parseInline m) (isJust' ms) : parseInline (fromMaybe "" ms)
+        go ('_':' ':xs) = Tex "\\_" : go xs
+        go s@('_':xs) = let (m, ms) = break (== '_') xs
+                        in  mark s (closed ms) ++ Underline (sub s 1 m) (closed ms) : go (tail' ms)
 
-parseInline ('*':' ':xs) = Tex "*" : parseInline xs
-parseInline ('*':xs) = let (m, ms) = splitEmph xs
-                       in Emph (parseInline m) (isJust' ms) : parseInline (fromMaybe "" ms)
+        go ('/':'/':' ':xs) = Tex "//" : go xs
+        go s@('/':'/':xs) = let (m, ms) = splitPair '/' xs
+                            in  mark s (isJust' ms) ++ SmallCaps (sub s 2 m) (isJust' ms) : go (fromMaybe "" ms)
 
-parseInline (x:xs)
-    | wordChar x, Just (lit, rest) <- protectedShortcut xs
-    = Text [x] : Tex lit : parseInline rest
+        go ('*':'*':' ':xs) = Tex "**" : go xs
+        go s@('*':'*':xs) = let (m, ms) = splitPair '*' xs
+                            in  mark s (isJust' ms) ++ Bold (sub s 2 m) (isJust' ms) : go (fromMaybe "" ms)
 
-parseInline (x:xs) = Text [x] : parseInline xs
+        go ('*':' ':xs) = Tex "*" : go xs
+        go s@('*':xs) = let (m, ms) = splitEmph xs
+                        in  mark s (isJust' ms) ++ Emph (sub s 1 m) (isJust' ms) : go (fromMaybe "" ms)
 
--- | Continues with the rest of the text, writing a bracket shortcut at the
--- start of it literally.
-keepShortcut' :: String -> [Inline]
-keepShortcut' b = case protectedShortcut b of
-    Just (lit, rest) -> Tex lit : parseInline rest
-    Nothing          -> parseInline b
+        go (x:xs)
+            | wordChar x, Just (lit, rest) <- protectedShortcut xs
+            = Text [x] : Tex lit : go rest
 
--- | The text after a url, if there is any (it starts with a space).
-text :: String -> Maybe [Inline]
-text [] = Nothing
-text ns = Just (parseInline ns)
+        go (x:xs) = Text [x] : go xs
+
+        -- continues with the rest of the text, writing a bracket shortcut at
+        -- the start of it literally
+        keep b = case protectedShortcut b of
+            Just (lit, rest) -> Tex lit : go rest
+            Nothing          -> go b
 
 closed :: String -> Bool
 closed = not . null
@@ -163,19 +178,39 @@ splitEmph = go
 -- | Problems in a text: markers that are not closed.  Each unclosed marker
 -- runs to the end of the text.
 inlineProblems :: [Inline] -> [String]
-inlineProblems = concatMap node
+inlineProblems = map snd . inlineProblemsAt
+
+-- | Like 'inlineProblems', with the offset in the text of each marker.
+inlineProblemsAt :: [Inline] -> [(Int, String)]
+inlineProblemsAt = go 0
     where
-        node (Math _ False)         = [open "$" "is math"]
-        node (Emph is c)            = unclosed c "*" "is emphasised" ++ inlineProblems is
-        node (Bold is c)            = unclosed c "**" "is bold" ++ inlineProblems is
-        node (SmallCaps is c)       = unclosed c "//" "is in small capitals" ++ inlineProblems is
-        node (Underline is c)       = unclosed c "_" "is underlined" ++ inlineProblems is
-        node (Verb d _ False)       = [open ['\\', d] "is verbatim"]
-        node (Footnote is c)        = unclosed c "\\^" "is in the footnote" ++ inlineProblems is
-        node (FootnoteLink _ t c)   = unclosed c "\\^^" "is in the footnote" ++ maybe [] inlineProblems t
-        node (Link _ t c)           = unclosed c "\\[" "is in the link" ++ maybe [] inlineProblems t
-        node (LinkCode _ t c)       = unclosed c "\\{" "is in the link" ++ maybe [] inlineProblems t
-        node _                      = []
+        go _ [] = []
+        go _ (At k : xs) = go k xs
+        go k (n : xs) = [ (k, m) | m <- own n ] ++ concatMap (go 0) (kids n) ++ go 0 xs
+
+        own n = case n of
+            Math _ False         -> [open "$" "is math"]
+            Emph _ c             -> unclosed c "*" "is emphasised"
+            Bold _ c             -> unclosed c "**" "is bold"
+            SmallCaps _ c        -> unclosed c "//" "is in small capitals"
+            Underline _ c        -> unclosed c "_" "is underlined"
+            Verb d _ False       -> [open ['\\', d] "is verbatim"]
+            Footnote _ c         -> unclosed c "\\^" "is in the footnote"
+            FootnoteLink _ _ c   -> unclosed c "\\^^" "is in the footnote"
+            Link _ _ c           -> unclosed c "\\[" "is in the link"
+            LinkCode _ _ c       -> unclosed c "\\{" "is in the link"
+            _                    -> []
+
+        kids n = case n of
+            Emph is _            -> [is]
+            Bold is _            -> [is]
+            SmallCaps is _       -> [is]
+            Underline is _       -> [is]
+            Footnote is _        -> [is]
+            FootnoteLink _ t _   -> maybe [] (: []) t
+            Link _ t _           -> maybe [] (: []) t
+            LinkCode _ t _       -> maybe [] (: []) t
+            _                    -> []
 
         unclosed True _ _  = []
         unclosed False m w = [open m w]

@@ -44,14 +44,17 @@ data TableOpt = TableOpt {
     tableDef :: String,
     tableX :: Bool,
     tableCaptionTop :: Maybe String,
-    tableCaptionBottom :: Maybe String
+    tableCaptionBottom :: Maybe String,
+    -- | problems with the options of the cells (see 'cellIssues')
+    tableIssues :: [String]
 } deriving (Eq, Show)
 
 newTableOpt = TableOpt {
     tableDef = "",
     tableX = False,
     tableCaptionTop = Nothing,
-    tableCaptionBottom = Nothing
+    tableCaptionBottom = Nothing,
+    tableIssues = []
 }
 
 type Table = (TableOpt, [(RowType, [(Cell, String)])])
@@ -282,10 +285,24 @@ parseTable' (opt, _rows@((_t,r):rs)) ((_, TControl ">+") : (_, TBlock _b) : xs)
   = parseTable' (opt, ((NoBorder, []) : (NoBorder, r) : rs)) xs
 
 parseTable' (opt, _rows@((t,r):rs)) ((_, TControl ('>':c)) : (_, TBlock b) : xs)
-  = parseTable' (opt, ((t, (parseCell c, b):r):rs)) xs
+  = parseTable' (opt { tableIssues = tableIssues opt ++ cellIssues c }, ((t, (parseCell c, b):r):rs)) xs
 
 parseTable' (opt, rows) xs
   = ((opt, map (\(t,r) -> (t, reverse r)) $ reverse rows), xs)
+
+-- | What is wrong with the options of a cell (the @RC2red@ of @>RC2red@):
+-- characters that mean nothing there, a colour that is not known, and more
+-- than one alignment.  The cell is still made, without those options.
+cellIssues :: String -> [String]
+cellIssues c =
+       [ "unknown cell option `" ++ [x] ++ "' in `>" ++ c ++ "'" | x <- c, not (known x) ]
+    ++ [ "unknown colour `" ++ lower ++ "' in `>" ++ c ++ "' (red, yellow, blue, green or gray)"
+       | not (null lower), lower `notElem` ["red", "yellow", "blue", "green", "gray"] ]
+    ++ [ "more than one alignment in `>" ++ c ++ "' (use one of L, R or C)"
+       | length (filter (`elem` "LRC") c) > 1 ]
+    where
+        known x = isDigit x || isLower x || x `elem` "LRC,$#!|"
+        lower   = filter isLower c
 
 parseCell c
   = let

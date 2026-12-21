@@ -4,7 +4,7 @@ module Simplex.Config (
         verbs, knownLengths, knownSymbols, knownCommands,
         specialCommands, specialSymbols,
         Config (..), config, defaultConfig,
-        documentClasses, defaultClosing, defaultOpening
+        documentClasses, directiveFlags, directiveValues, directiveRequired, defaultClosing, defaultOpening
     ) where
 
 import Simplex.Parser
@@ -33,6 +33,26 @@ defaultOpening = "Dear Sir or Madam,"
 defaultClosing = "Yours Faithfully,"
 
 documentClasses = ["article", "book", "report", "slides", "scrartcl"]
+
+-- | The directives that are a switch: they need no value.
+directiveFlags = ["cjk", "doublespacing", "draft", "endnotes", "landscape", "letter",
+                  "newpagesections", "nofilesectionnames"] ++ documentClasses
+
+-- | The directives that need a value.
+directiveValues
+ = ["abstract", "address", "authors", "cfoot", "chead", "closing", "css", "date",
+    "filedepth", "fontsize", "katex", "language", "lfoot", "lhead", "margin-bottom",
+    "margin-left", "margin-right", "margin-top", "margins", "mathjax", "opening",
+    "pagestyle", "preamble", "recipient", "rfoot", "rhead", "sidetocdepth",
+    "signature", "subject", "title", "tocdepth"]
+
+-- | The directives that are no use without a value.  The others may be empty
+-- on purpose: an empty @lhead clears the header, an empty @date leaves out
+-- the date.
+directiveRequired
+ = ["css", "filedepth", "fontsize", "katex", "language", "margin-bottom", "margin-left",
+    "margin-right", "margin-top", "margins", "mathjax", "pagestyle", "sidetocdepth",
+    "tocdepth"]
 
 -- chars that introduce an inline verbatim
 verbs = "#!@"

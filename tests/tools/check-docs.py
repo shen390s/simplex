@@ -134,6 +134,18 @@ def main():
         for n in only_doc:
             print("  in the manual, not in the code: %s" % n)
         bad += len(only_code) + len(only_doc)
+    # the directives the translator knows (it warns about all others) are the
+    # documented ones
+    listed = set(strings(section(SRC["Config"], "directiveFlags", "\n\n")))
+    listed |= set(strings(section(SRC["Config"], "directiveValues", "\n\n")))
+    listed |= set(strings(section(SRC["Config"], "documentClasses", "\n\n")))
+    required = set(strings(section(SRC["Config"], "directiveRequired", "\n\n")))
+    for n in sorted(listed ^ doc["directive"]):
+        print("  directive lists in Config.hs and the manual disagree about: %s" % n)
+        bad += 1
+    for n in sorted(required - listed):
+        print("  directiveRequired has a name that is not a directive: %s" % n)
+        bad += 1
     print("%d difference(s)" % bad)
     return 1 if bad else 0
 

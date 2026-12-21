@@ -1,6 +1,6 @@
 {-# LANGUAGE Haskell2010 #-}
 
-module Simplex.Table (mkTable, mkAsciiTable) where
+module Simplex.Table (mkTable, mkAsciiTable, specColumns) where
 
 import Simplex.EscapeTeX
 import Simplex.Util
@@ -24,6 +24,17 @@ mkAsciiTable def = (newTableOpt { tableDef = tDef }, rows)
         g s = (Cell Nothing Nothing 1 1 True True Default, s)
 
 
+-- | The number of columns a column specification (@clcl | l@, @p{4cm}l@)
+-- describes: the column letters, but not what is inside braces.
+specColumns :: String -> Int
+specColumns s = length (filter (`elem` "crlpmbX") (outside False s))
+    where
+        outside False ('{':xs) = outside True xs
+        outside False (x:xs)   = x : outside False xs
+        outside True  ('}':xs) = outside False xs
+        outside True  (_:xs)   = outside True xs
+        outside _ _            = ""
+
 mkTable :: Table -> String
 mkTable (_, []) = ""
 mkTable (opt, rows@((t,r):rs))
@@ -38,13 +49,7 @@ mkTable (opt, rows@((t,r):rs))
         mkSpec s
             | len < numCols = s ++ (take (numCols - len) $ repeat 'l')
             | otherwise = s
-                where
-                    len = length (filter (`elem` "crlpmbX") $ rem False s)
-                    rem False ('{':xs) = rem True xs
-                    rem False (x:xs)   = x : rem False xs
-                    rem True  ('}':xs) = rem False xs
-                    rem True  (_x:xs)   = rem True xs
-                    rem _ _ = ""
+                where len = specColumns s
 
         numCols = maximum (map (length.snd) rows)
 
