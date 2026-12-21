@@ -654,6 +654,15 @@ unitTests =
             hasAll (html ">   a\n>   b\n") [ "<div class=\"table-wrap\">\n<table>", "</table>\n</div>" ]
             && ".table-wrap { overflow-x: auto" `isInfixOf` html ".   x\n"
             && "overflow-wrap: anywhere" `isInfixOf` html ".   x\n")
+    , ("html: the page has a stylesheet for paper",
+            let d = html ".   x\n"
+            in  inOrder d [ "@media (prefers-color-scheme: dark)", "@media print", "color-scheme: light; }" ]
+                && hasAll d [ "nav.pages, a.back { display: none; }", "h1, h2, h3, h4 { break-after: avoid; }"
+                            , "white-space: pre-wrap", "attr(href)" ])
+    , ("html: a link with text can show its address on paper",
+            "<a class=\"named\" href=\"http://x.org\">Example</a>" `isInfixOf` html ".   \\[http://x.org Example]\n"
+            && not ("class=\"named\"" `isInfixOf` html ".   \\[http://x.org]\n")
+            && not ("class=\"named\"" `isInfixOf` html ".   \\{http://x.org Example}\n"))
     , ("html: a document still open at the end is closed",
             html "figure\n\n.   a\n" `hasAll` [ "</figure>\n</main>" ])
     , ("html: LaTeX-only parts are left out",

@@ -66,7 +66,9 @@
   images into the page. Text gets the TeX ligatures (`--`, `---`, ``` `` ```,
   `''`, apostrophes), and math is written for MathJax without `\ensuremath`.
   The page follows the dark or light setting of the reader, and wide tables
-  scroll on a narrow screen instead of widening the page.
+  scroll on a narrow screen instead of widening the page. On paper there is
+  no navigation, a link shows its address, long code lines wrap, and a heading
+  stays with the text after it.
 
 * Warnings for inline markers that are not closed (`*`, `**`, `_`, `//`, `$`,
   `\#`, `\^`, `\[`, `\{`): the rest of the text is affected, as before, but

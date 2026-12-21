@@ -178,8 +178,12 @@ Keep the leniency described above; each step is checked against the golden tests
       TeX ligatures `--`, `---`, quotes). Also at 390 px wide (a wide table
       pushed the page sideways; tables now scroll by themselves and break long
       words) and in dark mode (the page follows `prefers-color-scheme`; the
-      dark colours first lost against a later light rule). Not looked at:
-      printing, other browsers.
+      dark colours first lost against a later light rule). Printed to PDF
+      (letter, the showcase, the letter, a split page, the manual): headings
+      were left alone at the end of a page, the navigation printed, code lines
+      would be cut and link addresses were lost; there is now a print
+      stylesheet. A dark-mode reader already got a white print. Not looked at:
+      other browsers, A4 paper (Chromium chose letter).
       Not done: MathML (needs a TeX-to-MathML converter), file names from the
       section titles (as lwarp does) and `@sidetocdepth`. `--type=lwarp` keeps
       the old way until those gaps are closed; then `lwarp` (and `latexmk`)

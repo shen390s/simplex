@@ -489,7 +489,9 @@ htmlText = go
         node (Verb _ m _)     = "<code>" ++ escape (map nl m) ++ "</code>"
         node (Footnote is _)  = "<span class=\"footnote\">" ++ htmlText is ++ "</span>"
         node (FootnoteLink u t _) = "<span class=\"footnote\">" ++ link u (Just (code u)) ++ maybe "" ((" \8211 " ++) . htmlText . lead) t ++ "</span>"
-        node (Link u t _)     = link u (fmap (htmlText . lead) t)
+        node (Link u t _)     = case t of
+            Nothing -> link u Nothing
+            Just _  -> linkWith " class=\"named\"" u (fmap (htmlText . lead) t)
         node (LinkCode u t _) = link u (Just (code u ++ maybe "" ((" \8211 " ++) . htmlText . lead) t))
         node (At _) = ""
         node (NoteRef k) = "<sup class=\"fnref\"><a id=\"fnref-" ++ show k ++ "\" href=\"#fn-" ++ show k
@@ -502,7 +504,8 @@ htmlText = go
         -- the text after a url starts with the space that separated them
         lead = dropWhile (\n -> case n of { Text c -> all isSpace c; _ -> False })
         code u = "<code>" ++ escape u ++ "</code>"
-        link u body = "<a href=\"" ++ escape (safeUrl u) ++ "\">" ++ fromMaybe (escape u) body ++ "</a>"
+        link = linkWith ""
+        linkWith cls u body = "<a" ++ cls ++ " href=\"" ++ escape (safeUrl u) ++ "\">" ++ fromMaybe (escape u) body ++ "</a>"
 
 -- | A TeX symbol that the inline parser made, as HTML.
 texSymbol :: String -> String
@@ -648,6 +651,24 @@ defaultStyle = unlines
     , "  pre { background: #2b2b2b; }"
     , "  .error { color: #ff6b81; }"
     , "  section.notes { border-top-color: #555; }"
+    , "}"
+    -- on paper: light colours whatever the reader prefers, no scrolling and no
+    -- navigation, the address of a link, no heading alone at the end of a page
+    , "@page { margin: 2cm; }"
+    , "@media print {"
+    , "  :root { color-scheme: light; }"
+    , "  body { max-width: none; margin: 0; padding: 0; font-size: 11pt; line-height: 1.4; }"
+    , "  nav.pages, a.back { display: none; }"
+    , "  a { color: inherit; }"
+    , "  a.named[href^=\"http\"]::after { content: \" (\" attr(href) \")\"; font-size: 0.85em; overflow-wrap: anywhere; }"
+    , "  h1, h2, h3, h4 { break-after: avoid; }"
+    , "  h1.chapter, h1.part { break-before: page; }"
+    , "  figure, tr, pre, .math, section.notes { break-inside: avoid; }"
+    , "  pre { white-space: pre-wrap; overflow: visible; background: #f4f4f4; }"
+    , "  .table-wrap, .math { overflow: visible; }"
+    , "  .error { color: #b00020; }"
+    , "  section.notes { border-top-color: #ccc; }"
+    , "  td, th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }"
     , "}"
     ]
 
