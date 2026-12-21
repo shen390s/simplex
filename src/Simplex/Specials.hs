@@ -11,18 +11,20 @@ module Simplex.Specials (
         processSpecials,
         newSpec, Spec(..),
         Renderer(..), Plan(..), renderers, rendererFor, rendererIn, renderersIn, userRenderer, plan, stemFor,
+        processTextCommands,
         pruneCache, cacheMaxAgeDays
     ) where
 
 import Simplex.CmdLineOpts
 import Simplex.Parser
-import Simplex.UserCommands (UserCommand (..))
+import Simplex.UserCommands (UserCommand (..), UserOutput (..))
 import Simplex.Util
 
 import Control.Exception (IOException, try)
 import Control.Monad (forM_, unless, void, when)
 import Data.Bits (xor)
-import Data.List (isPrefixOf)
+import Data.List (intercalate, isPrefixOf)
+import Data.Maybe (isJust, isNothing)
 import Data.Time (UTCTime, diffUTCTime, getCurrentTime)
 import Data.Word (Word64)
 import Numeric (showHex)
@@ -52,6 +54,8 @@ data Renderer = Renderer {
     ,   rCacheable :: Bool
         -- ^ whether the image depends on the text of the block alone.  A
         -- gnuplot script can read data files, which the text does not tell.
+    ,   rText    :: Maybe UserOutput
+        -- ^ for a command of the user that makes text: what the text is
     ,   rKey     :: String
         -- ^ what else the image depends on (for a command of the user: the
         -- command), so that the image is made again when that changes.  Empty
@@ -77,6 +81,7 @@ graphviz block engine kind = Renderer {
     ,   rSrcExt  = ".dot"
     ,   rOutExt  = ".jpeg"
     ,   rCacheable = True
+    ,   rText    = Nothing
     ,   rKey     = ""
     ,   rSource  = \_ c -> if null kind then c else kind ++ " G {\n" ++ c ++ "\n}\n"
     ,   rCommand = \o src out ->
@@ -96,6 +101,7 @@ renderers = [
         ,   rSrcExt  = ".gp"
         ,   rOutExt  = ".jpeg"
         ,   rCacheable = False
+        ,   rText    = Nothing
         ,   rKey     = ""
         ,   rSource  = \base c ->
                 "set terminal jpeg\n" ++ "set output \"" ++ base ++ ".jpeg\"\n" ++ c ++ "\n"
@@ -108,6 +114,7 @@ renderers = [
         ,   rSrcExt  = ".mmd"
         ,   rOutExt  = ".png"
         ,   rCacheable = True
+        ,   rText    = Nothing
         ,   rKey     = ""
         ,   rSource  = \_ c -> c ++ "\n"
         ,   rCommand = \o src out -> (optMermaid o, ["-i", src, "-o", out])
@@ -119,6 +126,7 @@ renderers = [
         ,   rSrcExt  = ".ditaa"
         ,   rOutExt  = ".png"
         ,   rCacheable = True
+        ,   rText    = Nothing
         ,   rKey     = ""
         ,   rSource  = \_ c -> c ++ "\n"
         ,   rCommand = \o src out -> (optJava o, ["-jar", optDitaa o, src, out])
@@ -130,6 +138,7 @@ renderers = [
         ,   rSrcExt  = ".plantuml"
         ,   rOutExt  = ".png"
         ,   rCacheable = True
+        ,   rText    = Nothing
         ,   rKey     = ""
         ,   rSource  = \_ c -> "@startuml\n" ++ c ++ "\n@enduml\n"
         ,   rCommand = \o src _ -> (optJava o, ["-jar", optPlantUML o, src])
@@ -156,6 +165,7 @@ userRenderer c = Renderer {
     ,   rSrcExt  = ucSrcExt c
     ,   rOutExt  = ucOutExt c
     ,   rCacheable = ucCache c
+    ,   rText    = if ucOutput c == ImageOut then Nothing else Just (ucOutput c)
     ,   rKey     = unwords (ucArgv c) ++ "\0" ++ ucOutExt c
     ,   rSource  = \_ t -> t ++ "\n"
     ,   rCommand = \_ src out -> case ucArgv c of
@@ -190,12 +200,12 @@ processSpecials o s (Document b m) = do
     where
         isDiagram (BVerbatim name _) = isJustRenderer name
         isDiagram _                  = False
-        isJustRenderer name = name `elem` map rBlock (renderersIn o)
+        isJustRenderer name = name `elem` [ rBlock r | r <- renderersIn o, isNothing (rText r) ]
 
 processSpecials' :: Opts -> Spec -> [Block] -> IO (Spec, [Block])
 
 processSpecials' opts spec (BVerbatim name text : xs)
-    | Just r <- rendererIn opts name = do
+    | Just r <- rendererIn opts name, isNothing (rText r) = do
         (spec', result) <- render opts spec r text
         (spec'', rest)  <- processSpecials' opts spec' xs
         return (spec'', either (failure r) (\img -> BCommand "image" [img]) result : rest)
@@ -207,11 +217,47 @@ processSpecials' opts spec (x : xs) = do
 processSpecials' _ spec [] = return (spec, [])
 
 
+-- | Runs the commands of the user that make text, on the tokens of the
+-- document (before it is parsed): a block @.name@ of such a command is
+-- replaced by what the program prints.  For @out=simplex@ that is read as
+-- part of the document (its macros are not expanded, and a command of the
+-- user in it is not run), for @out=verbatim@ it is a verbatim block.  A
+-- program that fails gives an error block.
+processTextCommands :: Opts -> [Located] -> IO [Located]
+processTextCommands opts toks
+    | null texts = return toks
+    | otherwise  = go toks
+    where
+        texts = [ r | r <- renderersIn opts, isJust (rText r) ]
+        go ((p, TControl ('.' : name)) : xs)
+            | Just r <- lookup name [ (rBlock r, r) | r <- texts ] = do
+                let (chunks, rest) = span (isTextBlock . snd) xs
+                    text = intercalate "\n\n" [ b | (_, TBlock b) <- chunks ]
+                (_, result) <- render opts newSpec r text
+                made <- case result of
+                    Left msg   -> return (errorTokens' p (failureText r msg))
+                    Right file -> do
+                        out <- try (readFile file >>= \s -> length s `seq` return s)
+                        return $ case out of
+                            Left e  -> errorTokens' p (rLabel r ++ " ." ++ rBlock r ++ " failed: "
+                                                       ++ show (e :: IOException))
+                            Right s | rText r == Just VerbatimOut -> [(p, TControl ".verbatim"), (p, TBlock s)]
+                                    | otherwise                  -> [ (p, t) | (_, t) <- lexLocated "" s ]
+                more <- go rest
+                return (made ++ more)
+        go (x : xs) = fmap (x :) (go xs)
+        go [] = return []
+        isTextBlock (TBlock _) = True
+        isTextBlock _          = False
+        errorTokens' p msg = [(p, TControl ".error"), (p, TBlock msg)]
+
 -- | The error block shown in the document when a renderer fails, including
 -- the tool's own output (when it was captured) so the cause is visible.
 failure :: Renderer -> String -> Block
-failure r msg = BVerbatim "error" $
-    rLabel r ++ " ." ++ rBlock r ++ " failed" ++ detail
+failure r msg = BVerbatim "error" (failureText r msg)
+
+failureText :: Renderer -> String -> String
+failureText r msg = rLabel r ++ " ." ++ rBlock r ++ " failed" ++ detail
     where
         detail = case take 10 (lines msg) of
                     [] -> ""
@@ -258,6 +304,7 @@ render opts spec r text = do
                         | otherwise -> return (Left "the tool did not make an image")
 
         forDocument f
+            | isJust (rText r) = return f
             | optType opts `elem` [HTML, Lwarp] = do
                 let here = takeFileName f
                 -- with --cache-dir=. the image already is where the page wants it

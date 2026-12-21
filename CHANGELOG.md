@@ -58,6 +58,10 @@
 
 ### Added
 
+* Commands of the user can make text: `out=simplex` (what the program writes
+  is read as part of the document, in place of the block) and `out=verbatim`
+  (shown as it is). They run before the document is read, are cached like the
+  images, and are not run with `--dry-run`.
 * Commands of the user: a file of the user (`~/.config/simplex/commands`, or
   `--commands=FILE`, not read with `--no-user-commands`) maps the name of a
   block to an external program that renders its text to an image

@@ -166,8 +166,9 @@ Keep the leniency described above; each step is checked against the golden tests
       A body with empty lines ends with `enddefine`.
       A user-level file maps names of blocks to external programs that render
       images (`Simplex.UserCommands`, manual "Commands of the user"); a
-      document cannot name a program. Not done: commands that give text
-      instead of an image, and a directory of command files.
+      document cannot name a program. They can make images, or text
+      (`out=simplex`, `out=verbatim`). Not done: macros and user commands in
+      the text that a command makes, and a directory of command files.
 - [ ] Citations and a bibliography (`.bib`, a bibtex/biber build step). The
       syntax must not clash with `\[` (hyperlink) and `\@...@` (inline
       verbatim).

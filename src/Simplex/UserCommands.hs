@@ -7,6 +7,10 @@
 -- through a shell, and the text of the block only reaches the program as the
 -- content of a file.
 --
+-- A command makes an image (@out=png@, @jpg@, @jpeg@ or @pdf@) or text:
+-- @out=simplex@ gives text that is read as part of the document in place of
+-- the block, @out=verbatim@ text that is shown as it is.
+--
 -- One command per line (empty lines and lines that start with @#@ are
 -- ignored):
 --
@@ -16,7 +20,7 @@
 -- file that the program makes.  Both must be used.  Arguments can be put in
 -- single or double quotes.
 module Simplex.UserCommands (
-        UserCommand (..), parseUserCommands, loadUserCommands, defaultCommandsFile,
+        UserCommand (..), UserOutput (..), parseUserCommands, loadUserCommands, defaultCommandsFile,
         outputFormats
     ) where
 
@@ -26,13 +30,19 @@ import Data.List (isInfixOf)
 import System.Directory (XdgDirectory (..), doesFileExist, getXdgDirectory)
 import System.FilePath ((</>))
 
+-- | What a command makes.
+data UserOutput = ImageOut | SimplexOut | VerbatimOut
+    deriving (Eq, Show)
+
 data UserCommand = UserCommand {
         ucName   :: String
         -- ^ the name of the block
     ,   ucSrcExt :: String
         -- ^ extension of the file with the text, with the dot
     ,   ucOutExt :: String
-        -- ^ extension of the image, with the dot
+        -- ^ extension of the file that the program makes, with the dot
+    ,   ucOutput :: UserOutput
+        -- ^ whether that is an image or text
     ,   ucCache  :: Bool
         -- ^ whether the image depends on the text alone
     ,   ucArgv   :: [String]
@@ -40,9 +50,10 @@ data UserCommand = UserCommand {
     }
     deriving (Eq, Show)
 
--- | The formats of images that a command can make.
+-- | The formats that a command can make: images, and text (read as part of
+-- the document, or shown as it is).
 outputFormats :: [String]
-outputFormats = ["png", "jpg", "jpeg", "pdf"]
+outputFormats = ["png", "jpg", "jpeg", "pdf", "simplex", "verbatim"]
 
 -- | Where the commands of the user are: @commands@ in the folder of the
 -- configuration of simplex (@~/.config/simplex@ unless @XDG_CONFIG_HOME@ says
@@ -113,7 +124,10 @@ parseUserCommands reserved text = (errs, cmds)
                       | not (any ("{out}" `isInfixOf`) (drop 1 argv))
                           -> Left "no argument has {out} (the file that the program makes)"
                       | otherwise
-                          -> Right (UserCommand name ('.' : src) ('.' : out) (cache == "yes") argv)
+                          -> Right (UserCommand name ('.' : src) (outExt out) (outputOf out) (cache == "yes") argv)
+
+        outputOf o = case o of { "simplex" -> SimplexOut; "verbatim" -> VerbatimOut; _ -> ImageOut }
+        outExt o = if outputOf o == ImageOut then '.' : o else ".out"
 
         validName n = case n of
             (c : cs) -> isLower c && isAscii c && all (\x -> isAscii x && (isLower x || isDigit x || x == '-')) cs

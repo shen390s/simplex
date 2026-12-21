@@ -3138,14 +3138,30 @@ label sec:user-commands
     has lowercase letters, digits and \#-#, and it cannot be the name of a
     block of simplex. \#{in}# stands for the file that holds the text of the
     block and \#{out}# for the file that the program makes; both have to be
-    given. The options (before the program) are \#out=# (the format of the
-    image: png, jpg, jpeg or pdf; png if not given), \#src=# (the extension
+    given. The options (before the program) are \#out=# (what the program
+    makes: an image, png, jpg, jpeg or pdf, png if not given, or text, see
+    below), \#src=# (the extension
     of the file with the text, \#txt# if not given) and \#cache=no# (render
     again every time: the default \#yes# keeps the image in the cache like
     the diagrams above, until the command or the text changes). Arguments
     with spaces are put in single or double quotes. Lines with a problem are
     shown when simplex starts and left out. \#--no-user-commands# ignores
     the file.
+
+    A command can make text instead of an image. With \#out=simplex# the
+    text that the program writes to \#{out}# is read as *Simplex*, as if it
+    stood in the document in place of the block (the lines are Simplex as
+    they would stand at the left margin, so a paragraph needs its \#.#). The
+    macros of the document are not replaced in it, and a command of the user
+    in it is not run. With \#out=verbatim# the text is shown as it is, in a
+    verbatim block. A program that fails gives an error block with its
+    output. These commands run before the document is read, so a block of
+    them that a macro makes works too, and \#\#name file# gives the program
+    the content of the file. With \#--dry-run# they are not run.
+
+.!  # a converter, and a listing of the folder
+    md      out=simplex  /home/me/bin/md2simplex {in} {out}
+    listing out=verbatim cache=no  /home/me/bin/list-folder {in} {out}
 
     The commands are in a file of the user, and not in the document, so a
     document can only use what its reader has chosen to allow. The program

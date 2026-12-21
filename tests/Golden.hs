@@ -28,7 +28,7 @@ import System.Timeout (timeout)
 import Simplex.Build
 import Simplex.CmdLineOpts (OutType (..), Opts (..), defOpts, outExt, parseFlags, parseOutType)
 import Simplex.Config (isReserved, knownSymbols, knownCommands, knownLengths, specialCommands, specialSymbols)
-import Simplex.UserCommands (UserCommand (..), loadUserCommands, parseUserCommands)
+import Simplex.UserCommands (UserCommand (..), UserOutput (..), loadUserCommands, parseUserCommands)
 import Simplex.ConfigData (Config (..), defaultConfig)
 import Simplex.EscapeTeX (escapeTeX, plainTeX, renderInline)
 import Simplex.Backend (Backend (..), renderDocument, renderPages)
@@ -36,7 +36,7 @@ import Simplex.Backend.LaTeX (latexBackend)
 import Simplex.Backend.HTML (htmlBackend, safeImage, safeUrl)
 import Simplex.Embed (base64, dataUri, embedImages)
 import Simplex.Parser (Block (..), Document (..), Pos (..), Token (..), directivesOf, expandMacros, MacroEnv (..), lex, lexLocated, loadIncludesFrom, parse, parseLocated, showPos)
-import Simplex.Specials (Plan (..), newSpec, plan, processSpecials, pruneCache, rendererFor, stemFor)
+import Simplex.Specials (Plan (..), newSpec, plan, processSpecials, processTextCommands, pruneCache, rendererFor, stemFor)
 import Simplex.ToTeX (directiveProblems, toTeX, verbatimNames, warnings, warningsAt)
 import Simplex.Templates (Template (..), initFile, templateFor, templateNames, templates)
 import Data.Either (isLeft)
@@ -1020,7 +1020,7 @@ processTests =
                     ("#!/bin/sh\necho run >> '" ++ counter ++ "'\ncat \"$1\" > \"$2\"\n")
                 failing <- scriptFile (dir </> "fake-fail") "#!/bin/sh\necho broken\nexit 1\n"
                 writeFile counter ""
-                let cmd = UserCommand "mytool" ".txt" ".png" True [tool, "{in}", "{out}"]
+                let cmd = UserCommand "mytool" ".txt" ".png" ImageOut True [tool, "{in}", "{out}"]
                     opts = defOpts { optCacheDir = dir </> "cache", optUserCommands = [cmd] }
                     doc t = Document [BVerbatim "mytool" t, BVerbatim "python" "x"] []
                     runs = do { ls <- fmap lines (readFile counter); evaluate (length ls) }
@@ -1044,6 +1044,32 @@ processTests =
                         && content == "hello\n"
                         && take 1 fb == [BVerbatim "error" "mytool .mytool failed: broken"]
                         && take 1 nb == [BVerbatim "mytool" "hello"]))
+    , ("a command of the user can make text for the document",
+            withTempDir $ \dir -> do
+                let counter = dir </> "runs"
+                tool <- scriptFile (dir </> "fake-text")
+                    ("#!/bin/sh\necho run >> '" ++ counter ++ "'\nprintf '.   ' > \"$2\"\ntr a-z A-Z < \"$1\" >> \"$2\"\n")
+                plain <- scriptFile (dir </> "fake-plain")
+                    "#!/bin/sh\ntr a-z A-Z < \"$1\" > \"$2\"\n"
+                failing <- scriptFile (dir </> "fake-fail") "#!/bin/sh\necho broken\nexit 1\n"
+                writeFile counter ""
+                let up kind prog = UserCommand "up" ".txt" ".out" kind True [prog, "{in}", "{out}"]
+                    opts k p = defOpts { optCacheDir = dir </> "cache", optUserCommands = [up k p] }
+                    toks = lexLocated "f" ".up\n    hello *x*\n\n.   after\n"
+                    blocks ts = let Document bs _ = parse (map snd ts) in bs
+                    runs = do { ls <- fmap lines (readFile counter); evaluate (length ls) }
+                t1 <- processTextCommands (opts SimplexOut tool) toks
+                n1 <- runs
+                t2 <- processTextCommands (opts SimplexOut tool) toks
+                n2 <- runs
+                v <- processTextCommands (opts VerbatimOut plain) toks
+                e <- processTextCommands (opts SimplexOut failing) toks
+                none <- processTextCommands defOpts toks
+                return (blocks t1 == [BParagraph "HELLO *X*", BParagraph "after"]
+                        && map snd t1 == map snd t2 && n1 == 1 && n2 == 1
+                        && blocks v == [BVerbatim "verbatim" "HELLO *X*\n", BParagraph "after"]
+                        && blocks e == [BVerbatim "error" "up .up failed: broken", BParagraph "after"]
+                        && none == toks))
     , ("the commands of the user are read from the given or the default file",
             withTempDir $ \dir -> do
                 let file = dir </> "commands"
@@ -1057,7 +1083,7 @@ processTests =
                     createDirectoryIfMissing True (dir </> "simplex")
                     writeFile (dir </> "simplex" </> "commands") "tool2 prog {in} {out}\n"
                     (e4, c4) <- loadUserCommands (const False) Nothing
-                    return (map ucName c1 == ["tool1"] && length e1 == 1 && (file ++ ":2:") `isPrefixOf` head e1
+                    return (map ucName c1 == ["tool1"] && length e1 == 1 && (file ++ ":2:") `isPrefixOf` concat (take 1 e1)
                             && null c2 && length e2 == 1
                             && null e3 && null c3
                             && null e4 && map ucName c4 == ["tool2"]))
