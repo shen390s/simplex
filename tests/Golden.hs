@@ -29,7 +29,7 @@ import Simplex.Build
 import Simplex.CmdLineOpts (OutType (..), Opts (..), defOpts, outExt, parseFlags, parseOutType)
 import Simplex.Config (isReserved, knownSymbols, knownCommands, knownLengths, specialCommands, specialSymbols)
 import Simplex.UserCommands (UserCommand (..), UserOutput (..), loadUserCommands, parseUserCommands)
-import Simplex.Styles (Style (..), applyStyles, styles)
+import Simplex.Styles (Style (..), applyStyles, listStyles, styles, userStyles)
 import Simplex.ConfigData (Config (..), defaultConfig)
 import Simplex.EscapeTeX (escapeTeX, plainTeX, renderInline)
 import Simplex.Backend (Backend (..), renderDocument, renderPages)
@@ -1094,6 +1094,26 @@ processTests =
                         && lookup "fontsize" (props e4) == Just "10pt"
                         && any ("missing.style" `isInfixOf`) (errors e5)
                         && n == none))
+    , ("the styles can be listed",
+            withTempDir $ \dir -> do
+                old <- lookupEnv "XDG_CONFIG_HOME"
+                (do setEnv "XDG_CONFIG_HOME" dir
+                    none <- listStyles
+                    createDirectoryIfMissing True (dir </> "simplex" </> "styles")
+                    writeFile (dir </> "simplex" </> "styles" </> "mine.style") "% my own style\n@fontsize 11pt\n"
+                    writeFile (dir </> "simplex" </> "styles" </> "plain.style") "@fontsize 10pt\n"
+                    writeFile (dir </> "simplex" </> "styles" </> "notes.txt") "not a style\n"
+                    some <- listStyles
+                    (_, found) <- userStyles
+                    return (all (\s -> any ((styleName s `isPrefixOf`) . dropWhile (== ' ')) (lines none)) styles
+                            && "  none: a style is a file" `isInfixOf` none
+                            && found == [("mine", "my own style"), ("plain", "")]
+                            && any (\l -> "mine" `isInfixOf` l && "my own style" `isInfixOf` l) (lines some)
+                            && "  plain
+" `isInfixOf` some
+                            && "notes" `notElem` words some
+                            && "  compact" `isInfixOf` some))
+                  `finally` maybe (unsetEnv "XDG_CONFIG_HOME") (setEnv "XDG_CONFIG_HOME") old)
     , ("a command of the user can make text for the document",
             withTempDir $ \dir -> do
                 let counter = dir </> "runs"

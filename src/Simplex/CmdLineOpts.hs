@@ -47,7 +47,7 @@ data Flag = Help | Verbose | Print | NoClean
           | Watch String | DryRun | Type String
           | Density String | Quality String | Crop
           | Convert String | Force | Version
-          | ListSymbols String | ThreeTimes | Strict
+          | ListSymbols String | ThreeTimes | Strict | ListStyles
           | NoCache | CacheDir String | Init String
           | CommandsFile String | NoUserCommands
     deriving (Show, Eq)
@@ -70,6 +70,7 @@ data Opts = Opts {
     optCommandsFile :: Maybe FilePath,
     optUserCommands :: [UserCommand],
     optListSymbols :: Maybe String,
+    optListStyles :: Bool,
     optWatch    :: Maybe Int,
     optDensity  :: Int,
     optQuality  :: Int,
@@ -103,6 +104,7 @@ defOpts = Opts {
     optCommandsFile = Nothing,
     optUserCommands = [],
     optListSymbols = Nothing,
+    optListStyles = False,
     optWatch    = Nothing,
     optDensity  = 150,
     optQuality  = 90,
@@ -145,6 +147,7 @@ cmdOpts = [
         Option ""  ["commands"] (ReqArg CommandsFile "FILE") "The file (or folder of files) with the commands of the user (default ~/.config/simplex/commands and commands.d): names of blocks that external programs make images or text of.",
         Option ""  ["no-user-commands"] (NoArg NoUserCommands) "Do not read the commands of the user.",
         Option ""  ["init"]     (ReqArg Init "TEMPLATE") ("Create a document from a template (" ++ unwords templateNames ++ "); an optional file name follows."),
+        Option ""  ["list-styles"] (NoArg ListStyles) "Show the style templates that @template can load: those of simplex and yours.",
         Option "s" ["symbols"]  (OptArg (ListSymbols . fromMaybe "\\%s\n") "") "Show a list of symboles known to simplex.",
 
         Option ""  ["density", "dpi"] (ReqArg Density "") "For output type `png' only, specifies dpi.",
@@ -198,6 +201,7 @@ parseFlags argv =
                 NoUserCommands -> opts { optCommandsFile = Just "" }
                 Watch d    -> opts { optWatch    = readNat d }
                 ListSymbols f -> opts { optListSymbols = Just f }
+                ListStyles -> opts { optListStyles = True }
                 Density d  -> opts { optDensity  = fromMaybe (optDensity opts) (readNat d) }
                 Quality q  -> opts { optQuality  = fromMaybe (optQuality opts) (readNat q) }
                 Type t     -> opts { optType     = fromMaybe (optType opts) (parseOutType t) }

@@ -1574,8 +1574,10 @@ label sec:styles
 
     The styles of simplex are \#compact# (10 pt text, narrow margins),
     \#manuscript# (12 pt text, double spacing, wide margins) and \#sans# (a sans
-    serif font for the whole document). Your own styles are files that hold
-    directives and comments, and nothing else: \#NAME.style# in the folder
+    serif font for the whole document); \#simplex --list-styles# shows them
+    and yours. Your own styles are files that hold
+    directives and comments, and nothing else (the first comment is its
+    description in the list): \#NAME.style# in the folder
     \#~/.config/simplex/styles# is used as \#@template NAME#, and a name with
     a dot or a slash is the name of a file (\#@template ./paper.style#).
 
@@ -3355,6 +3357,9 @@ newpage
                                     external programs make images or
                                     text of.
                 --no-user-commands  Do not read the commands of the user.
+                --list-styles       Show the style templates that
+                                    @template can load: those of
+                                    simplex and yours.
                 --init=TEMPLATE     Create a document from a template
                                     (minimal article report letter); an
                                     optional file name follows.

@@ -179,7 +179,7 @@ Keep the leniency described above; each step is checked against the golden tests
       `compact`, `manuscript` and `sans`, user styles in
       `~/.config/simplex/styles/NAME.style` or any file; the document wins,
       preambles are put together. Not done: styles for the HTML output
-      (a stylesheet), a `--list-styles` option.
+      (a stylesheet). `simplex --list-styles` lists the styles.
 
 ## 5. Strategic (decide first)
 

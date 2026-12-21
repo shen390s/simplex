@@ -58,6 +58,9 @@
 
 ### Added
 
+* `simplex --list-styles` shows the styles that `@template` can load: those
+  of simplex and those in `~/.config/simplex/styles` (with the first comment
+  of the file as the description).
 * Style templates: `@template NAME` loads a style, a set of directives that
   are defaults for the document. The styles of simplex are `compact`,
   `manuscript` and `sans`; your own are files `NAME.style` in

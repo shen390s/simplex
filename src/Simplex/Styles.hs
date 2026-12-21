@@ -16,15 +16,16 @@
 -- may use @\@template@ itself.  A style can only have directives (and
 -- comments); the rest of it is reported.
 module Simplex.Styles (
-        Style (..), styles, styleNames, applyStyles
+        Style (..), styles, styleNames, applyStyles, userStyles, listStyles
     ) where
 
 import Simplex.Parser
 
 import Control.Exception (IOException, try)
 import Data.Char (isSpace)
-import Data.List (intercalate, nub)
-import System.Directory (XdgDirectory (..), doesFileExist, getXdgDirectory)
+import Control.Monad (filterM)
+import Data.List (intercalate, isSuffixOf, nub, sort)
+import System.Directory (XdgDirectory (..), doesDirectoryExist, doesFileExist, getDirectoryContents, getXdgDirectory)
 import System.FilePath ((</>))
 
 data Style = Style {
@@ -55,6 +56,40 @@ styles = [
 
 styleNames :: [String]
 styleNames = map styleName styles
+
+-- | The folder with the styles of the user, and those that are in it: the
+-- name and a description (the text of the first comment of the file, if it
+-- has one).
+userStyles :: IO (FilePath, [(String, String)])
+userStyles = do
+    base <- getXdgDirectory XdgConfig "simplex"
+    let folder = base </> "styles"
+    there <- doesDirectoryExist folder
+    names <- if not there then return [] else do
+        all' <- fmap (either (const []) id) (try (getDirectoryContents folder) :: IO (Either IOException [FilePath]))
+        filterM (doesFileExist . (folder </>)) (sort [ n | n <- all', ".style" `isSuffixOf` n, n /= ".style" ])
+    described <- mapM (\n -> do
+        r <- try (readFile (folder </> n) >>= \s -> length s `seq` return s)
+        return (take (length n - length ".style") n,
+                either (\e -> const "" (e :: IOException)) firstComment r)) names
+    return (folder, described)
+    where
+        firstComment text = case [ trim (drop 1 l) | l <- lines text, take 1 l == "%" ] of
+            (c : _) -> c
+            []      -> ""
+
+-- | The text of the list that @--list-styles@ shows.
+listStyles :: IO String
+listStyles = do
+    (folder, mine) <- userStyles
+    let table rows = [ "  " ++ (if null d then n else pad n ++ "  " ++ d) | (n, d) <- rows ]
+        width = maximum (0 : map (length . fst) (builtin ++ mine))
+        pad n = n ++ replicate (width - length n) ' '
+        builtin = [ (styleName s, styleDescription s) | s <- styles ]
+    return $ unlines $
+        ["Styles of simplex (use them with @template NAME):"] ++ table builtin
+        ++ ["", "Your styles (" ++ folder ++ "):"]
+        ++ (if null mine then ["  none: a style is a file NAME.style that has directives"] else table mine)
 
 -- | Replaces the @\@template@ directives of a document by the directives of
 -- the styles.  A style that cannot be found, or that has more than

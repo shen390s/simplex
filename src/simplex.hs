@@ -9,7 +9,7 @@ import Simplex.Config
 import Simplex.CmdLineOpts
 import Simplex.Parser
 import Simplex.Specials
-import Simplex.Styles (applyStyles)
+import Simplex.Styles (applyStyles, listStyles)
 import Simplex.ToTeX
 import Simplex.Backend (renderPages)
 import Simplex.Embed (embedImages)
@@ -81,7 +81,7 @@ main = do
 withUserCommands :: Opts -> IO Opts
 withUserCommands opts
     | optCommandsFile opts == Just ""
-      || optHelp opts || optVersion opts || isJust (optInit opts) || isJust (optListSymbols opts)
+      || optHelp opts || optVersion opts || isJust (optInit opts) || isJust (optListSymbols opts) || optListStyles opts
     = return opts
     | otherwise = do
         (problems, cmds) <- loadUserCommands (`elem` verbatimNames) (optCommandsFile opts)
@@ -109,6 +109,8 @@ simplex opts files
         return True
 
     | optVersion opts = putStrLn versionInfo >> return True
+
+    | optListStyles opts = listStyles >>= putStr >> return True
 
     | Just format <- optListSymbols opts = do
         let prints f str = case f of
