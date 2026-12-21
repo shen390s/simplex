@@ -243,9 +243,9 @@ htmlVerbatim name l = case name of
 ------------------------------------------------------------------------
 -- Tables
 
-htmlTable :: Table -> String
-htmlTable (_, []) = ""
-htmlTable (opt, rows) = "<table" ++ cls ++ ">\n" ++ caps ++ concatMap row body ++ "</table>\n"
+htmlTable :: Table -> PTable -> String
+htmlTable (_, []) _ = ""
+htmlTable _ (PTable topCaption bottomCaption rows) = "<table" ++ cls ++ ">\n" ++ caps ++ concatMap row body ++ "</table>\n"
     where
         -- a rule above the first row is a border of the table
         top = case rows of
@@ -256,14 +256,14 @@ htmlTable (opt, rows) = "<table" ++ cls ++ ">\n" ++ caps ++ concatMap row body +
             Just DoubleBorder -> " class=\"top2\""
             _ -> ""
         body = [ r | r@(_, cs) <- rows, not (null cs) ]
-        caps = maybe "" (\c -> "<caption>" ++ htmlText (parseInline c) ++ "</caption>\n") (tableCaptionTop opt)
-            ++ maybe "" (\c -> "<caption class=\"bottom\">" ++ htmlText (parseInline c) ++ "</caption>\n") (tableCaptionBottom opt)
+        caps = maybe "" (\c -> "<caption>" ++ htmlText c ++ "</caption>\n") topCaption
+            ++ maybe "" (\c -> "<caption class=\"bottom\">" ++ htmlText c ++ "</caption>\n") bottomCaption
         row (t, cs) = "<tr" ++ rowClass t ++ ">" ++ concatMap cell cs ++ "</tr>\n"
         rowClass t = case t of
             SingleBorder -> " class=\"b1\""
             DoubleBorder -> " class=\"b2\""
             NoBorder     -> ""
-        cell (Cell color align cspan rspan l r typ, c) =
+        cell (Cell color align cspan rspan l r typ, text) =
             "<" ++ tag ++ attrs ++ ">" ++ content ++ "</" ++ tag ++ ">"
             where
                 tag = if typ == Head then "th" else "td"
@@ -277,10 +277,10 @@ htmlTable (opt, rows) = "<table" ++ cls ++ ">\n" ++ caps ++ concatMap row body +
                 al = fmap (\x -> "text-align:" ++ x ++ ";") (align >>= \x -> lookup x [('l', "left"), ('r', "right"), ('c', "center")])
                 bl = if l then Just "border-left:1px solid;" else Nothing
                 br = if r then Just "border-right:1px solid;" else Nothing
-                content = case typ of
-                    P.Verb -> "<code>" ++ escape c ++ "</code>"
-                    P.Math -> "\\(" ++ escape (safeTeX c) ++ "\\)"
-                    _    -> htmlText (parseInline c)
+                content = case (text, typ) of
+                    (Raw c, P.Math) -> "\\(" ++ escape (safeTeX c) ++ "\\)"
+                    (Raw c, _)      -> "<code>" ++ escape c ++ "</code>"
+                    (Marked is, _)  -> htmlText is
         colors = [ ("red", "#f8c8c8"), ("yellow", "#f8f0b0"), ("blue", "#c8d8f8")
                  , ("green", "#c8f0c8"), ("gray", "#e0e0e0") ]
 

@@ -38,7 +38,7 @@ latexBackend = Backend {
         bList         = latexList,
         bDescription  = latexDescription,
         bVerbatim     = latexVerbatim,
-        bTable        = mkTable,
+        bTable        = \t _ -> mkTable t,
         bUnknownBlock = \t -> "\\textcolor{red}{Unknown Block: " ++ plainTeX t ++ "}\n\n",
         bCommand      = latexCommand
     }

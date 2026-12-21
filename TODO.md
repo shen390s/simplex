@@ -158,9 +158,8 @@ Keep the leniency described above; each step is checked against the golden tests
       stylesheet and `@css`. Table of contents (`tableofcontents`, honours
       `@tocdepth`) and section numbers (as in LaTeX, numbered when there is a
       table of contents; chapters prefix their sections).
-      Not done: footnotes and references inside table cells (a footnote is
-      shown in parentheses, a reference shows its label), page references
-      (`\(label)`), splitting into several files (`@filedepth`), letter
+      Footnotes and references also work in table cells and captions.
+      Not done: page references (`\(label)`), splitting into several files (`@filedepth`), letter
       documents, MathML (needs a TeX-to-MathML converter), copying or
       embedding the images, and checking the output with a browser (only
       well-formedness was checked here). When it is complete, `--type=html`

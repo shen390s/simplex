@@ -542,6 +542,18 @@ unitTests =
     , ("latex: references and footnotes are left to LaTeX",
             "\\footnote{n}" `isInfixOf` translate ".   a\\^n^\n"
             && "\\ref{a}" `isInfixOf` translate "=   A\n\nlabel a\n\n.   See \\<a>.\n")
+    , ("html: footnotes and references work in table cells and captions",
+            html "tableofcontents\n\n=   A\n\nlabel a\n\n>^  Top\\^cap^\n>   x\\^cell^\n>   see \\<a>\n"
+            `hasAll` [ "<caption>Top<sup class=\"fnref\"><a id=\"fnref-1\" href=\"#fn-1\">1</a></sup></caption>"
+                     , "<td>x<sup class=\"fnref\"><a id=\"fnref-2\" href=\"#fn-2\">2</a></sup></td>"
+                     , "<td>see <a href=\"#a\">1</a></td>"
+                     , "<li id=\"fn-1\" value=\"1\">cap ", "<li id=\"fn-2\" value=\"2\">cell " ])
+    , ("html: code and math cells are not parsed for markup",
+            html ".   t\n\n>#  \\^x^\n>$  \\^y^\n" `hasAll` [ "<code>\\^x^</code>" ]
+            && not ("id=\"fnref-" `isInfixOf` html ">#  \\^x^\n"))
+    , ("html: notes in a table are numbered with the notes around it",
+            html ".   a\\^one^\n\n>   b\\^two^\n\n.   c\\^three^\n"
+            `hasAll` [ "id=\"fnref-1\"", "<td>b<sup class=\"fnref\"><a id=\"fnref-2\"", "id=\"fnref-3\"" ])
     , ("html: a document still open at the end is closed",
             html "figure\n\n.   a\n" `hasAll` [ "</figure>\n</main>" ])
     , ("html: LaTeX-only parts are left out",

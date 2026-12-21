@@ -8,11 +8,12 @@
 -- calls the backend; it knows nothing about the output format.  The LaTeX
 -- backend is "Simplex.Backend.LaTeX".
 module Simplex.Backend (
-        Backend (..), Note, Heading (..), HeadingInfo (..), Arrow (..), DescKind (..), ListItem (..),
+        Backend (..), Note, PTable (..), CellText (..), Heading (..), HeadingInfo (..), Arrow (..), DescKind (..), ListItem (..),
         renderDocument, blockTexts
     ) where
 
 import Simplex.Parser
+import qualified Simplex.Parser as P
 import Simplex.Config (config)
 import Simplex.ConfigData
 import Simplex.Inline
@@ -45,6 +46,19 @@ data DescKind = Description | DescribeItems
 -- | An item of a list, or a list in a list.
 data ListItem = LItem [Inline] | LList ItemType [ListItem]
     deriving (Eq, Show)
+
+-- | The text of a table cell.  Cells that hold code or math are raw text;
+-- the others have inline markup.
+data CellText = Raw String | Marked [Inline]
+    deriving (Eq, Show)
+
+-- | A table with its texts parsed: the captions above and below, and the
+-- rows (the cells are the same as in the 'Table').
+data PTable = PTable {
+        ptTop    :: Maybe [Inline],
+        ptBottom :: Maybe [Inline],
+        ptRows   :: [(RowType, [(Cell, CellText)])]
+    } deriving (Eq, Show)
 
 -- | An end note: its number and its text.
 type Note = (Int, [Inline])
@@ -83,7 +97,10 @@ data Backend = Backend {
         bDescription :: DescKind -> [([Inline], [Inline])] -> String,
         -- | A @.name@ block: its name and its text as it is.
         bVerbatim :: String -> String -> String,
-        bTable :: Table -> String,
+        -- | A table, as it was written and with its texts parsed.  A
+        -- backend that sets 'bResolve' gets the references in the parsed
+        -- texts resolved and the footnotes in them numbered.
+        bTable :: Table -> PTable -> String,
         -- | A block with a control symbol that is not known.
         bUnknownBlock :: String -> String,
         -- | A command line: the command, its arguments, and the
@@ -188,9 +205,9 @@ renderBlock be props heads labels opt st i block = case block of
     BDescription l   -> let (st', l') = pairs l in same st' (bDescription be Description l')
     BDescribeItems l -> let (st', l') = pairs l in same st' (bDescription be DescribeItems l')
 
-    BVerbatim "table" l -> same st (bTable be (mkAsciiTable l))
+    BVerbatim "table" l -> table (mkAsciiTable l)
     BVerbatim name l    -> same st (bVerbatim be name l)
-    BTable t            -> same st (bTable be t)
+    BTable t            -> table t
 
     BParagraph s -> let (st', s') = text st s in same st' (bParagraph be s')
     BCommand "tableofcontents" _ -> same st (bToc be props (map snd heads))
@@ -217,6 +234,19 @@ renderBlock be props heads labels opt st i block = case block of
                               in  same st' (bHeading be opt info t)
             Nothing        -> same st ""
         arrow a s = let (st', t) = text st s in same st' (bArrow be a t)
+
+        -- a table: the texts of the cells and the captions, in reading order
+        table t@(topts, rows) =
+            let (st1, top)  = optional st (tableCaptionTop topts)
+                (st2, rows') = mapAccumL row st1 rows
+                (st3, bot)  = optional st2 (tableCaptionBottom topts)
+            in  same st3 (bTable be t (PTable top bot rows'))
+        optional s Nothing  = (s, Nothing)
+        optional s (Just c) = let (s', t) = text s c in (s', Just t)
+        row s (rt, cells) = let (s', cells') = mapAccumL cell s cells in (s', (rt, cells'))
+        cell s (c@(Cell _ _ _ _ _ _ typ), str)
+            | typ == P.Verb || typ == P.Math = (s, (c, Raw str))
+            | otherwise = let (s', t) = text s str in (s', (c, Marked t))
 
         pairs l = mapAccumL pair st l
         pair s (a, b) =
