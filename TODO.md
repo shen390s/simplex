@@ -174,8 +174,12 @@ Keep the leniency described above; each step is checked against the golden tests
 - [ ] Citations and a bibliography (`.bib`, a bibtex/biber build step). The
       syntax must not clash with `\[` (hyperlink) and `\@...@` (inline
       verbatim).
-- [ ] Style templates: `@template <name>` loads a preamble and defaults, so
-      raw `@preamble` is rarely needed.
+- [x] Style templates: `@template <name>` loads a preamble and defaults, so
+      raw `@preamble` is rarely needed. Done: `Simplex.Styles` with the styles
+      `compact`, `manuscript` and `sans`, user styles in
+      `~/.config/simplex/styles/NAME.style` or any file; the document wins,
+      preambles are put together. Not done: styles for the HTML output
+      (a stylesheet), a `--list-styles` option.
 
 ## 5. Strategic (decide first)
 

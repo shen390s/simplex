@@ -46,7 +46,7 @@ directiveValues
     "filedepth", "fontsize", "katex", "language", "lfoot", "lhead", "margin-bottom",
     "margin-left", "margin-right", "margin-top", "margins", "mathjax", "opening",
     "pagestyle", "preamble", "recipient", "rfoot", "rhead", "sidetocdepth",
-    "signature", "subject", "title", "tocdepth"]
+    "signature", "subject", "template", "title", "tocdepth"]
 
 -- | The directives that are no use without a value.  The others may be empty
 -- on purpose: an empty @lhead clears the header, an empty @date leaves out
@@ -54,7 +54,7 @@ directiveValues
 directiveRequired
  = ["css", "filedepth", "fontsize", "katex", "language", "margin-bottom", "margin-left",
     "margin-right", "margin-top", "margins", "mathjax", "pagestyle", "sidetocdepth",
-    "tocdepth"]
+    "template", "tocdepth"]
 
 -- chars that introduce an inline verbatim
 verbs = "#!@"

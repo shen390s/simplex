@@ -29,6 +29,7 @@ import Simplex.Build
 import Simplex.CmdLineOpts (OutType (..), Opts (..), defOpts, outExt, parseFlags, parseOutType)
 import Simplex.Config (isReserved, knownSymbols, knownCommands, knownLengths, specialCommands, specialSymbols)
 import Simplex.UserCommands (UserCommand (..), UserOutput (..), loadUserCommands, parseUserCommands)
+import Simplex.Styles (Style (..), applyStyles, styles)
 import Simplex.ConfigData (Config (..), defaultConfig)
 import Simplex.EscapeTeX (escapeTeX, plainTeX, renderInline)
 import Simplex.Backend (Backend (..), renderDocument, renderPages)
@@ -1044,6 +1045,55 @@ processTests =
                         && content == "hello\n"
                         && take 1 fb == [BVerbatim "error" "mytool .mytool failed: broken"]
                         && take 1 nb == [BVerbatim "mytool" "hello"]))
+    , ("a style template gives defaults that the document can change",
+            withTempDir $ \dir -> do
+                let props ts = let (Document _ ps, _) = parseLocated ts in ps
+                    errors ts = [ m | (TControl ".error", TBlock m) <- zip (map snd ts) (drop 1 (map snd ts)) ]
+                    apply src = applyStyles (lexLocated "f" src)
+                    warns' ts = map snd (warnings (fst (parseLocated ts)))
+                    mine = dir </> "mine.style"
+                    other = dir </> "other.style"
+                    loopy = dir </> "loopy.style"
+                    bad = dir </> "bad.style"
+                writeFile mine "@fontsize 11pt\n\n@pagestyle plain\n\n@preamble\n    \\usepackage{one}\n"
+                writeFile other "@template " >> appendFile other mine >> appendFile other "\n\n@fontsize 9pt\n\n@preamble\n    \\usepackage{two}\n"
+                writeFile loopy ("@template " ++ loopy ++ "\n")
+                writeFile bad "@fontsize 10pt\n\n.   not a directive\n"
+                -- every style of simplex is made of known directives with good values
+                builtins <- mapM (\s -> do
+                                ts <- apply ("@template " ++ styleName s ++ "\n\n=   T\n\n    text\n")
+                                return (null (errors ts) && not (null (props ts))
+                                        && null (directiveProblems (directivesOf ts))
+                                        && null (warns' ts))) styles
+                a <- apply ("@template " ++ mine ++ "\n\n=   T\n")
+                -- the document wins, the preambles are put together, the style is not in the document
+                b <- apply ("@fontsize 12pt\n\n@preamble\n    \\usepackage{doc}\n\n@template " ++ mine ++ "\n")
+                -- a style that uses another one, and the last of two styles
+                c <- apply ("@template " ++ other ++ "\n")
+                d <- apply ("@template " ++ mine ++ "\n\n@template " ++ other ++ "\n")
+                e1 <- apply "@template nothing\n"
+                e2 <- apply "@template\n"
+                e3 <- apply ("@template " ++ loopy ++ "\n")
+                e4 <- apply ("@template " ++ bad ++ "\n")
+                e5 <- apply ("@template " ++ dir </> "missing.style\n")
+                let none = lexLocated "f" "=   T\n"
+                n <- applyStyles none
+                return (and builtins
+                        && lookup "fontsize" (props a) == Just "11pt" && lookup "pagestyle" (props a) == Just "plain"
+                        && lookup "template" (props a) == Nothing
+                        && lookup "fontsize" (props b) == Just "12pt"
+                        && lookup "preamble" (props b) == Just "\\usepackage{one}\n\\usepackage{doc}"
+                        && lookup "pagestyle" (props b) == Just "plain"
+                        && lookup "fontsize" (props c) == Just "9pt" && lookup "pagestyle" (props c) == Just "plain"
+                        && lookup "preamble" (props c) == Just "\\usepackage{one}\n\\usepackage{two}"
+                        && lookup "fontsize" (props d) == Just "9pt"
+                        && any ("unknown style `nothing'" `isInfixOf`) (errors e1)
+                        && any ("needs the name of a style" `isInfixOf`) (errors e2)
+                        && any ("uses itself" `isInfixOf`) (errors e3)
+                        && any ("can only have directives" `isInfixOf`) (errors e4)
+                        && lookup "fontsize" (props e4) == Just "10pt"
+                        && any ("missing.style" `isInfixOf`) (errors e5)
+                        && n == none))
     , ("a command of the user can make text for the document",
             withTempDir $ \dir -> do
                 let counter = dir </> "runs"

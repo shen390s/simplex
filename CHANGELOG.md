@@ -58,6 +58,13 @@
 
 ### Added
 
+* Style templates: `@template NAME` loads a style, a set of directives that
+  are defaults for the document. The styles of simplex are `compact`,
+  `manuscript` and `sans`; your own are files `NAME.style` in
+  `~/.config/simplex/styles`, or any file when the name has a dot or a slash
+  (`@template ./paper.style`). What the document gives itself wins, of two
+  styles the last wins, and the `@preamble` of a style comes before the one of
+  the document. A style can use other styles.
 * The commands of the user can be in several files: the folder
   `~/.config/simplex/commands.d` is read after the file `commands` (its files
   in the order of their names), and `--commands` can name a folder.

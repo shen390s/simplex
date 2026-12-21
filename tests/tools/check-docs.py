@@ -16,7 +16,7 @@ import sys
 
 MANUAL = "doc/Simplex.simplex"
 SRC = {n: open("src/Simplex/%s.hs" % n, encoding="utf-8").read()
-       for n in ("Config", "Parser", "Specials")}
+       for n in ("Config", "Parser", "Specials", "Styles")}
 # the warnings and checks are in ToTeX, the LaTeX writer in Backend/LaTeX
 SRC["ToTeX"] = (open("src/Simplex/ToTeX.hs", encoding="utf-8").read()
                 + open("src/Simplex/Backend/LaTeX.hs", encoding="utf-8").read()
@@ -68,6 +68,8 @@ def code_directives():
     names |= set(re.findall(r'\("(margin[a-z-]*)",', SRC["ToTeX"]))
     dc = section(SRC["Config"], "documentClasses", "\n\n")
     names |= set(strings(dc))
+    # the directives that are replaced before the document is read
+    names |= set(re.findall(r'TControl "@([a-z-]+)"', SRC["Styles"]))
     return names
 
 

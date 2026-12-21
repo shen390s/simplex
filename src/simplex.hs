@@ -9,6 +9,7 @@ import Simplex.Config
 import Simplex.CmdLineOpts
 import Simplex.Parser
 import Simplex.Specials
+import Simplex.Styles (applyStyles)
 import Simplex.ToTeX
 import Simplex.Backend (renderPages)
 import Simplex.Embed (embedImages)
@@ -203,7 +204,7 @@ build opts file = do
     c <- io [] $ do { s <- hGetContents h; _ <- evaluate (length s); hClose h; return s }
 
     let menv = MacroEnv isReserved (if optType opts == HTML then "html" else "latex")
-    raw <- loadIncludesRaw file (lexLocated file c)
+    raw <- loadIncludesRaw file (lexLocated file c) >>= applyStyles
     tok0 <- loadHashbangs (expandMacros menv raw)
     -- the commands of the user that make text run before the document is read;
     -- the macros of the document are replaced in the text they make

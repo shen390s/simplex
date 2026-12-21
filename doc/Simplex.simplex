@@ -1564,6 +1564,37 @@ label sec:include-directive
     \!image "picture.png"! -- won't work (quots will be regarded
                               as part of the filename)
 
+==  Styles
+label sec:styles
+
+    A style is a set of directives that are written once and used by many
+    documents. \#@template# followed by the name of a style loads it:
+
+.!  @template compact
+
+    The styles of simplex are \#compact# (10 pt text, narrow margins),
+    \#manuscript# (12 pt text, double spacing, wide margins) and \#sans# (a sans
+    serif font for the whole document). Your own styles are files that hold
+    directives and comments, and nothing else: \#NAME.style# in the folder
+    \#~/.config/simplex/styles# is used as \#@template NAME#, and a name with
+    a dot or a slash is the name of a file (\#@template ./paper.style#).
+
+.!  % paper.style
+    @fontsize 11pt
+
+    @pagestyle fancy
+
+    @preamble
+        \usepackage{palatino}
+
+    The directives of a style are defaults. What the document gives itself
+    wins (a style cannot change a directive that the document has), and of
+    two styles the last one wins. The exception is \#@preamble#: the
+    preamble of the style comes first and the one of the document follows.
+    A style can load other styles with \#@template#, up to 4 deep. A style that
+    cannot be found, or that holds something else than directives, is
+    reported at the line of the \#@template#.
+
 ==  Macros
 label sec:macros
 
@@ -1830,6 +1861,10 @@ newpage
 
 ::  @subject:
     The subject line if this is a \#@letter#.
+
+::  @template:
+    Loads a style: directives that the document would otherwise write
+    itself (see \<sec:styles>). Usage: \#@template compact#.
 
 ::  @title:
     The title of the document. Line breaks in here will be actual line
