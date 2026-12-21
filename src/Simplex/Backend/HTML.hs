@@ -340,7 +340,8 @@ htmlVerbatim name l = case name of
 
 htmlTable :: Table -> PTable -> String
 htmlTable (_, []) _ = ""
-htmlTable _ (PTable topCaption bottomCaption rows) = "<table" ++ cls ++ ">\n" ++ caps ++ concatMap row body ++ "</table>\n"
+htmlTable _ (PTable topCaption bottomCaption rows) =
+    "<div class=\"table-wrap\">\n<table" ++ cls ++ ">\n" ++ caps ++ concatMap row body ++ "</table>\n</div>\n"
     where
         -- a rule above the first row is a border of the table
         top = case rows of
@@ -368,7 +369,7 @@ htmlTable _ (PTable topCaption bottomCaption rows) = "<table" ++ cls ++ ">\n" ++
                 style = case concat [ s | Just s <- [bg, al, bl, br] ] of
                     "" -> ""
                     s  -> " style=\"" ++ s ++ "\""
-                bg = fmap (\x -> "background:" ++ x ++ ";") (color >>= \x -> lookup x colors)
+                bg = fmap (\x -> "background:" ++ x ++ ";color:#000;") (color >>= \x -> lookup x colors)
                 al = fmap (\x -> "text-align:" ++ x ++ ";") (align >>= \x -> lookup x [('l', "left"), ('r', "right"), ('c', "center")])
                 bl = if l then Just "border-left:1px solid;" else Nothing
                 br = if r then Just "border-right:1px solid;" else Nothing
@@ -603,7 +604,10 @@ safeUrl u
 
 defaultStyle :: String
 defaultStyle = unlines
-    [ "body { max-width: 46em; margin: 2em auto; padding: 0 1em; font-family: serif; line-height: 1.5; }"
+    [ ":root { color-scheme: light dark; }"
+    , "body { overflow-wrap: break-word; }"
+    , ".table-wrap { overflow-x: auto; max-width: 100%; }"
+    , "body { max-width: 46em; margin: 2em auto; padding: 0 1em; font-family: serif; line-height: 1.5; }"
     , "header { text-align: center; margin-bottom: 2em; }"
     , "h1.title { margin-bottom: 0.2em; }"
     , ".authors, .date { margin: 0.2em 0; }"
@@ -611,7 +615,7 @@ defaultStyle = unlines
     , "pre { background: #f4f4f4; padding: 0.6em 0.8em; overflow-x: auto; }"
     , "code { font-family: monospace; }"
     , "table { border-collapse: collapse; margin: 1em auto; }"
-    , "td, th { padding: 0.2em 0.6em; }"
+    , "td, th { padding: 0.2em 0.6em; overflow-wrap: anywhere; }"
     , "caption { margin-bottom: 0.4em; } caption.bottom { caption-side: bottom; }"
     , "tr.b1 > * { border-bottom: 1px solid; } tr.b2 > * { border-bottom: 3px double; }"
     , "table.top1 { border-top: 1px solid; } table.top2 { border-top: 3px double; }"
@@ -639,6 +643,12 @@ defaultStyle = unlines
     , ".colbreak { break-after: column; }"
     , ".pagebreak { break-after: page; }"
     , ".math { overflow-x: auto; }"
+    -- last, so that it wins over the light colours above
+    , "@media (prefers-color-scheme: dark) {"
+    , "  pre { background: #2b2b2b; }"
+    , "  .error { color: #ff6b81; }"
+    , "  section.notes { border-top-color: #555; }"
+    , "}"
     ]
 
 -- | The text of some HTML, without its tags.

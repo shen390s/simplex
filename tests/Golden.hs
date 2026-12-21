@@ -642,6 +642,18 @@ unitTests =
             "a \8211 b \8212 c \8220q\8221 it\8217s \8216x\8217" `isInfixOf` html ".   a -- b --- c ``q'' it's `x'\n"
             && "<code>a--b</code>" `isInfixOf` html ".   \\#a--b#\n"
             && "<pre><code>a--b &#39;q&#39;" `isInfixOf` html ".verbatim\n    a--b 'q'\n")
+    , ("html: the page works in both colour schemes",
+            let d = html ".   x\n"
+            in  "color-scheme: light dark" `isInfixOf` d
+                -- the dark colours must come after the light ones to win
+                && inOrder d [ "pre { background: #f4f4f4", "@media (prefers-color-scheme: dark)", "pre { background: #2b2b2b" ]
+                && inOrder d [ ".error { color: #b00020", "@media (prefers-color-scheme: dark)", ".error { color: #ff6b81" ])
+    , ("html: a tinted cell keeps dark text in either colour scheme",
+            "background:#f8c8c8;color:#000;" `isInfixOf` html ">   a\n>red  b\n")
+    , ("html: a table scrolls by itself on a narrow screen",
+            hasAll (html ">   a\n>   b\n") [ "<div class=\"table-wrap\">\n<table>", "</table>\n</div>" ]
+            && ".table-wrap { overflow-x: auto" `isInfixOf` html ".   x\n"
+            && "overflow-wrap: anywhere" `isInfixOf` html ".   x\n")
     , ("html: a document still open at the end is closed",
             html "figure\n\n.   a\n" `hasAll` [ "</figure>\n</main>" ])
     , ("html: LaTeX-only parts are left out",

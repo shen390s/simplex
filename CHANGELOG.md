@@ -65,6 +65,8 @@
   gives it, a missing image file is reported, and `@embedimages` puts the
   images into the page. Text gets the TeX ligatures (`--`, `---`, ``` `` ```,
   `''`, apostrophes), and math is written for MathJax without `\ensuremath`.
+  The page follows the dark or light setting of the reader, and wide tables
+  scroll on a narrow screen instead of widening the page.
 
 * Warnings for inline markers that are not closed (`*`, `**`, `_`, `//`, `$`,
   `\#`, `\^`, `\[`, `\{`): the rest of the text is affected, as before, but

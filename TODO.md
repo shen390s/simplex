@@ -175,8 +175,11 @@ Keep the leniency described above; each step is checked against the golden tests
       Looked at in headless Chromium (a letter, the top of the manual, a
       showcase page with every kind of block, a split page): it found two
       bugs, fixed (`\ensuremath` in math, which MathJax does not know, and the
-      TeX ligatures `--`, `---`, quotes). Not looked at: a narrow screen,
-      dark mode, printing, other browsers.
+      TeX ligatures `--`, `---`, quotes). Also at 390 px wide (a wide table
+      pushed the page sideways; tables now scroll by themselves and break long
+      words) and in dark mode (the page follows `prefers-color-scheme`; the
+      dark colours first lost against a later light rule). Not looked at:
+      printing, other browsers.
       Not done: MathML (needs a TeX-to-MathML converter), file names from the
       section titles (as lwarp does) and `@sidetocdepth`. `--type=lwarp` keeps
       the old way until those gaps are closed; then `lwarp` (and `latexmk`)
