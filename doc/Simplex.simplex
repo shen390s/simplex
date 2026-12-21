@@ -1604,13 +1604,19 @@ label sec:macros
 .!  define tm inline
         Simplex(TM)
 
-    It is used with \#\&name{arg1|arg2}#, for example \#\&tm{}#. The braces
-    can be left out when there are no arguments and no letter or digit
-    follows. Arguments are separated by \#|# (not inside braces, so
-    arguments may use other macros) and can be used as \#%1# to \#%9#.
-    Inline macros and macros of blocks have separate names. Inline uses
-    are replaced in the text of every block, but not in code blocks or in
-    \#\#...#, \#\!...!# and \#\@...@# spans.
+    It is used like a symbol (\#\alpha#, \#\LaTeX#), with a backslash and the
+    name, and with arguments in braces if it has some:
+    \#\name{arg1|arg2}#, for example \#\tm{}#. The braces can be left out
+    when there are no arguments. Write \#\tm{}# when a letter follows
+    directly. Arguments are separated by \#|# (not inside braces, so
+    arguments may use other macros) and can be used as \#%1# to \#%9#. The
+    name of an inline macro has letters only, and it cannot be the name of a
+    symbol of simplex (\#define alpha inline# is refused), so a backslash
+    and a name always mean one thing. For the same reason the name of a
+    macro of blocks cannot be the name of a command. Inline macros and macros
+    of blocks have separate names. Inline uses are replaced in the text of
+    every block, but not in code blocks or in \#\#...#, \#\!...!# and
+    \#\@...@# spans.
 
 newpage
 =   Declarations

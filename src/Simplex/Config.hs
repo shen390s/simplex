@@ -1,7 +1,7 @@
 {-# LANGUAGE Haskell2010 #-}
 
 module Simplex.Config (
-        verbs, knownLengths, knownSymbols, knownCommands, isCommand,
+        verbs, knownLengths, knownSymbols, knownCommands, isCommand, isReserved,
         specialCommands, specialSymbols,
         Config (..), config, defaultConfig,
         documentClasses, directiveFlags, directiveValues, directiveRequired, defaultClosing, defaultOpening
@@ -394,3 +394,10 @@ isCommand c = c `elem` knownCommands
     || c `elem` ["ignore", "image", "define"]
     || isJust (lookup c knownLengths)
     || isJust (lookup c specialCommands)
+
+-- | Whether a name belongs to the language, and so cannot be the name of a
+-- macro: for an inline macro (the flag is true) a symbol (@\\alpha@), for
+-- any other macro a command.
+isReserved :: Bool -> String -> Bool
+isReserved True c = c `elem` knownSymbols || isJust (lookup c specialSymbols)
+isReserved False c = isCommand c

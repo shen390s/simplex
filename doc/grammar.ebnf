@@ -82,7 +82,7 @@ cell-flag       = "L" | "R" | "C" | colour | "!" | "$" | "#"
 inline-text     = { inline-item } ;
 
 inline-item     = span | escape | link | verbatim-span | footnote
-                | symbol-name | plain-char ;
+                | symbol-name | macro-use | plain-char ;
 
 span            = ( emphasis | strong | underline | smallcaps | math ) ;
 emphasis        = "*" , inline-text , [ "*" ] ;
@@ -107,6 +107,11 @@ footnote        = "\\^" , { any-char } , "^"
                 | "\\^^" , { any-char } , "^" ;       (* url form *)
 
 symbol-name     = "\\" , ascii-letter , { ascii-letter } ;
+
+(* A use of an inline macro (`define name inline`) has the shape of a symbol,
+   and may have arguments.  It is a macro when the document defines the name,
+   which is never the name of a symbol. *)
+macro-use       = "\\" , ascii-letter , { ascii-letter } , [ "{" , { any-char } , "}" ] ;
 
 (* Characters that TeX treats specially are escaped to print themselves. *)
 plain-char      = any-char ;

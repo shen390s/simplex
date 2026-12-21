@@ -30,7 +30,7 @@ import System.Random
 import System.Timeout (timeout)
 
 import Simplex.CmdLineOpts (Opts (..), defOpts)
-import Simplex.Config (isCommand)
+import Simplex.Config (isReserved)
 import Simplex.ConfigData (defaultConfig, Config (..))
 import Simplex.Parser
 import Simplex.Specials (processSpecials, newSpec)
@@ -281,7 +281,7 @@ checkIncludes cfg cases g0 = withScratch "include" $ \dir -> do
         forM_ tree $ \(f, c) -> writeFile f c
         why <- guarded $ do
             src <- readFile root
-            toks <- loadIncludesFrom isCommand root (lexLocated root src)
+            toks <- loadIncludesFrom isReserved root (lexLocated root src)
             let (doc, _) = parseLocated toks
             return $! length (toTeX cfg doc)
         return [ (tree, w) | Just w <- [why] ]

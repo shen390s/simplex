@@ -27,7 +27,7 @@ import System.Timeout (timeout)
 
 import Simplex.Build
 import Simplex.CmdLineOpts (OutType (..), Opts (..), defOpts, outExt, parseFlags, parseOutType)
-import Simplex.Config (isCommand)
+import Simplex.Config (isReserved, knownSymbols, knownCommands, knownLengths, specialCommands, specialSymbols)
 import Simplex.ConfigData (Config (..), defaultConfig)
 import Simplex.EscapeTeX (escapeTeX, plainTeX, renderInline)
 import Simplex.Backend (Backend (..), renderDocument, renderPages)
@@ -367,7 +367,7 @@ unitTests =
                 Right _ -> True
                 _ -> False))
     , ("a macro is replaced by its text with the arguments",
-            let viaMacros s = toTeX defaultConfig (parse (map snd (expandMacros isCommand (lexLocated "f" s))))
+            let viaMacros s = toTeX defaultConfig (parse (map snd (expandMacros isReserved (lexLocated "f" s))))
             in  viaMacros "define note\n    .   Note: %1 (%2) 100%%\n\nnote A | B\n"
                     == translate ".   Note: A (B) 100%\n"
                 && viaMacros "define two\n    *   %1\n    *   %2\n\ntwo a \\| b | c\n"
@@ -381,8 +381,8 @@ unitTests =
                     == translate ".   [<x>]\n")
     , ("macro mistakes are errors at the place of use",
             let msgs s = [ m | (TControl ".error", TBlock m) <- zip ts (drop 1 ts) ]
-                    where ts = map snd (expandMacros isCommand (lexLocated "f" s))
-                viaMacrosOf s = toTeX defaultConfig (parse (map snd (expandMacros isCommand (lexLocated "f" s))))
+                    where ts = map snd (expandMacros isReserved (lexLocated "f" s))
+                viaMacrosOf s = toTeX defaultConfig (parse (map snd (expandMacros isReserved (lexLocated "f" s))))
             in  msgs "nothing x\n" == []
                 && msgs "define newpage\n    .   x\n" == ["`newpage' is a command of simplex and cannot be a macro"]
                 && msgs "define label\n    .   x\n\ndefine tableofcontents\n    .   x\n" /= []
@@ -394,31 +394,56 @@ unitTests =
                 && length (msgs "define r\n    r\n\nr\n") == 1
                 && length (msgs "define a b\n    .   x\n\ndefine\n\ndefine a.b\n    .   x\n") == 3)
     , ("inline macros are replaced inside the text of blocks",
-            let viaMacros s = toTeX defaultConfig (parse (map snd (expandMacros isCommand (lexLocated "f" s))))
+            let viaMacros s = toTeX defaultConfig (parse (map snd (expandMacros isReserved (lexLocated "f" s))))
                 tm = "define tm inline\n    Simplex(TM)\n\n"
-            in  viaMacros (tm ++ ".   Use \\&tm and \\&tm{}, \\&tm.\n")
+            in  viaMacros (tm ++ ".   Use \\tm and \\tm{}, \\tm.\n")
                     == translate ".   Use Simplex(TM) and Simplex(TM), Simplex(TM).\n"
-                && viaMacros (tm ++ "=   About \\&tm\n") == translate "=   About Simplex(TM)\n"
-                && viaMacros (tm ++ "*   \\&tm\n*   two\n") == translate "*   Simplex(TM)\n*   two\n"
-                && viaMacros "define b inline\n    **%1**-%2\n\n.   \\&b{x|y} z \\&b{a \\| b|c}\n"
+                && viaMacros (tm ++ "=   About \\tm\n") == translate "=   About Simplex(TM)\n"
+                && viaMacros (tm ++ "*   \\tm\n*   two\n") == translate "*   Simplex(TM)\n*   two\n"
+                && viaMacros "define b inline\n    **%1**-%2\n\n.   \\b{x|y} z \\b{a \\| b|c}\n"
                     == translate ".   **x**-y z **a | b**-c\n"
                 -- the arguments can use macros, and macros use macros
-                && viaMacros "define i inline\n    <%1>\n\n.   \\&i{a \\&i{b} c}\n"
+                && viaMacros "define i inline\n    <%1>\n\n.   \\i{a \\i{b} c}\n"
                     == translate ".   <a <b> c>\n"
-                && viaMacros (tm ++ "define two\n    .   \\&tm and \\&tm\n\ntwo\n")
+                && viaMacros (tm ++ "define two\n    .   \\tm and \\tm\n\ntwo\n")
                     == translate ".   Simplex(TM) and Simplex(TM)\n"
                 -- code, and the text of a macro of blocks, are not touched
-                && viaMacros (tm ++ ".   \\#\\&tm# and \\!\\&tm!\n") == translate ".   \\#\\&tm# and \\!\\&tm!\n"
-                && viaMacros (tm ++ ".code\n    \\&tm\n") == translate ".code\n    \\&tm\n"
-                && viaMacros ".   AT \\& T \\&\n" == translate ".   AT \\& T \\&\n")
+                && viaMacros (tm ++ ".   \\#\\tm# and \\!\\tm!\n") == translate ".   \\#\\tm# and \\!\\tm!\n"
+                && viaMacros (tm ++ ".code\n    \\tm\n") == translate ".code\n    \\tm\n"
+                -- symbols, and other backslashes, are left to the translator
+                && viaMacros (tm ++ ".   \\alpha \\break \\tmx \\* \\\\tm\n")
+                    == translate ".   \\alpha \\break \\tmx \\* \\\\tm\n"
+                && viaMacros ".   \\alpha \\unknown\n" == translate ".   \\alpha \\unknown\n")
     , ("inline macro mistakes are errors at the place of use",
             let msgs s = [ m | (TControl ".error", TBlock m) <- zip ts (drop 1 ts) ]
-                    where ts = map snd (expandMacros isCommand (lexLocated "f" s))
+                    where ts = map snd (expandMacros isReserved (lexLocated "f" s))
                 b = "define b inline\n    %1%2\n\n"
-            in  msgs ".   a \\&zz b\n" == ["unknown inline macro `zz'"]
-                && msgs (b ++ ".   \\&b{x}\n") == ["macro `b' takes 2 arguments, but is given 1"]
-                && msgs (b ++ ".   \\&b{x|y\n") == ["the arguments of macro `b' are not closed (missing })"]
-                && length (msgs "define r inline\n    \\&r\n\n.   \\&r\n") == 1)
+            in  msgs (b ++ ".   a \\zz b\n") == []
+                && msgs "define alpha inline\n    x\n" == ["`alpha' is a symbol of simplex and cannot be an inline macro"]
+                && msgs "define a-b inline\n    x\n" == ["`a-b' cannot be the name of an inline macro (letters only)"]
+                && msgs (b ++ ".   \\b{x}\n") == ["macro `b' takes 2 arguments, but is given 1"]
+                && msgs (b ++ ".   \\b{x|y\n") == ["the arguments of macro `b' are not closed (missing })"]
+                && length (msgs "define r inline\n    \\r\n\n.   \\r\n") == 1)
+    -- the syntax of macros stays consistent with the language: nothing the
+    -- language already has can be redefined, and the names of the two kinds
+    -- are told apart in the same way
+    , ("no command or symbol of the language can be the name of a macro",
+            let refused = isReserved
+                cmds = knownCommands ++ map fst knownLengths ++ map fst specialCommands
+                       ++ ["define", "image", "ignore"]
+                syms = knownSymbols ++ map fst specialSymbols
+                defines name kind = [ m | (TControl ".error", TBlock m)
+                        <- let ts = map snd (expandMacros isReserved
+                                        (lexLocated "f" ("define " ++ name ++ kind ++ "\n    x\n")))
+                           in zip ts (drop 1 ts) ]
+            in  not (null cmds) && not (null syms)
+                && all (refused False) cmds && all (refused True) syms
+                && all (\n -> length (defines n "") == 1) cmds
+                && all (\n -> length (defines n " inline") == 1) (filter (all (\c -> c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z')) syms)
+                -- a command is no symbol, and the other way round, so a name can be
+                -- a block macro and an inline macro at once only if it is neither
+                && null (defines "fresh" "") && null (defines "fresh" " inline")
+                && not (isReserved True "fresh") && not (isReserved False "fresh"))
     , ("every template is sound, translates and builds without warnings",
             not (null templates)
             && length (nub templateNames) == length templateNames
@@ -909,7 +934,7 @@ includeResult files = withTempDir $ \dir -> do
     mapM_ (\(name, text) -> writeFile (path name) (replace "DIR" dir text)) files
     src <- readFile (path "main.simplex")
     r <- timeout 5000000 $ do
-        toks <- loadIncludesFrom isCommand (path "main.simplex")
+        toks <- loadIncludesFrom isReserved (path "main.simplex")
                     (lexLocated (path "main.simplex") (replace "DIR" dir src))
         _ <- evaluate (length (show toks))
         return (map snd toks)

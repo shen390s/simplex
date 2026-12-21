@@ -10,7 +10,7 @@ module Simplex.Parser (
 
 import Simplex.Util
 
-import Data.List (intercalate, intersperse, elemIndex, isInfixOf)
+import Data.List (intercalate, intersperse, elemIndex)
 import Data.Char (isAlpha, isAscii, isDigit, isLower, isSpace, isUpper)
 import Data.Maybe
 
@@ -508,13 +508,13 @@ loadHashbang c b = do
         (\d -> (c, normalizeNewlines d))
 
 
-loadIncludes :: (String -> Bool) -> Bool -> [Located] -> IO [Located]
+loadIncludes :: (Bool -> String -> Bool) -> Bool -> [Located] -> IO [Located]
 -- ^ load other simplex files included via `#include`
 loadIncludes isCmd inc toks = fmap (expandMacros isCmd) (includes [] inc toks)
 
 -- | Like 'loadIncludes', for tokens that come from the given file, so that an
 -- include leading back to that file is recognised.
-loadIncludesFrom :: (String -> Bool) -> FilePath -> [Located] -> IO [Located]
+loadIncludesFrom :: (Bool -> String -> Bool) -> FilePath -> [Located] -> IO [Located]
 loadIncludesFrom isCmd file toks = do
     chain <- if null file then return [] else fmap (: []) (canonical file)
     fmap (expandMacros isCmd) (includes chain True toks)
@@ -588,10 +588,10 @@ type Macro = ((Bool, String), String)
 -- 'maxMacroDepth' deep.  Problems become error blocks at the place of use.
 -- The name of a command of the language cannot be used for a macro: the
 -- function tells which names those are.
-expandMacros :: (String -> Bool) -> [Located] -> [Located]
+expandMacros :: (Bool -> String -> Bool) -> [Located] -> [Located]
 expandMacros isCmd = expandWith isCmd 0 []
 
-expandWith :: (String -> Bool) -> Int -> [Macro] -> [Located] -> [Located]
+expandWith :: (Bool -> String -> Bool) -> Int -> [Macro] -> [Located] -> [Located]
 expandWith isCmd depth defs ((p, TCommand "define" ws) : xs) =
     case defineMacro isCmd ws body of
         Left msg    -> errorTokens p msg ++ expandWith isCmd depth defs rest
@@ -624,19 +624,28 @@ maxMacroDepth :: Int
 maxMacroDepth = 16
 
 -- | A definition: the words after @define@ and the text of the macro.
-defineMacro :: (String -> Bool) -> [String] -> String -> Either String Macro
+defineMacro :: (Bool -> String -> Bool) -> [String] -> String -> Either String Macro
 defineMacro isCmd ws body = case ws of
     []       -> Left "define needs the name of the macro"
     (name:_) | not (all macroChar name)
              -> Left ("`" ++ name ++ "' cannot be the name of a macro "
                       ++ "(letters, digits, - and _)")
-             | isCmd name || name == "define"
+    [name]   | isCmd False name || name == "define"
              -> Left ("`" ++ name ++ "' is a command of simplex and cannot be a macro")
-    [name]   -> Right ((False, name), body)
-    [name, "inline"] -> Right ((True, name), joinLines body)
+             | otherwise -> Right ((False, name), body)
+    [name, "inline"]
+             | not (all inlineChar name)
+             -> Left ("`" ++ name ++ "' cannot be the name of an inline macro (letters only)")
+             | isCmd True name
+             -> Left ("`" ++ name ++ "' is a symbol of simplex and cannot be an inline macro")
+             | otherwise -> Right ((True, name), joinLines body)
     (_:w:_)  -> Left ("define: unexpected `" ++ w ++ "' after the name of the macro")
   where joinLines = intercalate " " . filter (not . null) . map trimSpace . lines
         trimSpace = f . f where f = reverse . dropWhile isSpace
+
+-- | The characters of the name of an inline macro: the letters of a symbol.
+inlineChar :: Char -> Bool
+inlineChar c = isAscii c && isAlpha c
 
 macroChar :: Char -> Bool
 macroChar c = isAscii c && (isAlpha c || isDigit c || c `elem` "-_")
@@ -653,7 +662,7 @@ splitArgs b
         go acc []           = [reverse acc]
         trim = f . f where f = reverse . dropWhile isSpace
 
-callMacro :: (String -> Bool) -> Int -> [Macro] -> Pos -> String -> [String] -> [Located]
+callMacro :: (Bool -> String -> Bool) -> Int -> [Macro] -> Pos -> String -> [String] -> [Located]
 callMacro isCmd depth defs p name args = case lookup (False, name) defs of
     Nothing -> errorTokens p ("unknown macro `" ++ name ++ "'")
     Just text
@@ -686,29 +695,31 @@ substitute args = go
         go (c:r) = c : go r
         go [] = []
 
--- | Replaces the uses of inline macros in a text: @\\\&name{arg1|arg2}@ (the
+-- | Replaces the uses of inline macros in a text: @\\name{arg1|arg2}@ (the
 -- braces can be left out when there are no arguments and no letter follows).
--- An inline macro is defined with @#define name inline@.  Code
+-- An inline macro is defined with @define name inline@, and its name is not
+-- one of the symbols (@\\alpha@, @\\break@, ...).  Code
 -- (@\\#...#@, @\\!...!@, @\\\@...\@@) is left alone.  Gives the new text and
 -- the problems found, as error blocks.
 inlineMacros :: Int -> [Macro] -> Pos -> String -> (String, [Located])
 inlineMacros depth defs p text
-    | not ("\\&" `isInfixOf` text) = (text, [])
+    | null [ () | ((True, _), _) <- defs ] || not ('\\' `elem` text) = (text, [])
     | otherwise = (result, [ e | m <- problems, e <- errorTokens p m ])
     where
         (result, problems) = go text
 
-        go ('\\':'&':r@(c:_))
-            | macroChar c =
-                let (name, r1) = span macroChar r
-                in  case r1 of
-                        '{':r2 -> case closing 0 "" r2 of
-                            Just (inner, r3) -> use name (splitInline inner) r3 ("\\&" ++ name ++ "{")
-                            Nothing -> let (t, ps) = go r2
-                                       in  ("\\&" ++ name ++ "{" ++ t,
-                                            ("the arguments of macro `" ++ name
+        -- a backslash and letters: the use of a macro if there is one of
+        -- that name, otherwise a symbol (which is left to the translator)
+        go ('\\':r@(c:_))
+            | inlineChar c, (name, r1) <- span inlineChar r
+            , Just _ <- lookup (True, name) defs =
+                case r1 of
+                    '{':r2 -> case closing 0 "" r2 of
+                        Just (inner, r3) -> use name (splitInline inner) r3
+                        Nothing -> let (t, ps) = go r2
+                                   in  (t, ("the arguments of macro `" ++ name
                                              ++ "' are not closed (missing })") : ps)
-                        _ -> use name [] r1 ("\\&" ++ name)
+                    _ -> use name [] r1
         go ('\\':x:r)
             | x `elem` "#!@" = let (m, ms) = break (== x) r
                                in  cons ('\\' : x : m ++ take 1 ms) (go (drop 1 ms))
@@ -718,9 +729,9 @@ inlineMacros depth defs p text
 
         cons s (t, ps) = (s ++ t, ps)
 
-        -- the use of a macro; @literal@ is what to print when it is unknown
-        use name args rest literal = case lookup (True, name) defs of
-            Nothing -> cons literal' (fail' ("unknown inline macro `" ++ name ++ "'") rest)
+        -- the use of a macro that is defined
+        use name args rest = case lookup (True, name) defs of
+            Nothing -> go rest
             Just body
                 | depth >= maxMacroDepth
                     -> fail' ("macros nested more than " ++ show maxMacroDepth
@@ -734,7 +745,6 @@ inlineMacros depth defs p text
                            (t', ps') = go rest
                        in  (t ++ t', ps ++ ps')
                 where need = argumentsUsed body
-            where literal' = takeWhile (/= '{') literal
 
         -- a macro that does not work is dropped, and the text goes on
         fail' msg rest = let (t, ps) = go rest in (t, msg : ps)
