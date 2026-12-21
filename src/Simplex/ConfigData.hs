@@ -4,6 +4,8 @@ module Simplex.ConfigData (
         Config (..), defaultConfig
     ) where
 
+import Simplex.Bib (BibEntry)
+
 data Config = Config {
     doNumberSections :: Bool,
     doSectionsCutColumns :: Bool,
@@ -20,6 +22,10 @@ data Config = Config {
     oLetterClosing :: String,
     oLetterSignature :: String,
     oToday :: String,
+    oBib :: [BibEntry],
+    oCites :: [String],
+    oBibFile :: Maybe String,
+    oBibStyle :: Maybe String,
     
     oImageWidth :: Maybe String,
     oImageHeight :: Maybe String,
@@ -45,6 +51,10 @@ defaultConfig = Config {
     oLetterClosing = "",
     oLetterSignature = "",
     oToday = "",
+    oBib = [],
+    oCites = [],
+    oBibFile = Nothing,
+    oBibStyle = Nothing,
     
     oImageWidth = Nothing,
     oImageHeight = Nothing,

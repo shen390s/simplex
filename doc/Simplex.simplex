@@ -1564,6 +1564,41 @@ label sec:include-directive
     \!image "picture.png"! -- won't work (quots will be regarded
                               as part of the filename)
 
+==  Citations and bibliography
+label sec:citations
+
+    The entries that a document can cite are in a file in BibTeX format,
+    named by the directive \#@bibliography#. \#\cite{key}# cites the entry with
+    that key, \#\cite{key1,key2}# several, and what follows a bar is a note
+    (\#\cite{key|chapter 2}#). The command \#bibliography# writes the list of
+    the references where it stands, usually at the end:
+
+.!  @bibliography refs
+
+    =   Introduction
+
+        Literate programming \cite{knuth84} is described in
+        \cite{lamport94|chapter 2}.
+
+    bibliography
+
+    For PDF output TeX does the work: the citations are \#\cite# commands, and
+    BibTeX runs after the first run of the engine (the style is \#@bibstyle#,
+    \#unsrt# if not given), so the list and its numbers come out as BibTeX makes
+    them. For HTML output simplex reads the file itself: a citation is the
+    number of the entry in brackets, linked to the entry in the list, and the
+    entries are numbered in the order of the first citation. The line of an
+    entry is made from the fields of the common types (article, book,
+    inproceedings, incollection, thesis, techreport, and the others with a
+    title); the accents of TeX are converted for umlauts, acutes and graves
+    and the sharp s, and other commands in the fields are left out. Only
+    the entries that are cited appear in the list.
+
+    A key that no entry has, a citation without \#@bibliography#, and
+    citations with no \#bibliography# command to list them, are reported
+    as warnings. A key can have letters, digits and the characters
+    \#_-:./+#. \#cite# cannot be the name of an inline macro.
+
 ==  Styles
 label sec:styles
 
@@ -1706,6 +1741,17 @@ newpage
 ::  @authors: 
     A list of authors of the document. Each line corresponds
     to one author. Note that there is no single \#@author# declaration.
+
+::  @bibliography:
+    The file (or files, separated by commas) with the entries that the
+    document cites, in BibTeX format, as in \#@bibliography refs#
+    (\#.bib# is added when there is no extension). See \<sec:citations>.
+
+::  @bibstyle:
+    The BibTeX style of the list of references in PDF output (\#unsrt# if
+    not given, which numbers the entries in the order of the first
+    citation, as the HTML output does). Other styles are those of your TeX
+    system, such as \#plain#, \#alpha# or \#abbrv#.
 
 ::  @book:
     Declares the document to be a book. This will cause the \#book#
@@ -1952,6 +1998,10 @@ newpage
 ::  bfseries:
     Like \#\bfseries# in \LaTeX. Prints the following text
     in **bold**. Use \#reset# or \#normalfont# to terminate.
+
+::  bibliography:
+    Writes the list of the references that the document cites (see
+    \<sec:citations>). Needs \#@bibliography#.
 
 ::  bold:
     Alias for \#\bfseries#. Prints the following text

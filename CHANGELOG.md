@@ -61,6 +61,15 @@
 
 ### Added
 
+* Citations and a bibliography: `@bibliography FILE` names a BibTeX file,
+  `\cite{key}` (`\cite{key1,key2}`, `\cite{key|note}`) cites an entry, and the
+  command `bibliography` writes the list. PDF output runs BibTeX after the
+  first run of the engine (`@bibstyle`, `unsrt` unless given) and then the
+  engine at least twice more. HTML output reads the file itself: numbered
+  links in brackets and a list of the cited entries, in the order of the
+  first citation. Unknown keys, a missing `@bibliography` and a missing
+  `bibliography` command are warnings. `cite` cannot be the name of an
+  inline macro.
 * `@htmlstyle`: CSS rules that are added to the style of an HTML page, after
   the default ones. The styles `compact`, `manuscript` and `sans` use it, so
   they change the HTML output as well as the PDF. As with `@preamble`, the

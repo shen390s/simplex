@@ -9,18 +9,19 @@
 -- backend is "Simplex.Backend.LaTeX".
 module Simplex.Backend (
         Backend (..), Note, PTable (..), CellText (..), Heading (..), HeadingInfo (..), Arrow (..), DescKind (..), ListItem (..),
-        renderDocument, renderPages, headingRank, blockTexts
+        renderDocument, renderPages, headingRank, blockTexts, blockCites, citedKeys
     ) where
 
 import Simplex.Parser
 import qualified Simplex.Parser as P
+import Simplex.Bib (findEntry)
 import Simplex.Config (config)
 import Simplex.ConfigData
 import Simplex.Inline
 import Simplex.Table (mkAsciiTable)
 
 import Data.Char (isSpace)
-import Data.List (intercalate, mapAccumL)
+import Data.List (intercalate, mapAccumL, nub)
 
 -- | The levels of headings.
 data Heading = HPart | HChapter | HSection | HSubsection | HSubsubsection
@@ -142,7 +143,7 @@ renderPages be cfg doc@(Document blocks props) =
         pageOf i = length (filter (<= i) splits)
         heads = [ (i, (info { hPage = pageOf i }, t)) | (i, (info, t)) <- heads0 ]
         labels = labelTable pageOf heads blocks
-        page n = cfg' { oPage = n, oPages = 1 + length splits }
+        page n = cfg' { oPage = n, oPages = 1 + length splits, oCites = citedKeys blocks }
 
         -- @fresh@: no block of the page has been written yet
         pages _ opt (Notes _ pending) acc [] = [finish opt pending acc]
@@ -198,6 +199,8 @@ labelTable pageOf heads blocks = go "" False (0 :: Int) (zip [0 ..] blocks)
             BCommand "endfigure" _ -> go sec False n bs
             BCommand "label" (l : _) -> (l, (num, pageOf i)) : go sec fig n bs
                 where num = if fig then show n else sec
+            -- the list of references: the citations point at its page
+            BCommand "bibliography" _ -> ("\0bib", ("", pageOf i)) : go sec fig n bs
             _ -> case lookup i heads of
                 Just (info, _) | hLevel info /= HPart -> go (hNumber info) fig n bs
                 _                                     -> go sec fig n bs
@@ -261,7 +264,16 @@ renderBlock be props heads labels opt st i block = case block of
             Ref l | Just (num, pg) <- lookup l labels -> NumRef l num (bTarget be opt pg l)
             -- a backend that resolves has no page numbers to show: it points at the label
             PageRef l | Just (num, pg) <- lookup l labels -> NumRef l num (bTarget be opt pg l)
+            -- a citation: the number of the entry, and a link to it
+            Cite ks note _ -> CiteNum [ (k, cited k) | k <- ks ] note
             _                                   -> n
+
+        -- the number of an entry that the bibliography has, and the address of
+        -- its place in the list (empty when the document does not have the list)
+        cited k = do
+            _ <- findEntry k (oBib opt)
+            n <- lookup k (zip (oCites opt) [1 :: Int ..])
+            return (n, maybe "" (\(_, pg) -> bTarget be opt pg ("bib-" ++ k)) (lookup "\0bib" labels))
 
         heading s = case lookup i heads of
             Just (info, _) -> let (st', t) = text st (dropWhile isSpace s)
@@ -315,6 +327,25 @@ numberNotes st (x : xs) =
 
         note (Notes k p) body = let k' = k + 1 in (Notes k' (p ++ [(k', body)]), [NoteRef k'])
         wrap s f is = let (s', is') = numberNotes s is in (s', [f is'])
+
+-- | The keys that a block cites, in reading order.
+blockCites :: Block -> [String]
+blockCites b = [ k | s <- texts, Cite ks _ _ <- flatten (parseInline s), k <- ks ]
+    where
+        texts = blockTexts b ++ case b of
+            BDefine w s -> [w, s]
+            BRemark w s -> [w, s]
+            BAny t s | t `elem` ["=>", "=!>", "<=", "<!=", "<=>", "<!>"] -> [s]
+            BTable (topts, rows) ->
+                [ c | Just c <- [tableCaptionTop topts, tableCaptionBottom topts] ]
+                ++ [ str | (_, cells) <- rows, (Cell _ _ _ _ _ _ typ, str) <- cells
+                         , typ /= P.Verb, typ /= P.Math ]
+            _ -> []
+
+-- | The keys that the document cites, each once, in the order of the first
+-- citation: the order of the numbers of the references.
+citedKeys :: [Block] -> [String]
+citedKeys = nub . concatMap blockCites
 
 -- | The texts of a block that have inline markup.
 blockTexts :: Block -> [String]

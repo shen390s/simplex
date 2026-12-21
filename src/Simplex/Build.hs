@@ -5,7 +5,7 @@
 -- left to @simplex.hs@, so this part can be tested without any LaTeX.
 module Simplex.Build (
         Step (..),
-        siblingTool, latexSteps, engineStep, usesPasses, passLimits, needsRerun, texPasses,
+        siblingTool, latexSteps, engineStep, bibtexStep, usesBibtex, usesPasses, passLimits, needsRerun, texPasses,
         cropStep, convertStep, cleanFiles, errorLines
     ) where
 
@@ -14,6 +14,7 @@ import Simplex.CmdLineOpts
 import qualified Data.ByteString as B
 import qualified Data.ByteString.Char8 as BC
 import Control.Exception (IOException, try)
+import Control.Monad (when)
 import Data.Char (isDigit)
 import Data.List (isInfixOf, isPrefixOf)
 import System.FilePath (replaceFileName, takeFileName)
@@ -58,6 +59,17 @@ engineStep opts cjk base fatal = Step latex (pdfOpts ++ [base ++ ".tex"]) fatal
         pdflatex = optPdflatex opts
         latex    = if cjk then siblingTool "xelatex" pdflatex else pdflatex
 
+-- | BibTeX on @base.aux@: it makes @base.bbl@, the list of references that
+-- the next run of the engine puts into the document.  It is not fatal, as the
+-- document can be read without the list (the engine tells what is missing).
+bibtexStep :: Opts -> FilePath -> Step
+bibtexStep opts base = Step (siblingTool "bibtex" (optPdflatex opts)) [base] False
+
+-- | Whether a run of the engine asked for BibTeX: the auxiliary file names
+-- a bibliography.
+usesBibtex :: B.ByteString -> Bool
+usesBibtex = B.isInfixOf (BC.pack "\\bibdata{")
+
 -- | Whether the output type is made by running the TeX engine, as often as
 -- the document needs ('texPasses').
 usesPasses :: OutType -> Bool
@@ -83,24 +95,29 @@ needsRerun base auxChanged logText =
 
 -- | Runs the TeX engine (with the given function) until the document has
 -- settled: once, and again while the log asks for it, but at least and at
--- most as 'passLimits' says.  Tells whether it settled.  The first run can
--- throw, as a failing step does.
+-- most as 'passLimits' says.  When the first run shows that the document has
+-- a bibliography, BibTeX runs after it, and the engine at least two more
+-- times (to put the list in, then to find the numbers).  Tells whether it
+-- settled.  The first run can throw, as a failing step does.
 texPasses :: Opts -> Bool -> FilePath -> (Step -> IO ()) -> IO Bool
 texPasses opts cjk base run = do
     before <- aux
     run (engineStep opts cjk base True)
-    loop 1 before
+    afterFirst <- aux
+    let bib = maybe False usesBibtex afterFirst
+    when bib $ run (bibtexStep opts base)
+    loop (if bib then max minPasses 3 else minPasses) 1 before
     where
         (minPasses, maxPasses) = passLimits opts
         aux = readIfThere (base ++ ".aux")
-        loop n before = do
+        loop minP n before = do
             after   <- aux
             logText <- fmap (maybe "" BC.unpack) (readIfThere (base ++ ".log"))
             let again = needsRerun base (after /= before) logText
-            if n < minPasses || again
+            if n < minP || again
                 then if n >= maxPasses
                         then return (not again)
-                        else run (engineStep opts cjk base False) >> loop (n + 1) after
+                        else run (engineStep opts cjk base False) >> loop minP (n + 1) after
                 else return True
 
 -- | The contents of a file, or nothing when it cannot be read.

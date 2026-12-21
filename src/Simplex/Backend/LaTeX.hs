@@ -107,6 +107,8 @@ directiveRules = [
     ,   ("language",     \v -> not (null v) && all (\c -> isAlphaNum c || c `elem` ",=-_") v)
     ,   ("css",          \v -> not (null v) && not (any (`elem` "{}\\%#$&^~\n") v))
     ,   ("htmlstyle",    \v -> '<' `notElem` v)
+    ,   ("bibliography", \v -> not (null (words v)) && all (\c -> c < '\128' && (c `elem` ['a'..'z'] || c `elem` ['A'..'Z'] || c `elem` ['0'..'9'] || c `elem` "_-./, ")) v)
+    ,   ("bibstyle",     \v -> not (null v) && all (\c -> c `elem` ['a'..'z'] || c `elem` ['A'..'Z'] || c `elem` "-_") v)
     ,   ("katex",        addressOk)
     ,   ("mathjax",      addressOk)
     ]

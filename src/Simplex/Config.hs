@@ -22,6 +22,8 @@ config cfg (Document blocks props)
                    oLetterClosing = maybe defaultClosing id
                                     (lookup "closing" props),
                    oLetterSignature = maybe "" id (lookup "signature" props),
+                   oBibFile = lookup "bibliography" props,
+                   oBibStyle = lookup "bibstyle" props,
                    doNewPageOnTopLevelHeading = maybe False (const True)
                                                       (lookup "newpagesections" props) }
  where
@@ -42,7 +44,7 @@ directiveFlags = ["cjk", "doublespacing", "draft", "embedimages", "endnotes", "l
 
 -- | The directives that need a value.
 directiveValues
- = ["abstract", "address", "authors", "cfoot", "chead", "closing", "css", "date",
+ = ["abstract", "address", "authors", "bibliography", "bibstyle", "cfoot", "chead", "closing", "css", "date",
     "filedepth", "fontsize", "htmlstyle", "katex", "language", "lfoot", "lhead", "margin-bottom",
     "margin-left", "margin-right", "margin-top", "margins", "mathjax", "opening",
     "pagestyle", "preamble", "recipient", "rfoot", "rhead", "sidetocdepth",
@@ -52,7 +54,7 @@ directiveValues
 -- on purpose: an empty @lhead clears the header, an empty @date leaves out
 -- the date.
 directiveRequired
- = ["css", "filedepth", "fontsize", "katex", "language", "margin-bottom", "margin-left",
+ = ["bibliography", "css", "filedepth", "fontsize", "katex", "language", "margin-bottom", "margin-left",
     "margin-right", "margin-top", "margins", "mathjax", "pagestyle", "sidetocdepth",
     "template", "tocdepth"]
 
@@ -326,6 +328,7 @@ specialCommands
     "left" ~> "\\raggedright",
     "center" ~> "\\centering",
     "endnotes" ~> "\\theendnotes",
+    "bibliography" ~> Cmd (Just 0) (\o _ -> (o, bibliographyTeX o)),
     "figures" ~> "\\listoffigures",
     "label" ~> (\x -> "\\label{" ++ x ++ "}"),
     "reset" ~> (\o -> ifElse (oColumns o > 0)
@@ -399,5 +402,30 @@ isCommand c = c `elem` knownCommands
 -- macro: for an inline macro (the flag is true) a symbol (@\\alpha@), for
 -- any other macro a command.
 isReserved :: Bool -> String -> Bool
-isReserved True c = c `elem` knownSymbols || isJust (lookup c specialSymbols)
+isReserved True c = c `elem` knownSymbols || isJust (lookup c specialSymbols) || c == "cite"
 isReserved False c = isCommand c
+
+-- | The names of the files of @bibliography without the extension, for TeX
+-- (nothing if there is a character in them that TeX would take for more
+-- than a name).
+bibliographyFiles :: String -> Maybe String
+bibliographyFiles v
+    | null names || not (all (all ok) names) = Nothing
+    | otherwise = Just (intercalate "," (map strip names))
+    where
+        names = words (map (\c -> if c == ',' then ' ' else c) v)
+        ok c = isAscii' c && (isAlphaNum' c || c `elem` "_-./")
+        isAscii' c = c < '\128'
+        isAlphaNum' c = c `elem` ['a'..'z'] || c `elem` ['A'..'Z'] || c `elem` ['0'..'9']
+        strip n = if ".bib" `isSuffixOf` n then take (length n - 4) n else n
+
+-- | The TeX for the command @bibliography: the style and the files that the
+-- directives name.  (The list itself is made by BibTeX.)
+bibliographyTeX :: Config -> String
+bibliographyTeX o = case (oBibFile o >>= bibliographyFiles) of
+    Nothing -> ""
+    Just files -> "\\bibliographystyle{" ++ style ++ "}\n\\bibliography{" ++ files ++ "}\n"
+    where
+        style = case oBibStyle o of
+            Just st | not (null st), all (\c -> c `elem` ['a'..'z'] || c `elem` ['A'..'Z'] || c `elem` "-_") st -> st
+            _ -> "unsrt"

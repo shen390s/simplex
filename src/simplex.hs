@@ -9,6 +9,7 @@ import Simplex.Config
 import Simplex.CmdLineOpts
 import Simplex.Parser
 import Simplex.Specials
+import Simplex.Bib (BibEntry, bibFileNames, parseBib)
 import Simplex.Styles (applyStyles, listStyles)
 import Simplex.ToTeX
 import Simplex.Backend (renderPages)
@@ -74,6 +75,20 @@ main = do
             hPutStrLn stderr "Try --help for more information."
             exitWith (ExitFailure 2)
 
+
+-- | Reads the files that the directive @bibliography names (nothing when
+-- the document has none).  Gives what was wrong with them, and the entries.
+loadBibliography :: FilePath -> Maybe String -> IO ([String], [BibEntry])
+loadBibliography _ Nothing = return ([], [])
+loadBibliography _ (Just names) = do
+    parts <- mapM readOne (bibFileNames names)
+    return (concatMap fst parts, concatMap snd parts)
+    where
+        readOne f = do
+            r <- try (readFile f >>= \s -> length s `seq` return s)
+            return $ case r of
+                Left e  -> ([f ++ ": " ++ show (e :: IOException)], [])
+                Right s -> let (errs, es) = parseBib s in ([ f ++ ": " ++ m | m <- errs ], es)
 
 -- | Reads the commands of the user (see "Simplex.UserCommands"), unless they
 -- are switched off or nothing is built.  Problems in the file are shown, and
@@ -214,9 +229,12 @@ build opts file = do
 
     say' "."
     today <- fmap (formatTime defaultTimeLocale "%B %-d, %Y") getZonedTime
+    let (parsed, positions) = parseLocated tok
+    -- the entries of the bibliography are read for every output: the HTML
+    -- writes the list itself, and the citations are checked against it
+    (bibProblems, bibEntries) <- loadBibliography file (lookup "bibliography" (docProps parsed))
     let cfg = defaultConfig { oStandalone = optType opts == PNG, oLwarp = optType opts == Lwarp
-                            , oBase = base, oToday = today }
-        (parsed, positions) = parseLocated tok
+                            , oBase = base, oToday = today, oBib = bibEntries }
 
     (spec, doc0) <- if optDryRun opts
                      then return (newSpec, parsed)
@@ -238,7 +256,11 @@ build opts file = do
         ws  = [ where' i extra ++ ": warning: " ++ m | (i, extra, m) <- warningsAtKnowing (map ucName (optUserCommands opts)) doc ]
               ++ [ showPos p ++ ": warning: " ++ m | (p, m) <- directiveProblems (directivesOf tok) ]
               ++ [ where' i 0 ++ ": warning: " ++ m | (i, m) <- imageWarnings ]
+              ++ [ where' i extra ++ ": warning: " ++ m | (i, extra, m) <- citationProblems bibEntries doc ]
+              ++ [ file ++ ": warning: " ++ m | m <- bibProblems ]
         cjk = isJust (lookup "cjk" (docProps doc))
+        -- what BibTeX leaves behind
+        bibFiles = [ base ++ e | isJust (lookup "bibliography" (docProps doc)), optType opts /= TeX, e <- [".bbl", ".blg"] ]
         generated = sRemoveFiles spec
 
     unless (null ws) $ hPutStrLn stderr ""
@@ -272,7 +294,7 @@ build opts file = do
 
         -- clean files
         unless (optNoClean opts) $
-            mapM_ removeIfExists (cleanFiles opts base ++ generated)
+            mapM_ removeIfExists (cleanFiles opts base ++ bibFiles ++ generated)
 
         when (optCrop opts) $ do
             runStep opts [] (cropStep opts base)

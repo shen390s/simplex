@@ -6,6 +6,7 @@ module Simplex.EscapeTeX (
         escapeTeX, escapeTeX', renderInline, safeTeX, plainTeX
     ) where
 
+import Simplex.Bib (validKey)
 import Simplex.Inline
 import Simplex.Symbols
 
@@ -43,6 +44,8 @@ render nested = concatMap node
         node (PageRef l) = "\\pageref{" ++ l ++ "}"
         node (NumRef l _ _) = "\\ref{" ++ l ++ "}"
         node (NoteRef _) = ""
+        node (Cite ks note _) = citeTeX nested ks note
+        node (CiteNum items note) = citeTeX nested (map fst items) note
         node (At _) = ""
 
         noNewline c = if c == '\n' then ' ' else c
@@ -57,6 +60,14 @@ render nested = concatMap node
             | c == '>'  = "\\textgreater "
             | c == '\n' = " "
             | otherwise = [c]
+
+-- | @\\cite@ with the keys that TeX can take (a key with a character that
+-- would end the argument is left out), and the note.
+citeTeX :: Bool -> [String] -> Maybe String -> String
+citeTeX nested ks note = case filter validKey ks of
+    []   -> ""
+    good -> "\\cite" ++ maybe "" (\n -> "[{" ++ render nested (parseInline n) ++ "}]") note
+            ++ "{" ++ concat (intersperse "," good) ++ "}"
 
 -- | The TeX for a text, followed by the given text.
 escapeTeX :: String -> String -> String

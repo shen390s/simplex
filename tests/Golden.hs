@@ -25,7 +25,9 @@ import System.IO
 import System.Random (getStdRandom, randomR)
 import System.Timeout (timeout)
 
+import Simplex.Bib (BibEntry (..), BibPiece (..), entryPieces, findEntry, parseBib, plainValue)
 import Simplex.Build
+import Simplex.Inline (Inline (..), inlineProblems, parseInline)
 import Simplex.CmdLineOpts (OutType (..), Opts (..), defOpts, outExt, parseFlags, parseOutType)
 import Simplex.Config (isReserved, knownSymbols, knownCommands, knownLengths, specialCommands, specialSymbols)
 import Simplex.UserCommands (UserCommand (..), UserOutput (..), loadUserCommands, parseUserCommands)
@@ -38,7 +40,7 @@ import Simplex.Backend.HTML (htmlBackend, safeImage, safeUrl)
 import Simplex.Embed (base64, dataUri, embedImages)
 import Simplex.Parser (Block (..), Document (..), Pos (..), Token (..), directivesOf, collectMacros, expandMacros, expandMacrosWith, MacroEnv (..), lex, lexLocated, loadIncludesFrom, parse, parseLocated, showPos)
 import Simplex.Specials (Plan (..), newSpec, plan, processSpecials, processTextCommands, processTextCommandsWith, pruneCache, rendererFor, stemFor)
-import Simplex.ToTeX (directiveProblems, toTeX, verbatimNames, warnings, warningsAt)
+import Simplex.ToTeX (citationProblems, directiveProblems, toTeX, verbatimNames, warnings, warningsAt)
 import Simplex.Templates (Template (..), initFile, templateFor, templateNames, templates)
 import Data.Either (isLeft)
 import Control.Concurrent (forkIO, threadDelay)
@@ -444,6 +446,78 @@ unitTests =
                 -- after the general rule, so that it wins, and before the dark and print rules
                 && pos rule1 page < pos rule2 page
                 && pos rule2 page < pos "@media (prefers-color-scheme: dark)" page)
+    , ("a bibliography file is read",
+            let src = "@string{tcs = \"Theory\"}\n@comment{x}\n@Article{Key1,\n  Author = {A. {B}ob and C, D},\n  title = \"T {x} y\",\n  journal = tcs # \" Journal\",\n  year = 1999,\n}\n@book(k2, title={B})\n@article{broken, title = {no end"
+                (errs, es) = parseBib src
+                field k n = lookup n (beFields (head' k))
+                head' k = case findEntry k es of { Just e -> e; Nothing -> BibEntry "" "" [] }
+            in  map beKey es == ["Key1", "k2", "broken"] && length errs == 1
+                && map beType es == ["article", "book", "article"]
+                && field "KEY1" "journal" == Just "Theory Journal"
+                && field "key1" "title" == Just "T {x} y" && field "key1" "year" == Just "1999"
+                && field "key1" "author" == Just "A. {B}ob and C, D"
+                && field "k2" "title" == Just "B"
+                && isNothing (findEntry "nokey" es)
+                && plainValue "M{\\\"u}ller {\\LaTeX} \\& 10--20 a~b \\ss{}" == "M\252ller LaTeX & 10\8211\&20 a b \223")
+    , ("an entry is set as a line of the references",
+            let flat = concatMap (\p -> case p of { BText s -> s; BEmph s -> s; BUrl s -> s })
+                one src = case snd (parseBib src) of { (e : _) -> flat (entryPieces e); [] -> "" }
+            in  one "@article{k, author = {Donald E. Knuth}, title = {Literate Programming}, journal = {The Computer Journal}, volume = {27}, number = {2}, pages = {97--111}, year = {1984}, doi = {10.1/x}}"
+                    == "Donald E. Knuth. Literate Programming. The Computer Journal 27(2):97\8211\&111, 1984. https://doi.org/10.1/x"
+                && one "@book{k, author = \"Lamport, Leslie\", title = {{\\LaTeX}: A Document Preparation System}, publisher = {Addison-Wesley}, address = {Reading}, year = 1994}"
+                    == "Leslie Lamport. LaTeX: A Document Preparation System. Addison-Wesley, Reading, 1994."
+                && one "@inproceedings{k, author = {M{\\\"u}ller, Hans and Smith, Jane and others}, title = {A Study.}, booktitle = {Proceedings}, pages = {1--10}, year = {2001}, publisher = {ACM}}"
+                    == "Hans M\252ller, Jane Smith et al. A Study. In Proceedings, 1\8211\&10, ACM, 2001."
+                && one "@misc{k, title = {Only a title}}" == "Only a title."
+                && one "@article{k, editor = {A and B}, title = {T}, year = 2000}" == "A and B (ed.). T. 2000.")
+    , ("a citation is read, and written for TeX",
+            let cites t = [ (ks, n, ok) | Cite ks n ok <- parseInline t ]
+                tex t = renderInline (parseInline t)
+            in  cites "a \\cite{k1, k2|p. 3} b" == [(["k1", "k2"], Just "p. 3", True)]
+                && cites "\\cite{k}" == [(["k"], Nothing, True)]
+                && cites "\\cite{k" == [(["k"], Nothing, False)]
+                && null (cites "\\cite and \\citex{k}")
+                && length (inlineProblems (parseInline "\\cite{k")) == 1
+                && inlineProblems (parseInline "\\cite{}") == ["\\cite{} needs a key"]
+                && tex "x \\cite{a,b|p. 3} y" == "x \\cite[{p. 3}]{a,b} y"
+                && tex "\\cite{a&b,c}" == "\\cite{c}"
+                && tex "\\cite{a&b}" == ""
+                && isReserved True "cite")
+    , ("citations are numbered and listed in the page",
+            let entries = snd (parseBib "@book{a, title = {Alpha}, year = 1}\n@book{b, title = {Beta}, year = 2}")
+                page src = renderDocument htmlBackend defaultConfig { oBib = entries } (parse (lex src))
+                p = page ".   See \\cite{b,a|p. 2} and \\cite{a} and \\cite{zz}.\n\nbibliography\n"
+                pos needle hay = length (takeWhile (not . isPrefixOf needle) (suffixes hay))
+                suffixes [] = [[]]
+                suffixes s@(_ : r) = s : suffixes r
+            in  "[<a class=\"cite\" href=\"#bib-b\">1</a>, <a class=\"cite\" href=\"#bib-a\">2</a>, p. 2]" `isInfixOf` p
+                && "and [<a class=\"cite\" href=\"#bib-a\">2</a>] and [<span class=\"error\" title=\"no entry for zz\">?</span>]" `isInfixOf` p
+                && pos "<li id=\"bib-b\">" p < pos "<li id=\"bib-a\">" p
+                && "<li id=\"bib-zz\" class=\"error\">" `isInfixOf` p
+                && "<em>Beta</em>" `isInfixOf` p
+                -- without the command there is no list and no link
+                && not ("bib-b" `isInfixOf` page ".   See \\cite{b}.\n")
+                && "[1]" `isInfixOf` page ".   See \\cite{b}.\n")
+    , ("the citations of a document are checked",
+            let entries = snd (parseBib "@book{a, title = {Alpha}}")
+                check src = [ m | (_, _, m) <- citationProblems entries (parse (lex src)) ]
+                full = "@bibliography refs\n\n.   x \\cite{a}\n\nbibliography\n"
+            in  check full == []
+                && check "=   H\n" == []
+                && check ".   x \\cite{a}\n" == [ "citations need the directive @bibliography (the file with the entries)"
+                                                 , "the document cites, but has no `bibliography' command: the references are not listed" ]
+                && check "@bibliography refs\n\n.   x \\cite{a,zz}\n\nbibliography\n" == ["no entry `zz' in the bibliography"]
+                && check "@bibliography refs\n\n.   x \\cite{a&b}\n\nbibliography\n" == ["`a&b' cannot be a key of a citation (letters, digits and _-:./+)"]
+                && check "@bibliography refs\n\n.   x \\cite{A}\n\nbibliography\n" == []
+                && check "bibliography\n" == ["`bibliography' needs the directive @bibliography (the file with the entries)"]
+                && null (directiveProblems (directivesOf (lexLocated "f" "@bibliography a.bib, b\n\n@bibstyle alpha\n")))
+                && length (directiveProblems (directivesOf (lexLocated "f" "@bibliography a{b}\n\n@bibstyle a b\n"))) == 2)
+    , ("the command bibliography writes the style and the files for BibTeX",
+            let tex src = toTeX defaultConfig (parse (lex src))
+            in  "\\bibliographystyle{alpha}\n\\bibliography{refs,other}" `isInfixOf` tex "@bibliography refs.bib, other\n@bibstyle alpha\n\nbibliography\n"
+                && "\\bibliographystyle{unsrt}\n\\bibliography{refs}" `isInfixOf` tex "@bibliography refs\n\nbibliography\n"
+                && not ("\\bibliography{" `isInfixOf` tex "@bibliography a{b}\n\nbibliography\n")
+                && not ("\\bibliography{" `isInfixOf` tex "bibliography\n"))
     , ("a macro can have text for one backend",
             let via b s = toTeX defaultConfig (parse (map snd (expandMacros (MacroEnv isReserved b) (lexLocated "f" s))))
                 msgs b s = [ m | (TControl ".error", TBlock m) <- zip ts (drop 1 ts) ]
@@ -1364,6 +1438,22 @@ fakePasses opts outs = withTempDir $ \dir -> do
     fatal <- readIORef runs
     return (fatal, settled)
 
+-- | The commands that 'texPasses' runs, in order, when the n-th run writes the
+-- n-th log and aux file.
+fakeCommands :: [(String, String)] -> IO [String]
+fakeCommands outs = withTempDir $ \dir -> do
+    old <- getCurrentDirectory
+    setCurrentDirectory dir
+    runs <- newIORef []
+    let run step = do
+            n <- fmap length (readIORef runs)
+            modifyIORef runs (++ [stepCmd step])
+            let (logText, auxText) = outs !! min n (length outs - 1)
+            writeFile "d.log" logText
+            writeFile "d.aux" auxText
+    _ <- texPasses defOpts False "d" run `finally` setCurrentDirectory old
+    readIORef runs
+
 passesTests :: IO Bool
 passesTests = do
     let clean   = "Output written on d.pdf (1 page).\n"
@@ -1376,13 +1466,18 @@ passesTests = do
     e <- fakePasses defOpts { optThreeTimes = True } [(clean, "a")]
     f <- fakePasses defOpts [(typo, "a1"), (typo, "a1")]
     g <- fakePasses defOpts [("No file d.toc.\n", "a1"), (clean, "a1")]
+    bib <- fakeCommands [(clean, "\\bibdata{refs}\n")]
+    nobib <- fakeCommands [(clean, "a\n")]
     return (  a == ([True], True)                          -- one run for a document that asks for nothing
            && b == ([True, False], True)                   -- the log asked once
            && c == ([True, False, False], True)            -- and twice
            && d == ([True, False, False, False], False)    -- it never settles: four runs, then it stops
            && e == ([True, False, False], True)            -- --three-times
            && f == ([True, False], True)                   -- a reference that is not there: no endless runs
-           && g == ([True, False], True) )                 -- the contents were not there
+           && g == ([True, False], True)                   -- the contents were not there
+           -- a bibliography: BibTeX after the first run, then two more runs of the engine
+           && bib == ["pdflatex", "bibtex", "pdflatex", "pdflatex"]
+           && nobib == ["pdflatex"] )
 
 -- | A cache directory, a graphviz and a gnuplot that count their runs.
 cacheTests :: IO Bool

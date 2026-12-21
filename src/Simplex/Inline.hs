@@ -33,6 +33,9 @@ data Inline
     | LinkCode String (Maybe [Inline]) Bool -- ^ @\\{url text}@
     | Ref String                           -- ^ @\\<label>@
     | PageRef String                       -- ^ @\\(label)@
+    | Cite [String] (Maybe String) Bool    -- ^ @\\cite{key,key|note}@
+    | CiteNum [(String, Maybe (Int, String))] (Maybe String)
+                                           -- ^ a citation with the numbers of the entries and where they are (made by a backend's driver)
     | NoteRef Int                          -- ^ the mark of an end note (made by a backend's driver)
     | NumRef String String String          -- ^ a reference: label, the number it stands for (may be empty), address
     | At Int                               -- ^ where the next marker is, when it is not closed (offset in the text; no output)
@@ -70,6 +73,12 @@ parseAt base str = go str
                         in  mark s (closed ms) ++ Math m (closed ms) : go (tail' ms)
 
         go ('\\':' ':xs) = Tex "\\textbackslash{}" : go xs
+
+        go s@('\\':'c':'i':'t':'e':'{':xs) =
+            let (m, ms) = break (== '}') xs
+                (ks, note) = break (== '|') m
+                keys = filter (not . null) (map trimBoth (splitCommas ks))
+            in  mark s (closed ms) ++ Cite keys (if null note then Nothing else Just (trimBoth (drop 1 note))) (closed ms) : go (tail' ms)
 
         go s@('\\':'^':'^':xs) =
             let (m, ms) = break (== '^') xs
@@ -140,6 +149,15 @@ parseAt base str = go str
             Just (lit, rest) -> Tex lit : go rest
             Nothing          -> go b
 
+-- | A text split at the commas.
+splitCommas :: String -> [String]
+splitCommas s = case break (== ',') s of
+    (a, ',' : r) -> a : splitCommas r
+    (a, _)       -> [a]
+
+trimBoth :: String -> String
+trimBoth = f . f where f = reverse . dropWhile (`elem` " \t\n")
+
 closed :: String -> Bool
 closed = not . null
 
@@ -198,6 +216,7 @@ inlineProblemsAt = go 0
             Footnote _ c         -> unclosed c "\\^" "is in the footnote"
             FootnoteLink _ _ c   -> unclosed c "\\^^" "is in the footnote"
             Link _ _ c           -> unclosed c "\\[" "is in the link"
+            Cite ks _ c          -> unclosed c "\\cite{" "is in the citation" ++ [ "\\cite{} needs a key" | null ks ]
             LinkCode _ _ c       -> unclosed c "\\{" "is in the link"
             _                    -> []
 

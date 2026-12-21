@@ -14,6 +14,7 @@ import Simplex.Config (specialCommands, knownCommands, knownLengths, defaultOpen
 import Simplex.ConfigData
 import Simplex.Commands (Cmd (..))
 import Simplex.Backend
+import Simplex.Bib (BibPiece (..), entryPieces, findEntry)
 import Simplex.Inline
 import Simplex.Symbols (safeTeX)
 import Simplex.Util (when')
@@ -395,6 +396,7 @@ htmlCommand opt c args = case c of
     "image" -> case args of
         (x : _) -> (opt, "<img src=\"" ++ escape (safeImage x) ++ "\" alt=\"\"" ++ imgStyle ++ ">\n")
         []      -> (opt, "")
+    "bibliography" -> (opt, htmlBibliography opt)
     "figure" -> (opt { oFigure = True, oFigureNo = oFigureNo opt + 1 },
                  when' (oFigure opt) "</figure>\n" ++ "<figure>\n")
     "endfigure"
@@ -424,6 +426,21 @@ htmlCommand opt c args = case c of
             "" -> ""
             s  -> " style=\"" ++ s ++ "\""
         dim name v = v >>= \x -> if cssLength x then Just (name ++ ":" ++ x ++ ";") else Nothing
+
+-- | The list of references: the entries that the document cites, in the
+-- order of the numbers of the citations.
+htmlBibliography :: Config -> String
+htmlBibliography opt
+    | null (oCites opt) = ""
+    | otherwise = "<section class=\"bibliography\">\n<h2 class=\"bib-title\">References</h2>\n<ol class=\"bib\">\n"
+                  ++ concatMap item (oCites opt) ++ "</ol>\n</section>\n"
+    where
+        item k = case findEntry k (oBib opt) of
+            Just e  -> "<li id=\"bib-" ++ escape k ++ "\">" ++ concatMap piece (entryPieces e) ++ "</li>\n"
+            Nothing -> "<li id=\"bib-" ++ escape k ++ "\" class=\"error\">" ++ escape k ++ ": no entry with this key</li>\n"
+        piece (BText s) = escape s
+        piece (BEmph s) = "<em>" ++ escape s ++ "</em>"
+        piece (BUrl u) = "<a href=\"" ++ escape (safeUrl u) ++ "\">" ++ escape u ++ "</a>"
 
 -- | A number with a unit that CSS knows.
 cssLength :: String -> Bool
@@ -503,6 +520,14 @@ htmlText = go
         node (At _) = ""
         node (NoteRef k) = "<sup class=\"fnref\"><a id=\"fnref-" ++ show k ++ "\" href=\"#fn-" ++ show k
                            ++ "\">" ++ show k ++ "</a></sup>"
+        node (CiteNum items note) = "[" ++ intercalate ", " (map one items)
+                                    ++ maybe "" (\n -> ", " ++ escape n) note ++ "]"
+            where
+                one (_, Just (n, href))
+                    | null href = show n
+                    | otherwise = "<a class=\"cite\" href=\"" ++ escape href ++ "\">" ++ show n ++ "</a>"
+                one (k, Nothing) = "<span class=\"error\" title=\"no entry for " ++ escape k ++ "\">?</span>"
+        node (Cite ks _ _) = "[" ++ escape (intercalate "," ks) ++ "]"
         node (NumRef l n href) = "<a href=\"" ++ escape href ++ "\">" ++ escape (if null n then l else n) ++ "</a>"
         node (Ref l)     = "<a href=\"#" ++ escape l ++ "\">" ++ escape l ++ "</a>"
         node (PageRef l) = "<a href=\"#" ++ escape l ++ "\">" ++ escape l ++ "</a>"
@@ -639,6 +664,7 @@ defaultStyle = unlines
     , ".letter .subject { font-weight: bold; }"
     , ".letter .closing { margin-top: 2em; margin-bottom: 3em; }"
     , ".num { margin-right: 0.4em; }"
+    , "a.cite { text-decoration: none; } ol.bib li { margin: 0.3em 0; }"
     , "nav.pages { display: flex; justify-content: space-between; margin: 1em 0; }"
     , "sup.fnref { font-size: 0.75em; } sup.fnref a, a.back { text-decoration: none; }"
     , "section.notes { margin-top: 2em; border-top: 1px solid #ccc; font-size: 0.9em; }"

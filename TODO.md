@@ -171,9 +171,14 @@ Keep the leniency described above; each step is checked against the golden tests
       that a command makes. The files of
       `commands.d` are read too, and commands can make the blocks of other
       commands (no loops, 8 levels).
-- [ ] Citations and a bibliography (`.bib`, a bibtex/biber build step). The
-      syntax must not clash with `\[` (hyperlink) and `\@...@` (inline
-      verbatim).
+- [x] Citations and a bibliography (`.bib`, a bibtex/biber build step). Done:
+      `@bibliography`, `@bibstyle`, `\cite{keys|note}` and the command
+      `bibliography`; BibTeX for PDF (`Simplex.Build`), a reader and a
+      formatter of `.bib` files for HTML (`Simplex.Bib`). Not done: biber
+      and biblatex, author-year styles in HTML (the HTML list is numbered),
+      the full set of TeX accents in HTML, cross-references between
+      entries (`crossref`), `\nocite`, editor support (the tree-sitter
+      grammar reads `\cite{...}` as a use of a macro).
 - [x] Style templates: `@template <name>` loads a preamble and defaults, so
       raw `@preamble` is rarely needed. Done: `Simplex.Styles` with the styles
       `compact`, `manuscript` and `sans`, user styles in

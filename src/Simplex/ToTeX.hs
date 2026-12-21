@@ -1,6 +1,6 @@
 {-# LANGUAGE Haskell2010 #-}
 
-module Simplex.ToTeX (toTeX, docProps, warnings, warningsAt, warningsAtKnowing, directiveProblems, listingBlocks, verbatimNames) where
+module Simplex.ToTeX (toTeX, docProps, warnings, warningsAt, warningsAtKnowing, citationProblems, directiveProblems, listingBlocks, verbatimNames) where
 
 import Simplex.Parser
 import Simplex.Config
@@ -9,7 +9,8 @@ import Simplex.Inline (inlineProblemsAt, parseInline)
 import Simplex.Table (mkAsciiTable, specColumns)
 import Simplex.Commands (Cmd (..))
 import Simplex.Specials (Renderer (..), renderers)
-import Simplex.Backend (renderDocument)
+import Simplex.Backend (renderDocument, blockCites)
+import Simplex.Bib (BibEntry, findEntry, validKey)
 import Simplex.Backend.LaTeX
 
 import Data.Char (isAlpha, isSpace)
@@ -195,6 +196,29 @@ editDistance s t = last (foldl row [0 .. length s] t)
         row prev@(p : ps) c = scanl step (p + 1) (zip3 s prev ps)
             where step left (sc, diag, up) = minimum [up + 1, left + 1, diag + fromEnum (sc /= c)]
         row [] _ = []
+
+-- | Problems with the citations of a document: a key that no entry of the
+-- bibliography has (the entries are those of the files that @bibliography
+-- names) or that BibTeX cannot use, citations without the directive, and
+-- without the command that makes the list.
+citationProblems :: [BibEntry] -> Document -> [(Int, Int, String)]
+citationProblems entries (Document blocks props)
+    | null cites && null listAt = []
+    | otherwise = noFile ++ noList ++ unusable ++ unknown ++ noDirective
+    where
+        cites = [ (i, k) | (i, b) <- zip [0 :: Int ..] blocks, k <- blockCites b ]
+        listAt = [ i | (i, BCommand "bibliography" _) <- zip [0 :: Int ..] blocks ]
+        hasFile = isJust (lookup "bibliography" props)
+        noFile = [ (i, 0, "citations need the directive @bibliography (the file with the entries)")
+                 | not hasFile, (i, _) <- take 1 cites ]
+        noList = [ (i, 0, "the document cites, but has no `bibliography' command: the references are not listed")
+                 | null listAt, (i, _) <- take 1 cites ]
+        noDirective = [ (i, 0, "`bibliography' needs the directive @bibliography (the file with the entries)")
+                      | not hasFile, i <- take 1 listAt ]
+        unusable = [ (i, 0, "`" ++ k ++ "' cannot be a key of a citation (letters, digits and _-:./+)")
+                   | (i, k) <- cites, not (validKey k) ]
+        unknown = [ (i, 0, "no entry `" ++ k ++ "' in the bibliography")
+                  | hasFile, (i, k) <- cites, validKey k, isNothing (findEntry k entries) ]
 
 -- | Problems with the directives of a document (see 'directivesOf'): a value
 -- that is not usable, and a directive that is given again.  Each one comes
