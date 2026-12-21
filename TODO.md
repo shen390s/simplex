@@ -150,18 +150,21 @@ Keep the leniency described above; each step is checked against the golden tests
 - [ ] A native HTML backend instead of `lwarp`, which proved fragile. Started:
       `--type=html5` (`Simplex.Backend.HTML`) writes one HTML5 file: headings,
       paragraphs, lists, descriptions, tables, verbatim and listing blocks,
-      images, figures, columns, links, footnotes (inline, in parentheses),
-      symbols as Unicode, math through MathJax (CDN, only when needed; offline
-      with `@katex <dir>` or `@mathjax <script>`), a
-      default stylesheet and `@css`. Table of contents (`tableofcontents`,
-      honours `@tocdepth`) and section numbers (as in LaTeX, numbered when
-      there is a table of contents; chapters prefix their sections).
-      Not done: footnotes as end notes, cross-reference
-      numbers (`\<label>` shows the label), splitting into several files
-      (`@filedepth`), letter documents, MathML (needs a TeX-to-MathML
-      converter), copying or embedding the images, and checking the output with
-      a browser (only well-formedness was checked here). When it is complete,
-      `--type=html` can switch to it and lwarp can go.
+      images, figures (numbered), columns, links, footnotes as numbered end
+      notes with links back (the `endnotes` command writes the notes so far),
+      references (`\<label>`) as the number of the section or figure the
+      label is in, symbols as Unicode, math through MathJax (CDN, only when
+      needed; offline with `@katex <dir>` or `@mathjax <script>`), a default
+      stylesheet and `@css`. Table of contents (`tableofcontents`, honours
+      `@tocdepth`) and section numbers (as in LaTeX, numbered when there is a
+      table of contents; chapters prefix their sections).
+      Not done: footnotes and references inside table cells (a footnote is
+      shown in parentheses, a reference shows its label), page references
+      (`\(label)`), splitting into several files (`@filedepth`), letter
+      documents, MathML (needs a TeX-to-MathML converter), copying or
+      embedding the images, and checking the output with a browser (only
+      well-formedness was checked here). When it is complete, `--type=html`
+      can switch to it and lwarp can go.
 
 ## 6. Build, CI and distribution
 

@@ -41,6 +41,8 @@ render nested = concatMap node
             = "\\href{" ++ url ++ "}{\\texttt{" ++ url ++ "} -- " ++ render nested is ++ "}"
         node (Ref l)     = "\\ref{" ++ l ++ "}"
         node (PageRef l) = "\\pageref{" ++ l ++ "}"
+        node (NumRef l _) = "\\ref{" ++ l ++ "}"
+        node (NoteRef _) = ""
 
         noNewline c = if c == '\n' then ' ' else c
 

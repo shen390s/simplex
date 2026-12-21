@@ -8,7 +8,7 @@
 -- text, like an unclosed group in TeX.  The tree records that, so that it
 -- can be reported ('inlineProblems').
 module Simplex.Inline (
-        Inline(..), parseInline, inlineProblems, flatten
+        Inline(..), parseInline, inlineProblems, flatten, rewrite
     ) where
 
 import Simplex.Symbols
@@ -33,6 +33,8 @@ data Inline
     | LinkCode String (Maybe [Inline]) Bool -- ^ @\\{url text}@
     | Ref String                           -- ^ @\\<label>@
     | PageRef String                       -- ^ @\\(label)@
+    | NoteRef Int                          -- ^ the mark of an end note (made by a backend's driver)
+    | NumRef String String                 -- ^ a reference with the number it stands for
     deriving (Eq, Show)
 
 -- | Parses a text.
@@ -193,3 +195,19 @@ flatten = concatMap node
             Link _ t _         -> maybe [] flatten t
             LinkCode _ t _     -> maybe [] flatten t
             _                  -> []
+
+-- | Applies a function to every node of a text, the children of a node
+-- first (so the function sees the rewritten children).
+rewrite :: (Inline -> Inline) -> [Inline] -> [Inline]
+rewrite f = map (f . below)
+    where
+        below n = case n of
+            Emph is c          -> Emph (rewrite f is) c
+            Bold is c          -> Bold (rewrite f is) c
+            SmallCaps is c     -> SmallCaps (rewrite f is) c
+            Underline is c     -> Underline (rewrite f is) c
+            Footnote is c      -> Footnote (rewrite f is) c
+            FootnoteLink u t c -> FootnoteLink u (fmap (rewrite f) t) c
+            Link u t c         -> Link u (fmap (rewrite f) t) c
+            LinkCode u t c     -> LinkCode u (fmap (rewrite f) t) c
+            _                  -> n

@@ -27,6 +27,8 @@ htmlBackend :: Backend
 htmlBackend = Backend {
         bHead         = htmlHead,
         bFoot         = htmlFoot,
+        bResolve      = True,
+        bNotes        = htmlNotes,
         bHeading      = htmlHeading,
         bToc          = htmlToc,
         bParagraph    = \s -> "<p>" ++ htmlText s ++ "</p>\n",
@@ -111,10 +113,20 @@ mathSupport props = case (lookup "katex" props, lookup "mathjax" props) of
 mathjax :: String -> String
 mathjax url = "<script id=\"MathJax-script\" async src=\"" ++ url ++ "\"></script>\n"
 
-htmlFoot :: Config -> String
-htmlFoot opt = when' (oFigure opt) "</figure>\n"
+htmlFoot :: Config -> [Note] -> String
+htmlFoot opt notes = when' (oFigure opt) "</figure>\n"
     ++ when' (oColumns opt > 0) "</div>\n"
+    ++ htmlNotes notes
     ++ "</main>\n</body>\n</html>\n"
+
+-- | The end notes: a numbered list, each note with a link back to its mark.
+htmlNotes :: [Note] -> String
+htmlNotes [] = ""
+htmlNotes notes = "<section class=\"notes\">\n<h2 class=\"notes-title\">Notes</h2>\n<ol>\n"
+    ++ concat [ "<li id=\"fn-" ++ show k ++ "\" value=\"" ++ show k ++ "\">" ++ htmlText body
+                ++ " <a class=\"back\" href=\"#fnref-" ++ show k ++ "\">\8617</a></li>\n"
+              | (k, body) <- notes ]
+    ++ "</ol>\n</section>\n"
 
 -- | The language code for a babel language name.
 languageCode :: String -> Maybe String
@@ -168,8 +180,9 @@ htmlToc props entries
     | otherwise  = "<nav class=\"toc\">\n<h2>Contents</h2>\n" ++ list shown ++ "</nav>\n"
     where
         depth = fromMaybe 3 (lookup "tocdepth" props >>= readInt)
-        shown = [ (rank (hLevel i), "<a href=\"#" ++ headingId i ++ "\">" ++ number i ++ htmlText t ++ "</a>")
+        shown = [ (rank (hLevel i), "<a href=\"#" ++ headingId i ++ "\">" ++ number i ++ htmlText (filter (not . isNote) t) ++ "</a>")
                 | (i, t) <- entries, rank (hLevel i) <= depth ]
+        isNote n = case n of { Footnote _ _ -> True; FootnoteLink _ _ _ -> True; _ -> False }
         rank h = case h of
             HPart -> -1; HChapter -> 0; HSection -> 1; HSubsection -> 2; HSubsubsection -> 3 :: Int
         list es = "<ol>\n" ++ items es ++ "</ol>\n"
@@ -279,12 +292,14 @@ htmlCommand opt c args = case c of
     "image" -> case args of
         (x : _) -> (opt, "<img src=\"" ++ escape (safeUrl x) ++ "\" alt=\"\"" ++ imgStyle ++ ">\n")
         []      -> (opt, "")
-    "figure" -> (opt { oFigure = True }, when' (oFigure opt) "</figure>\n" ++ "<figure>\n")
+    "figure" -> (opt { oFigure = True, oFigureNo = oFigureNo opt + 1 },
+                 when' (oFigure opt) "</figure>\n" ++ "<figure>\n")
     "endfigure"
         | oFigure opt -> (opt { oFigure = False }, "</figure>\n")
         | otherwise   -> (opt, "")
     "caption"
-        | oFigure opt -> (opt, "<figcaption>" ++ htmlText (parseInline (unwords args)) ++ "</figcaption>\n")
+        | oFigure opt -> (opt, "<figcaption>Figure " ++ show (oFigureNo opt) ++ ": "
+                              ++ htmlText (parseInline (unwords args)) ++ "</figcaption>\n")
         | otherwise   -> (opt, "")
     "columns" -> case args of
         (n : _) | all isDigit n, not (null n), read n >= (1 :: Int) ->
@@ -331,13 +346,18 @@ htmlText = concatMap node
         node (Underline is _) = "<u>" ++ htmlText is ++ "</u>"
         node (Verb _ m _)     = "<code>" ++ escape (map nl m) ++ "</code>"
         node (Footnote is _)  = "<span class=\"footnote\">" ++ htmlText is ++ "</span>"
-        node (FootnoteLink u t _) = "<span class=\"footnote\">" ++ link u (Just (code u)) ++ maybe "" ((" \8211 " ++) . htmlText) t ++ "</span>"
-        node (Link u t _)     = link u (fmap htmlText t)
-        node (LinkCode u t _) = link u (Just (code u ++ maybe "" ((" \8211 " ++) . htmlText) t))
+        node (FootnoteLink u t _) = "<span class=\"footnote\">" ++ link u (Just (code u)) ++ maybe "" ((" \8211 " ++) . htmlText . lead) t ++ "</span>"
+        node (Link u t _)     = link u (fmap (htmlText . lead) t)
+        node (LinkCode u t _) = link u (Just (code u ++ maybe "" ((" \8211 " ++) . htmlText . lead) t))
+        node (NoteRef k) = "<sup class=\"fnref\"><a id=\"fnref-" ++ show k ++ "\" href=\"#fn-" ++ show k
+                           ++ "\">" ++ show k ++ "</a></sup>"
+        node (NumRef l n) = "<a href=\"#" ++ escape l ++ "\">" ++ escape n ++ "</a>"
         node (Ref l)     = "<a href=\"#" ++ escape l ++ "\">" ++ escape l ++ "</a>"
         node (PageRef l) = "<a href=\"#" ++ escape l ++ "\">" ++ escape l ++ "</a>"
 
         nl c = if c == '\n' then ' ' else c
+        -- the text after a url starts with the space that separated them
+        lead = dropWhile (\n -> case n of { Text c -> all isSpace c; _ -> False })
         code u = "<code>" ++ escape u ++ "</code>"
         link u body = "<a href=\"" ++ escape (safeUrl u) ++ "\">" ++ fromMaybe (escape u) body ++ "</a>"
 
@@ -441,6 +461,9 @@ defaultStyle = unlines
     , "table.top1 { border-top: 1px solid; } table.top2 { border-top: 3px double; }"
     , ".sc { font-variant: small-caps; }"
     , ".num { margin-right: 0.4em; }"
+    , "sup.fnref { font-size: 0.75em; } sup.fnref a, a.back { text-decoration: none; }"
+    , "section.notes { margin-top: 2em; border-top: 1px solid #ccc; font-size: 0.9em; }"
+    , "figcaption { font-size: 0.95em; }"
     , "nav.toc { margin: 1.5em 0; } nav.toc ol { list-style: none; padding-left: 1.2em; } nav.toc > ol { padding-left: 0; }"
     , "nav.toc a { text-decoration: none; }"
     , ".footnote { font-size: 0.85em; } .footnote::before { content: \" (\"; } .footnote::after { content: \")\"; }"

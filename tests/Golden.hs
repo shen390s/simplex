@@ -10,7 +10,7 @@ import Prelude hiding (lex)
 
 import Control.Exception (bracket, evaluate, finally)
 import Control.Monad (forM, unless)
-import Data.List (isInfixOf, sort)
+import Data.List (isInfixOf, isPrefixOf, sort)
 import Data.Maybe (isJust, isNothing)
 import System.Directory (createDirectoryIfMissing, doesFileExist, getCurrentDirectory, getDirectoryContents,
                          getPermissions, getTemporaryDirectory, removeDirectoryRecursive,
@@ -78,6 +78,15 @@ html = renderDocument htmlBackend defaultConfig . parse . lex
 
 hasAll :: String -> [String] -> Bool
 hasAll s = all (`isInfixOf` s)
+
+-- | The text split at the first place where the given text starts.
+breakOn :: String -> String -> (String, String)
+breakOn pat s = go "" s
+    where
+        go acc r@(c : cs)
+            | pat `isPrefixOf` r = (reverse acc, r)
+            | otherwise          = go (c : acc) cs
+        go acc [] = (reverse acc, [])
 
 notInfixOf :: String -> String -> Bool
 notInfixOf a b = not (a `isInfixOf` b)
@@ -452,7 +461,7 @@ unitTests =
     , ("closed markers and star shortcuts are not reported",
             null (warns ".   a *b* **c** _d_ //e// $f$ \\#g# \\^h^ \\[u t] \\<l> \\(p) 2 * 3\n"))
     , ("a backend can be replaced piece by piece",
-            renderDocument latexBackend { bHead = \_ _ _ -> "<", bFoot = \_ -> ">"
+            renderDocument latexBackend { bHead = \_ _ _ -> "<", bFoot = \_ _ -> ">"
                                         , bParagraph = \i -> "P(" ++ renderInline i ++ ")"
                                         , bHeading = \_ _ i -> "H(" ++ renderInline i ++ ")" }
                            defaultConfig (parse (lex "=   T *x*\n\n.   hi\n"))
@@ -480,7 +489,7 @@ unitTests =
             && html ">   a\n>   b\n" `hasAll` [ "<table>", "<td>a</td>", "<td>b</td>" ])
     , ("html: figures, images and columns",
             html "figure\nimage x.png\ncaption Hi\nendfigure\n"
-            `hasAll` [ "<figure>", "<img src=\"x.png\"", "<figcaption>Hi</figcaption>", "</figure>" ]
+            `hasAll` [ "<figure>", "<img src=\"x.png\"", "<figcaption>Figure 1: Hi</figcaption>", "</figure>" ]
             && html "columns 2\n\n.   a\n\nendcolumns\n" `hasAll` [ "column-count:2", "</div>" ])
     , ("html: table of contents and section numbers",
             html "tableofcontents\n\n=   A\n\n==  B\n\n==  C\n\n=   D\n"
@@ -508,6 +517,31 @@ unitTests =
             && not ("katex" `isInfixOf` html "@katex k\n\n.   no math\n"))
     , ("html: a bad address for the math library is reported",
             length (directiveProblems (directivesOf (lexLocated "f" "@katex a\"b\n\n@mathjax x y\n"))) == 2)
+    , ("html: footnotes become end notes",
+            html ".   One\\^first note^ and two\\^^http://x.org more^.\n\n.   Three\\^third^.\n"
+            `hasAll` [ "<sup class=\"fnref\"><a id=\"fnref-1\" href=\"#fn-1\">1</a></sup>"
+                     , "id=\"fnref-2\"", "id=\"fnref-3\""
+                     , "<li id=\"fn-1\" value=\"1\">first note <a class=\"back\" href=\"#fnref-1\">"
+                     , "<a href=\"http://x.org\"><code>http://x.org</code> \8211 more</a>", "<li id=\"fn-3\" value=\"3\">third " ]
+            && not ("<span class=\"footnote\">" `isInfixOf` html ".   a\\^n^\n"))
+    , ("html: footnotes in lists, headings and emphasis are numbered in order",
+            html "=   H\\^h^\n\n*   item\\^i^\n\n.   *em\\^e^*\n"
+            `hasAll` [ "href=\"#fn-1\"", "href=\"#fn-2\"", "href=\"#fn-3\""
+                     , "<li id=\"fn-1\" value=\"1\">h ", "<li id=\"fn-3\" value=\"3\">e " ])
+    , ("html: the endnotes command writes the notes so far",
+            let d = html ".   a\\^one^\n\nendnotes\n\n.   b\\^two^\n"
+            in  length (filter (== "<section class=\"notes\">") (lines d)) == 2
+                && "<li id=\"fn-2\" value=\"2\">two " `isInfixOf` d
+                && not ("fn-1\" value=\"1\">one" `isInfixOf` (snd (breakOn "<li id=\"fn-2\"" d))))
+    , ("html: references show the number of the section or figure",
+            html "tableofcontents\n\n=   A\n\nlabel a\n\n==  B\n\nlabel b\n\nfigure\nlabel f\nendfigure\n\n.   See \\<a>, \\<b>, \\<f>, \\<zz>.\n"
+            `hasAll` [ "<a href=\"#a\">1</a>", "<a href=\"#b\">1.1</a>", "<a href=\"#f\">1</a>"
+                     , "<a href=\"#zz\">zz</a>" ])
+    , ("html: references show the label when sections are not numbered",
+            "<a href=\"#a\">a</a>" `isInfixOf` html "=   A\n\nlabel a\n\n.   See \\<a>.\n")
+    , ("latex: references and footnotes are left to LaTeX",
+            "\\footnote{n}" `isInfixOf` translate ".   a\\^n^\n"
+            && "\\ref{a}" `isInfixOf` translate "=   A\n\nlabel a\n\n.   See \\<a>.\n")
     , ("html: a document still open at the end is closed",
             html "figure\n\n.   a\n" `hasAll` [ "</figure>\n</main>" ])
     , ("html: LaTeX-only parts are left out",

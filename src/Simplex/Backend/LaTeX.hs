@@ -7,7 +7,6 @@ module Simplex.Backend.LaTeX (
 
 import Simplex.Parser
 import Simplex.Config
-import Simplex.ConfigData
 import Simplex.Util
 import Simplex.Table
 import Simplex.EscapeTeX
@@ -25,7 +24,9 @@ import Prelude hiding (lex)
 latexBackend :: Backend
 latexBackend = Backend {
         bHead         = latexHead,
-        bFoot         = latexFoot,
+        bFoot         = \c _ -> latexFoot c,
+        bResolve      = False,
+        bNotes        = const "",
         bHeading      = latexHeading,
         bToc          = \_ _ -> "\\tableofcontents\n",
         bParagraph    = \s -> text s ++ "\n\n",

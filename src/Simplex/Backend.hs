@@ -8,7 +8,7 @@
 -- calls the backend; it knows nothing about the output format.  The LaTeX
 -- backend is "Simplex.Backend.LaTeX".
 module Simplex.Backend (
-        Backend (..), Heading (..), HeadingInfo (..), Arrow (..), DescKind (..), ListItem (..),
+        Backend (..), Note, Heading (..), HeadingInfo (..), Arrow (..), DescKind (..), ListItem (..),
         renderDocument, blockTexts
     ) where
 
@@ -19,7 +19,7 @@ import Simplex.Inline
 import Simplex.Table (mkAsciiTable)
 
 import Data.Char (isSpace)
-import Data.List (intercalate)
+import Data.List (intercalate, mapAccumL)
 
 -- | The levels of headings.
 data Heading = HPart | HChapter | HSection | HSubsection | HSubsubsection
@@ -46,6 +46,9 @@ data DescKind = Description | DescribeItems
 data ListItem = LItem [Inline] | LList ItemType [ListItem]
     deriving (Eq, Show)
 
+-- | An end note: its number and its text.
+type Note = (Int, [Inline])
+
 -- | What an output format has to be able to write.
 --
 -- The 'Config' is passed where the output depends on it; commands may
@@ -56,7 +59,15 @@ data Backend = Backend {
         -- document uses) and the directives.
         bHead :: Config -> [Block] -> [(String, String)] -> String,
         -- | Everything after the last block, closing what is still open.
-        bFoot :: Config -> String,
+        -- Gets the end notes that have not been written yet.
+        bFoot :: Config -> [Note] -> String,
+        -- | Whether the backend wants references written as the number
+        -- they stand for ('NumRef') and footnotes collected as end notes
+        -- ('NoteRef', 'bNotes').  LaTeX does both itself.
+        bResolve :: Bool,
+        -- | The end notes collected so far, written where the @endnotes
+        -- command is (only when 'bResolve' is set).
+        bNotes :: [Note] -> String,
         bHeading :: Config -> HeadingInfo -> [Inline] -> String,
         -- | The table of contents (the @tableofcontents command): the
         -- directives and every heading of the document.
@@ -80,15 +91,21 @@ data Backend = Backend {
         bCommand :: Config -> String -> [String] -> (Config, String)
     }
 
+-- | The footnotes that have been numbered, and those not yet written out.
+data Notes = Notes Int [Note]
+
 -- | Writes a document.
 renderDocument :: Backend -> Config -> Document -> String
 renderDocument be cfg doc@(Document blocks props) =
-    concat (bHead be cfg' blocks props : go cfg' (zip [0 ..] blocks))
+    concat (bHead be cfg' blocks props : go cfg' (Notes 0 []) (zip [0 ..] blocks))
     where
         cfg' = config cfg doc
         heads = headings (doNumberSections cfg') blocks
-        go opt []            = [bFoot be opt]
-        go opt ((i, b) : bs) = let (opt', s) = renderBlock be props heads opt i b in s : go opt' bs
+        labels = labelTable heads blocks
+        go opt (Notes _ pending) [] = [bFoot be opt pending]
+        go opt st ((i, b) : bs) =
+            let (opt', st', s) = renderBlock be props heads labels opt st i b
+            in  s : go opt' st' bs
 
 -- | The headings of a document, with the number of each: the chapter number
 -- if there are chapters, then the section, subsection and subsubsection
@@ -118,15 +135,35 @@ headings numbered blocks = go (0, 0, 0, 0 :: Int) (zip [0 ..] blocks)
             HSubsubsection -> ((c, s, ss, sss + 1), prefix [s, ss, sss + 1])
             where prefix ns = intercalate "." (map show ((if chapters then [c] else []) ++ ns))
 
--- | Writes one block, and tells the configuration for the next ones.
-renderBlock :: Backend -> [(String, String)] -> [(Int, (HeadingInfo, [Inline]))] -> Config -> Int -> Block -> (Config, String)
-renderBlock be props heads opt i block = case block of
-    BSection _       -> heading
-    BSubsection _    -> heading
-    BSubsubsection _ -> heading
-    BPart _          -> heading
-    BChapter _       -> heading
-    BLine            -> same (bRule be)
+-- | What each label of the document stands for: the number of the figure it
+-- is in, else the number of the section before it.  A label with no number
+-- (the sections are not numbered) is not in the list.
+labelTable :: [(Int, (HeadingInfo, [Inline]))] -> [Block] -> [(String, String)]
+labelTable heads blocks = go "" False (0 :: Int) (zip [0 ..] blocks)
+    where
+        go _ _ _ [] = []
+        go sec fig n ((i, b) : bs) = case b of
+            BCommand "figure" _    -> go sec True (n + 1) bs
+            BCommand "endfigure" _ -> go sec False n bs
+            BCommand "label" (l : _)
+                | null num  -> go sec fig n bs
+                | otherwise -> (l, num) : go sec fig n bs
+                where num = if fig then show n else sec
+            _ -> case lookup i heads of
+                Just (info, _) | hLevel info /= HPart -> go (hNumber info) fig n bs
+                _                                     -> go sec fig n bs
+
+-- | Writes one block, and tells the configuration and the notes for the next
+-- ones.
+renderBlock :: Backend -> [(String, String)] -> [(Int, (HeadingInfo, [Inline]))] -> [(String, String)]
+            -> Config -> Notes -> Int -> Block -> (Config, Notes, String)
+renderBlock be props heads labels opt st i block = case block of
+    BSection s       -> heading s
+    BSubsection s    -> heading s
+    BSubsubsection s -> heading s
+    BPart s          -> heading s
+    BChapter s       -> heading s
+    BLine            -> same st (bRule be)
 
     BAny "=>"  s -> arrow Implies s
     BAny "=!>" s -> arrow NotImplies s
@@ -134,38 +171,86 @@ renderBlock be props heads opt i block = case block of
     BAny "<!=" s -> arrow NotImpliedBy s
     BAny "<=>" s -> arrow Equivalent s
     BAny "<!>" s -> arrow NotEquivalent s
-    BAny "%" _   -> same ""
-    BAny t _     -> same (bUnknownBlock be t)
+    BAny "%" _   -> same st ""
+    BAny t _     -> same st (bUnknownBlock be t)
 
-    BDefine w s -> same (bDefine be (parseInline w) (parseInline s))
-    BRemark w s -> same (bRemark be (parseInline w) (parseInline s))
-    BAdvise l   -> same (bAdvise be (map parseInline l))
+    BDefine w s -> let (st1, w') = text st w
+                       (st2, s') = text st1 s
+                   in  same st2 (bDefine be w' s')
+    BRemark w s -> let (st1, w') = text st w
+                       (st2, s') = text st1 s
+                   in  same st2 (bRemark be w' s')
+    BAdvise l   -> let (st', l') = mapAccumL text st l in same st' (bAdvise be l')
 
-    BItems (Items t is) -> same (bList be t (map listItem is))
-    BItems (Item _)     -> same ""
+    BItems (Items t is) -> let (st', l) = listItems st is in same st' (bList be t l)
+    BItems (Item _)     -> same st ""
 
-    BDescription l   -> same (bDescription be Description (pairs l))
-    BDescribeItems l -> same (bDescription be DescribeItems (pairs l))
+    BDescription l   -> let (st', l') = pairs l in same st' (bDescription be Description l')
+    BDescribeItems l -> let (st', l') = pairs l in same st' (bDescription be DescribeItems l')
 
-    BVerbatim "table" l -> same (bTable be (mkAsciiTable l))
-    BVerbatim name l    -> same (bVerbatim be name l)
-    BTable t            -> same (bTable be t)
+    BVerbatim "table" l -> same st (bTable be (mkAsciiTable l))
+    BVerbatim name l    -> same st (bVerbatim be name l)
+    BTable t            -> same st (bTable be t)
 
-    BParagraph s -> same (bParagraph be (parseInline s))
-    BCommand "tableofcontents" _ -> same (bToc be props (map snd heads))
-    BCommand c args -> bCommand be opt c args
+    BParagraph s -> let (st', s') = text st s in same st' (bParagraph be s')
+    BCommand "tableofcontents" _ -> same st (bToc be props (map snd heads))
+    BCommand "endnotes" _
+        | bResolve be -> let Notes n pending = st in (opt, Notes n [], bNotes be pending)
+    BCommand c args -> let (opt', s) = bCommand be opt c args in (opt', st, s)
 
     -- blocks the parser never produces today (BImport)
-    _ -> same ""
+    _ -> same st ""
     where
-        same s = (opt, s)
-        heading = case lookup i heads of
-            Just (info, text) -> same (bHeading be opt info text)
-            Nothing           -> same ""
-        arrow a s = same (bArrow be a (parseInline s))
-        pairs l = [ (parseInline a, parseInline b) | (a, b) <- l ]
-        listItem (Item x)     = LItem (parseInline x)
-        listItem (Items t is) = LList t (map listItem is)
+        same st' s = (opt, st', s)
+
+        -- a text: its references are resolved and its footnotes numbered, if
+        -- the backend wants that
+        text st' s
+            | bResolve be = numberNotes st' (rewrite ref (parseInline s))
+            | otherwise   = (st', parseInline s)
+        ref n = case n of
+            Ref l | Just num <- lookup l labels -> NumRef l num
+            _                                   -> n
+
+        heading s = case lookup i heads of
+            Just (info, _) -> let (st', t) = text st (dropWhile isSpace s)
+                              in  same st' (bHeading be opt info t)
+            Nothing        -> same st ""
+        arrow a s = let (st', t) = text st s in same st' (bArrow be a t)
+
+        pairs l = mapAccumL pair st l
+        pair s (a, b) =
+            let (s1, a') = text s a
+                (s2, b') = text s1 b
+            in  (s2, (a', b'))
+
+        listItems s l = mapAccumL listItem s l
+        listItem s (Item x)     = let (s', t) = text s x in (s', LItem t)
+        listItem s (Items t is) = let (s', l) = listItems s is in (s', LList t l)
+
+-- | Numbers the footnotes of a text, in order.  A footnote becomes a 'NoteRef'
+-- and its text is kept for the end of the document.  A footnote inside a
+-- footnote is left where it is.
+numberNotes :: Notes -> [Inline] -> (Notes, [Inline])
+numberNotes st [] = (st, [])
+numberNotes st (x : xs) =
+    let (st1, ys)   = node st x
+        (st2, rest) = numberNotes st1 xs
+    in  (st2, ys ++ rest)
+    where
+        node s inl = case inl of
+            Footnote is _      -> note s is
+            FootnoteLink u t _ -> note s [LinkCode u t True]
+            Emph is c          -> wrap s (\i -> Emph i c) is
+            Bold is c          -> wrap s (\i -> Bold i c) is
+            SmallCaps is c     -> wrap s (\i -> SmallCaps i c) is
+            Underline is c     -> wrap s (\i -> Underline i c) is
+            Link u (Just is) c     -> wrap s (\i -> Link u (Just i) c) is
+            LinkCode u (Just is) c -> wrap s (\i -> LinkCode u (Just i) c) is
+            _                  -> (s, [inl])
+
+        note (Notes k p) body = let k' = k + 1 in (Notes k' (p ++ [(k', body)]), [NoteRef k'])
+        wrap s f is = let (s', is') = numberNotes s is in (s', [f is'])
 
 -- | The texts of a block that have inline markup.
 blockTexts :: Block -> [String]
