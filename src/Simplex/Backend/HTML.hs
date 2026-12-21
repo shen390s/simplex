@@ -14,7 +14,7 @@ import Simplex.Config (specialCommands, knownCommands, knownLengths, defaultOpen
 import Simplex.ConfigData
 import Simplex.Commands (Cmd (..))
 import Simplex.Backend
-import Simplex.Bib (BibPiece (..), entryPieces, findEntry)
+import Simplex.Bib (BibPiece (..), entryPiecesIn, findEntry)
 import Simplex.Inline
 import Simplex.Symbols (safeTeX)
 import Simplex.Util (when')
@@ -436,7 +436,7 @@ htmlBibliography opt
                   ++ concatMap item (oCites opt) ++ "</ol>\n</section>\n"
     where
         item k = case findEntry k (oBib opt) of
-            Just e  -> "<li id=\"bib-" ++ escape k ++ "\">" ++ concatMap piece (entryPieces e) ++ "</li>\n"
+            Just e  -> "<li id=\"bib-" ++ escape k ++ "\">" ++ concatMap piece (entryPiecesIn (oBib opt) e) ++ "</li>\n"
             Nothing -> "<li id=\"bib-" ++ escape k ++ "\" class=\"error\">" ++ escape k ++ ": no entry with this key</li>\n"
         piece (BText s) = escape s
         piece (BEmph s) = "<em>" ++ escape s ++ "</em>"
@@ -528,6 +528,7 @@ htmlText = go
                     | otherwise = "<a class=\"cite\" href=\"" ++ escape href ++ "\">" ++ show n ++ "</a>"
                 one (k, Nothing) = "<span class=\"error\" title=\"no entry for " ++ escape k ++ "\">?</span>"
         node (Cite ks _ _) = "[" ++ escape (intercalate "," ks) ++ "]"
+        node (NoCite _ _) = ""
         node (NumRef l n href) = "<a href=\"" ++ escape href ++ "\">" ++ escape (if null n then l else n) ++ "</a>"
         node (Ref l)     = "<a href=\"#" ++ escape l ++ "\">" ++ escape l ++ "</a>"
         node (PageRef l) = "<a href=\"#" ++ escape l ++ "\">" ++ escape l ++ "</a>"

@@ -10,11 +10,11 @@ import Simplex.Table (mkAsciiTable, specColumns)
 import Simplex.Commands (Cmd (..))
 import Simplex.Specials (Renderer (..), renderers)
 import Simplex.Backend (renderDocument, blockCites)
-import Simplex.Bib (BibEntry, findEntry, validKey)
+import Simplex.Bib (BibEntry (..), findEntry, validKey)
 import Simplex.Backend.LaTeX
 
 import Data.Char (isAlpha, isSpace)
-import Data.List (sortBy)
+import Data.List (elemIndex, sortBy)
 import Data.Ord (comparing)
 import Data.Maybe
 
@@ -206,7 +206,8 @@ citationProblems entries (Document blocks props)
     | null cites && null listAt = []
     | otherwise = noFile ++ noList ++ unusable ++ unknown ++ noDirective
     where
-        cites = [ (i, k) | (i, b) <- zip [0 :: Int ..] blocks, k <- blockCites b ]
+        cites = [ (i, k) | (i, b) <- zip [0 :: Int ..] blocks, (_, k) <- blockCites b ]
+        uses = [ (i, no, k) | (i, b) <- zip [0 :: Int ..] blocks, (no, k) <- blockCites b ]
         listAt = [ i | (i, BCommand "bibliography" _) <- zip [0 :: Int ..] blocks ]
         hasFile = isJust (lookup "bibliography" props)
         noFile = [ (i, 0, "citations need the directive @bibliography (the file with the entries)")
@@ -215,10 +216,25 @@ citationProblems entries (Document blocks props)
                  | null listAt, (i, _) <- take 1 cites ]
         noDirective = [ (i, 0, "`bibliography' needs the directive @bibliography (the file with the entries)")
                       | not hasFile, i <- take 1 listAt ]
-        unusable = [ (i, 0, "`" ++ k ++ "' cannot be a key of a citation (letters, digits and _-:./+)")
-                   | (i, k) <- cites, not (validKey k) ]
+        unusable = [ (i, 0, if k == "*" then "`*' can only be used by \\nocite" else
+                                "`" ++ k ++ "' cannot be a key of a citation (letters, digits and _-:./+)")
+                   | (i, no, k) <- uses, not (validKey k), not (no && k == "*") ]
+                   -- (a key that is only listed may be `*')
         unknown = [ (i, 0, "no entry `" ++ k ++ "' in the bibliography")
-                  | hasFile, (i, k) <- cites, validKey k, isNothing (findEntry k entries) ]
+                  | hasFile, (i, _, k) <- uses, validKey k, isNothing (findEntry k entries) ]
+                  ++ [ (i, 0, m)
+                     | hasFile, (i, _, k) <- uses, validKey k, Just e <- [findEntry k entries]
+                     , Just p <- [lookup "crossref" (beFields e)], m <- crossref k e (trimKey p) ]
+        trimKey = unwords . words
+        -- BibTeX finds the entry of a crossref only when it is after the entry in the file
+        crossref k e p = case findEntry p entries of
+            Nothing -> [ "the entry `" ++ k ++ "' has the crossref `" ++ p ++ "', which the bibliography does not have" ]
+            Just pe | before pe e -> [ "the entry `" ++ k ++ "' has the crossref `" ++ p
+                                       ++ "', which is before it in the file (BibTeX needs it after)" ]
+                    | otherwise   -> []
+        before a b = case (elemIndex a entries, elemIndex b entries) of
+            (Just x, Just y) -> x < y
+            _                -> False
 
 -- | Problems with the directives of a document (see 'directivesOf'): a value
 -- that is not usable, and a directive that is given again.  Each one comes

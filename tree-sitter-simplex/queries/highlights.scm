@@ -59,6 +59,14 @@
 (macro_use (symbol) @function.macro)
 (macro_text) @variable.parameter
 
+; --- Citations ---------------------------------------------------------------
+; \cite{keys|note} and \nocite{keys}, and the command that lists the entries
+(citation_open) @function.builtin
+(cite_keys) @constant
+(cite_note) @string
+((command name: (_) @keyword.directive)
+ (#eq? @keyword.directive "bibliography"))
+
 ; --- Delimiters --------------------------------------------------------------
 [
   "**"

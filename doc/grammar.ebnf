@@ -110,7 +110,7 @@ symbol-name     = "\\" , ascii-letter , { ascii-letter } ;
 
 (* A citation: the keys of entries of the bibliography, separated by commas,
    and a note after a bar.  An unclosed one runs to the end of the block. *)
-citation        = "\\cite{" , { any-char } , "}" ;
+citation        = ( "\\cite{" | "\\nocite{" ) , { any-char } , "}" ;
 
 (* A use of an inline macro (`define name inline`) has the shape of a symbol,
    and may have arguments.  It is a macro when the document defines the name,

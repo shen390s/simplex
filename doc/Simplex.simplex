@@ -1594,10 +1594,27 @@ label sec:citations
     and the sharp s, and other commands in the fields are left out. Only
     the entries that are cited appear in the list.
 
-    A key that no entry has, a citation without \#@bibliography#, and
+    \#\nocite{key}# puts an entry in the list without citing it in the
+    text (it writes nothing there), and \#\nocite{*}# all the entries of the
+    file. The entries get their numbers in the order of the first use, cited
+    or not. An entry with a \#crossref# field takes the fields that it does
+    not have from the entry that it names, as BibTeX does. For PDF BibTeX
+    does it by its own rules (it copies the fields of the same name and
+    the style decides what to print, so the parent of a paper should have a
+    \#booktitle# as well as a \#title#). For HTML simplex copies the fields,
+    and the title of the parent becomes the \#booktitle# of a paper in
+    proceedings or a collection. The
+    pages, notes, \#url# and \#doi# of the parent are not taken, and its author
+    only by a part of a book (\#inbook#). The entry that is named does not
+    appear in the list unless it is cited too. BibTeX only finds the
+    entry of a \#crossref# when it comes after the entry that names it in
+    the file, and simplex warns when it does not.
+
+    A key that no entry has (\#*# can only be used by \#\nocite#), a
+    \#crossref# to an entry that is not there, a citation without \#@bibliography#, and
     citations with no \#bibliography# command to list them, are reported
     as warnings. A key can have letters, digits and the characters
-    \#_-:./+#. \#cite# cannot be the name of an inline macro.
+    \#_-:./+#. \#cite# and \#nocite# cannot be the names of inline macros.
 
 ==  Styles
 label sec:styles

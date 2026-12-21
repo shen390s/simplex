@@ -10,7 +10,7 @@
 -- and the sharp s); other TeX commands are left out of the text.
 module Simplex.Bib (
         BibEntry (..), BibPiece (..),
-        parseBib, findEntry, validKey, entryPieces, plainValue, bibFileNames
+        parseBib, findEntry, validKey, entryPieces, entryPiecesIn, resolveCrossref, plainValue, bibFileNames
     ) where
 
 import Data.Char (isAlphaNum, isAscii, isSpace, toLower)
@@ -175,10 +175,35 @@ splitAnd s = case ws of
             | w == "and" = reverse cur : go rest []
             | otherwise  = go rest (w : cur)
 
+-- | An entry that has a @crossref@ takes the fields it does not have from
+-- the entry that it names (the title of that one is the @booktitle@ of an
+-- article in a collection or in proceedings).  The author of the parent is
+-- taken only by a part of a book; the pages, notes and addresses of the
+-- parent are not taken.
+resolveCrossref :: [BibEntry] -> BibEntry -> BibEntry
+resolveCrossref entries e = case lookup "crossref" (beFields e) >>= \k -> findEntry (unwords (words k)) entries of
+    Nothing -> e
+    Just p  -> e { beFields = beFields e ++ [ (n', v) | (n, v) <- beFields p, Just n' <- [rename n]
+                                                      , n' `notElem` map fst (beFields e) ] }
+    where
+        part = beType e `elem` ["inproceedings", "conference", "incollection", "inbook"]
+        rename n
+            | n == "title" = if part then Just "booktitle" else Nothing
+            | n == "author" = if beType e == "inbook" then Just "author" else Nothing
+            | n `elem` ["crossref", "pages", "chapter", "type", "key", "note", "annote", "abstract",
+                        "keywords", "url", "doi", "booktitle", "number"] = Nothing
+            | otherwise = Just n
+
 -- | An entry as the line of a list of references.
 entryPieces :: BibEntry -> [BibPiece]
-entryPieces e = sentence (filter (not . null) groups) ++ link
+entryPieces = entryPiecesIn []
+
+-- | Like 'entryPieces', for an entry of a bibliography: the fields that it
+-- gets by @crossref@ are there.
+entryPiecesIn :: [BibEntry] -> BibEntry -> [BibPiece]
+entryPiecesIn entries e0 = sentence (filter (not . null) groups) ++ link
     where
+        e = resolveCrossref entries e0
         f n = plainValue (maybe "" id (lookup n (beFields e)))
         has n = not (null (f n))
         t = beType e

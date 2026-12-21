@@ -106,6 +106,42 @@
     }
   },
   {
+    "type": "citation",
+    "named": true,
+    "fields": {
+      "keys": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "cite_keys",
+            "named": true
+          }
+        ]
+      },
+      "note": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "cite_note",
+            "named": true
+          }
+        ]
+      },
+      "open": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "citation_open",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
     "type": "command",
     "named": true,
     "fields": {
@@ -486,6 +522,10 @@
       "types": [
         {
           "type": "bold",
+          "named": true
+        },
+        {
+          "type": "citation",
           "named": true
         },
         {
@@ -1318,6 +1358,18 @@
     "named": true
   },
   {
+    "type": "citation_open",
+    "named": true
+  },
+  {
+    "type": "cite_keys",
+    "named": true
+  },
+  {
+    "type": "cite_note",
+    "named": true
+  },
+  {
     "type": "command_name",
     "named": true
   },
@@ -1415,6 +1467,10 @@
   },
   {
     "type": "{",
+    "named": false
+  },
+  {
+    "type": "|",
     "named": false
   },
   {

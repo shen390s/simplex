@@ -14,7 +14,7 @@ module Simplex.Backend (
 
 import Simplex.Parser
 import qualified Simplex.Parser as P
-import Simplex.Bib (findEntry)
+import Simplex.Bib (BibEntry (..), findEntry)
 import Simplex.Config (config)
 import Simplex.ConfigData
 import Simplex.Inline
@@ -143,7 +143,7 @@ renderPages be cfg doc@(Document blocks props) =
         pageOf i = length (filter (<= i) splits)
         heads = [ (i, (info { hPage = pageOf i }, t)) | (i, (info, t)) <- heads0 ]
         labels = labelTable pageOf heads blocks
-        page n = cfg' { oPage = n, oPages = 1 + length splits, oCites = citedKeys blocks }
+        page n = cfg' { oPage = n, oPages = 1 + length splits, oCites = citedKeys (oBib cfg) blocks }
 
         -- @fresh@: no block of the page has been written yet
         pages _ opt (Notes _ pending) acc [] = [finish opt pending acc]
@@ -328,10 +328,15 @@ numberNotes st (x : xs) =
         note (Notes k p) body = let k' = k + 1 in (Notes k' (p ++ [(k', body)]), [NoteRef k'])
         wrap s f is = let (s', is') = numberNotes s is in (s', [f is'])
 
--- | The keys that a block cites, in reading order.
-blockCites :: Block -> [String]
-blockCites b = [ k | s <- texts, Cite ks _ _ <- flatten (parseInline s), k <- ks ]
+-- | The keys that a block cites, in reading order: whether the entry is only
+-- listed (@\\nocite@), and the key.
+blockCites :: Block -> [(Bool, String)]
+blockCites b = [ (no, k) | s <- texts, n <- flatten (parseInline s), (no, ks) <- use n, k <- ks ]
     where
+        use n = case n of
+            Cite ks _ _ -> [(False, ks)]
+            NoCite ks _ -> [(True, ks)]
+            _           -> []
         texts = blockTexts b ++ case b of
             BDefine w s -> [w, s]
             BRemark w s -> [w, s]
@@ -342,10 +347,14 @@ blockCites b = [ k | s <- texts, Cite ks _ _ <- flatten (parseInline s), k <- ks
                          , typ /= P.Verb, typ /= P.Math ]
             _ -> []
 
--- | The keys that the document cites, each once, in the order of the first
--- citation: the order of the numbers of the references.
-citedKeys :: [Block] -> [String]
-citedKeys = nub . concatMap blockCites
+-- | The keys that the document cites or lists, each once, in the order of
+-- the first use: the order of the numbers of the references.  @\\nocite{*}@
+-- stands for all the entries of the bibliography.
+citedKeys :: [BibEntry] -> [Block] -> [String]
+citedKeys entries = nub . concatMap expand . concatMap blockCites
+    where
+        expand (True, "*") = map beKey entries
+        expand (_, k)      = [k]
 
 -- | The texts of a block that have inline markup.
 blockTexts :: Block -> [String]

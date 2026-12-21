@@ -25,7 +25,7 @@ import System.IO
 import System.Random (getStdRandom, randomR)
 import System.Timeout (timeout)
 
-import Simplex.Bib (BibEntry (..), BibPiece (..), entryPieces, findEntry, parseBib, plainValue)
+import Simplex.Bib (BibEntry (..), BibPiece (..), entryPieces, entryPiecesIn, findEntry, parseBib, plainValue)
 import Simplex.Build
 import Simplex.Inline (Inline (..), inlineProblems, parseInline)
 import Simplex.CmdLineOpts (OutType (..), Opts (..), defOpts, outExt, parseFlags, parseOutType)
@@ -512,6 +512,56 @@ unitTests =
                 && check "bibliography\n" == ["`bibliography' needs the directive @bibliography (the file with the entries)"]
                 && null (directiveProblems (directivesOf (lexLocated "f" "@bibliography a.bib, b\n\n@bibstyle alpha\n")))
                 && length (directiveProblems (directivesOf (lexLocated "f" "@bibliography a{b}\n\n@bibstyle a b\n"))) == 2)
+    , ("\\nocite lists entries without citing them",
+            let entries = snd (parseBib "@book{a, title = {Alpha}}\n@book{b, title = {Beta}}\n@book{c, title = {Gamma}}")
+                page src = renderDocument htmlBackend defaultConfig { oBib = entries } (parse (lex src))
+                tex t = renderInline (parseInline t)
+                pos needle hay = length (takeWhile (not . isPrefixOf needle) (suffixes hay))
+                suffixes [] = [[]]
+                suffixes s@(_ : r) = s : suffixes r
+                nocites t = [ (ks, ok) | NoCite ks ok <- parseInline t ]
+                check src = [ m | (_, _, m) <- citationProblems entries (parse (lex ("@bibliography refs\n\n" ++ src ++ "\nbibliography\n"))) ]
+            in  nocites "a \\nocite{x, y} b" == [(["x", "y"], True)]
+                && nocites "\\nocite{x" == [(["x"], False)]
+                && inlineProblems (parseInline "\\nocite{}") == ["\\nocite{} needs a key"]
+                && tex "a \\nocite{x,*,a&b} b" == "a \\nocite{x,*} b"
+                && tex "\\cite{*}" == "" && tex "\\nocite{a&b}" == ""
+                && isReserved True "nocite"
+                -- in the page: nothing for the note, the entry is in the list, in its place
+                && not ("nocite" `isInfixOf` page ".   x \\cite{b}\n\n.   y \\nocite{c}\n\nbibliography\n")
+                && pos "<li id=\"bib-b\">" (page ".   x \\cite{b}\n\n.   y \\nocite{c}\n\nbibliography\n")
+                   < pos "<li id=\"bib-c\">" (page ".   x \\cite{b}\n\n.   y \\nocite{c}\n\nbibliography\n")
+                && not ("<li id=\"bib-a\"" `isInfixOf` page ".   x \\cite{b}\n\n.   y \\nocite{c}\n\nbibliography\n")
+                -- * is all the entries, after what was used before
+                && let p = page ".   x \\cite{b}\n\n.   \\nocite{*}\n\nbibliography\n"
+                   in  pos "<li id=\"bib-b\">" p < pos "<li id=\"bib-a\">" p && pos "<li id=\"bib-a\">" p < pos "<li id=\"bib-c\">" p
+                -- the checks
+                && check ".   \\nocite{*}\n" == []
+                && check ".   \\nocite{a,zz}\n" == ["no entry `zz' in the bibliography"]
+                && check ".   \\cite{*}\n" == ["`*' can only be used by \\nocite"])
+    , ("the fields of an entry come from the entry that it names by crossref",
+            let flat = concatMap (\p -> case p of { BText s -> s; BEmph s -> s; BUrl s -> s })
+                entries = snd (parseBib (concat
+                    [ "@inproceedings{p, crossref = {CONF}, author = {Doe, J.}, title = {A Paper}, pages = {1--2}}\n"
+                    , "@incollection{c, crossref = {b}, author = {Child, X}, title = {A Chapter}, pages = {3--4}}\n"
+                    , "@inbook{i, crossref = {b}, title = {Own}, chapter = 2}\n"
+                    , "@article{lost, crossref = {nowhere}, title = {T}, year = 2001}\n"
+                    , "@proceedings{conf, title = {Proceedings of X}, editor = {Smith, Jane}, publisher = {ACM}, year = 2000, pages = {999}}\n"
+                    , "@book{b, author = {Parent, A.}, title = {The Book}, publisher = {P}, year = 1999}\n"
+                    , "@book{early, author = {E}, title = {Early}, year = 1}\n"
+                    , "@article{late, crossref = {early}, title = {Late}}\n" ]))
+                line k = maybe "" (flat . entryPiecesIn entries) (findEntry k entries)
+                check src = [ m | (_, _, m) <- citationProblems entries (parse (lex ("@bibliography refs\n\n" ++ src ++ "\nbibliography\n"))) ]
+            in  line "p" == "J. Doe. A Paper. In Proceedings of X, 1\8211\&2, ACM, 2000."
+                && line "c" == "X Child. A Chapter. In The Book, 3\8211\&4, P, 1999."
+                -- the author of the parent is the author of a part of a book that has none
+                && "A. Parent" `isInfixOf` line "i"
+                -- without the parent, only what the entry has
+                && line "lost" == "T. 2001."
+                && check ".   \\cite{lost}\n" == ["the entry `lost' has the crossref `nowhere', which the bibliography does not have"]
+                && check ".   \\cite{p}\n" == []
+                -- BibTeX needs the entry of a crossref after the one that names it
+                && check ".   \\cite{late}\n" == ["the entry `late' has the crossref `early', which is before it in the file (BibTeX needs it after)"])
     , ("the command bibliography writes the style and the files for BibTeX",
             let tex src = toTeX defaultConfig (parse (lex src))
             in  "\\bibliographystyle{alpha}\n\\bibliography{refs,other}" `isInfixOf` tex "@bibliography refs.bib, other\n@bibstyle alpha\n\nbibliography\n"

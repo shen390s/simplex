@@ -34,6 +34,7 @@ data Inline
     | Ref String                           -- ^ @\\<label>@
     | PageRef String                       -- ^ @\\(label)@
     | Cite [String] (Maybe String) Bool    -- ^ @\\cite{key,key|note}@
+    | NoCite [String] Bool                 -- ^ @\\nocite{key,key}@: the entries are listed, and not cited
     | CiteNum [(String, Maybe (Int, String))] (Maybe String)
                                            -- ^ a citation with the numbers of the entries and where they are (made by a backend's driver)
     | NoteRef Int                          -- ^ the mark of an end note (made by a backend's driver)
@@ -73,6 +74,11 @@ parseAt base str = go str
                         in  mark s (closed ms) ++ Math m (closed ms) : go (tail' ms)
 
         go ('\\':' ':xs) = Tex "\\textbackslash{}" : go xs
+
+        go s@('\\':'n':'o':'c':'i':'t':'e':'{':xs) =
+            let (m, ms) = break (== '}') xs
+                keys = filter (not . null) (map trimBoth (splitCommas m))
+            in  mark s (closed ms) ++ NoCite keys (closed ms) : go (tail' ms)
 
         go s@('\\':'c':'i':'t':'e':'{':xs) =
             let (m, ms) = break (== '}') xs
@@ -217,6 +223,7 @@ inlineProblemsAt = go 0
             FootnoteLink _ _ c   -> unclosed c "\\^^" "is in the footnote"
             Link _ _ c           -> unclosed c "\\[" "is in the link"
             Cite ks _ c          -> unclosed c "\\cite{" "is in the citation" ++ [ "\\cite{} needs a key" | null ks ]
+            NoCite ks c          -> unclosed c "\\nocite{" "is in the citation" ++ [ "\\nocite{} needs a key" | null ks ]
             LinkCode _ _ c       -> unclosed c "\\{" "is in the link"
             _                    -> []
 

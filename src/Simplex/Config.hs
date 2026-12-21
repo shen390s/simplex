@@ -402,7 +402,7 @@ isCommand c = c `elem` knownCommands
 -- macro: for an inline macro (the flag is true) a symbol (@\\alpha@), for
 -- any other macro a command.
 isReserved :: Bool -> String -> Bool
-isReserved True c = c `elem` knownSymbols || isJust (lookup c specialSymbols) || c == "cite"
+isReserved True c = c `elem` knownSymbols || isJust (lookup c specialSymbols) || c `elem` ["cite", "nocite"]
 isReserved False c = isCommand c
 
 -- | The names of the files of @bibliography without the extension, for TeX

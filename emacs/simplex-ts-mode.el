@@ -267,7 +267,7 @@ first definition); a name can be used from there on."
      (symbol) @simplex-ts-mode--fontify-inline-macro
      ;; the end of a definition that has empty lines in its text
      ((command name: (_) @font-lock-keyword-face)
-      (:match "\\`enddefine\\'" @font-lock-keyword-face)))
+      (:match "\\`\\(enddefine\\|bibliography\\)\\'" @font-lock-keyword-face)))
 
    :language 'simplex
    :feature 'markup
@@ -284,6 +284,9 @@ first definition); a name can be used from there on."
    :language 'simplex
    :feature 'link
    '((link (link_content) @link)
+     (citation (citation_open) @font-lock-builtin-face)
+     (citation (cite_keys) @font-lock-constant-face)
+     (citation (cite_note) @font-lock-string-face)
      (reference (ref_label) @font-lock-constant-face)
      (footnote) @font-lock-doc-face)
 
@@ -509,7 +512,7 @@ re-indentation used to (see the \"Indentation\" section above).")
 
 (defconst simplex-ts-mode--unbreakable-node-types
   '("bold" "italic" "underline" "smallcaps" "math" "inline_verb"
-    "link" "reference" "footnote" "symbol" "escape" "macro_use")
+    "link" "reference" "footnote" "symbol" "escape" "macro_use" "citation")
   "Tree-sitter node types whose text must never be split across a line break.
 
 None of Simplex's inline markup spans (`**bold**', `*italic*', `$math$',

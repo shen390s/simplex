@@ -380,6 +380,7 @@ module.exports = grammar({
       $.link,          // \[url desc]  \{url desc}
       $.reference,     // \<label>  \(label)
       $.footnote,      // \^...^  \^^...^
+      $.citation,      // \cite{keys|note}, \nocite{keys}
       $.macro_use,     // \name{arg|arg}: a symbol with arguments
       $.symbol,        // \alpha etc.
       $.text,
@@ -443,6 +444,16 @@ module.exports = grammar({
     reference: $ => choice(
       seq('\\<', alias(/[^>\r\n]*/, $.ref_label), '>'),
       seq('\\(', alias(/[^)\r\n]*/, $.ref_label), ')'),
+    ),
+
+    // A citation: the keys of entries of the bibliography (separated by
+    // commas) and a note after a bar; or the entries that are only listed.
+    // The opening token is longer than the symbol `\cite`, so it wins.
+    citation: $ => seq(
+      field('open', alias(choice('\\cite{', '\\nocite{'), $.citation_open)),
+      optional(field('keys', alias(/[^}|\r\n]+/, $.cite_keys))),
+      optional(seq('|', field('note', alias(/[^}\r\n]*/, $.cite_note)))),
+      '}',
     ),
 
     // The use of an inline macro that has arguments: a symbol and braces

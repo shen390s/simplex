@@ -26,6 +26,7 @@ SRC["simplex"] = open("src/simplex.hs", encoding="utf-8").read()
 # (kind, name): why only one side has it
 EXPECTED = {
     ("block", "error"): "internal block that reports a failed include or tool",
+    ("directive", "crossref"): "a field of a BibTeX entry, not a directive",
 }
 
 

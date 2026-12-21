@@ -143,6 +143,27 @@
                    (point-min) (line-end-position 2))
                   (string= before (buffer-string))))))
 
+;; citations and the list of references
+(with-temp-buffer
+  (insert "@bibliography refs\n\n"
+          ".   See \\cite{knuth84,lamport94|chapter 2} and \\nocite{*} and \\cite{}.\n\n"
+          "bibliography\n")
+  (simplex-ts-mode)
+  (font-lock-ensure)
+  (check "citations have no ERROR nodes" (not (tree-has-error-p)))
+  (check "the opening of a citation is highlighted"
+         (has-face 'font-lock-builtin-face "\\cite{knuth84"))
+  (check "the keys of a citation are constants"
+         (has-face 'font-lock-constant-face "knuth84"))
+  (check "the note of a citation is a string"
+         (has-face 'font-lock-string-face "chapter 2"))
+  (check "the keys of a nocite are highlighted too"
+         (progn (goto-char (point-min)) (search-forward "\\nocite{")
+                (has-face 'font-lock-constant-face "*}")))
+  (check "the command bibliography is a keyword"
+         (progn (goto-char (point-min)) (search-forward "\n\nbibliography")
+                (has-face 'font-lock-keyword-face "bibliography\n"))))
+
 ;; the same kind of document with CR LF line endings parses without errors
 (with-temp-buffer
   (insert "=   Title\r\n\r\n.   text *em* and **b**\r\n\r\n"

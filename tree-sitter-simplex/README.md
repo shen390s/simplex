@@ -51,6 +51,7 @@ holds a control marker introduces a construct; the text that belongs to it is
 | `\<label>`, `\(label)` | `reference` |
 | `\^note^`, `\^^url note^` | `footnote` |
 | `\alpha`, `\Rightarrow`, ... | `symbol` |
+| `\cite{key,key\|note}`, `\nocite{key}` | `citation` (`citation_open`, `cite_keys`, `cite_note`) |
 | `\name{arg1\|arg2}` (a symbol and braces) | `macro_use` (`symbol`, `macro_arguments`) |
 | `\$`, `\*`, `\\`, ... | `escape` |
 

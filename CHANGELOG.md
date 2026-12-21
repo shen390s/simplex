@@ -61,6 +61,13 @@
 
 ### Added
 
+* `\nocite{key}` lists an entry of the bibliography without citing it
+  (`\nocite{*}`: all of them), and an entry with a `crossref` takes the fields
+  it lacks from the entry it names (for HTML; BibTeX does it for PDF). A
+  `crossref` to an entry that is not there is a warning.
+* The tree-sitter grammar has a node `citation` for `\cite{...}` and
+  `\nocite{...}` (with `cite_keys` and `cite_note`), and `simplex-ts-mode`
+  highlights it and the command `bibliography`.
 * Citations and a bibliography: `@bibliography FILE` names a BibTeX file,
   `\cite{key}` (`\cite{key1,key2}`, `\cite{key|note}`) cites an entry, and the
   command `bibliography` writes the list. PDF output runs BibTeX after the

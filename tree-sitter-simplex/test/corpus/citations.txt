@@ -1,0 +1,76 @@
+================================================================================
+Citations and nocite
+================================================================================
+.   See \cite{knuth84,lamport94|chapter 2} and \nocite{*} and \cite{k} and \cite{}.
+
+--------------------------------------------------------------------------------
+
+(document
+  (paragraph
+    (inline_text
+      (inline
+        (text))
+      (inline
+        (citation
+          (citation_open)
+          (cite_keys)
+          (cite_note)))
+      (inline
+        (text))
+      (inline
+        (citation
+          (citation_open)
+          (cite_keys)))
+      (inline
+        (text))
+      (inline
+        (citation
+          (citation_open)
+          (cite_keys)))
+      (inline
+        (text))
+      (inline
+        (citation
+          (citation_open)))
+      (inline
+        (text)))))
+
+================================================================================
+A symbol that looks like a citation is still a symbol or a macro use
+================================================================================
+.   \citex and \cite and \citeauthor{x}
+
+--------------------------------------------------------------------------------
+
+(document
+  (paragraph
+    (inline_text
+      (inline
+        (symbol))
+      (inline
+        (text))
+      (inline
+        (symbol))
+      (inline
+        (text))
+      (inline
+        (macro_use
+          (symbol)
+          (macro_arguments
+            (macro_text)))))))
+
+================================================================================
+The command that lists the references
+================================================================================
+@bibliography refs
+
+bibliography
+
+--------------------------------------------------------------------------------
+
+(document
+  (property
+    (property_name)
+    (inline_args))
+  (command
+    (command_name)))

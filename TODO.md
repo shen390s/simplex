@@ -176,9 +176,9 @@ Keep the leniency described above; each step is checked against the golden tests
       `bibliography`; BibTeX for PDF (`Simplex.Build`), a reader and a
       formatter of `.bib` files for HTML (`Simplex.Bib`). Not done: biber
       and biblatex, author-year styles in HTML (the HTML list is numbered),
-      the full set of TeX accents in HTML, cross-references between
-      entries (`crossref`), `\nocite`, editor support (the tree-sitter
-      grammar reads `\cite{...}` as a use of a macro).
+      the full set of TeX accents in HTML. `\nocite`, `crossref` and the
+      editor support (`citation` in the tree-sitter grammar, highlighting in
+      the Emacs mode) are done.
 - [x] Style templates: `@template <name>` loads a preamble and defaults, so
       raw `@preamble` is rarely needed. Done: `Simplex.Styles` with the styles
       `compact`, `manuscript` and `sans`, user styles in

@@ -45,6 +45,9 @@ render nested = concatMap node
         node (NumRef l _ _) = "\\ref{" ++ l ++ "}"
         node (NoteRef _) = ""
         node (Cite ks note _) = citeTeX nested ks note
+        node (NoCite ks _) = case filter (\k -> k == "*" || validKey k) ks of
+            []   -> ""
+            good -> "\\nocite{" ++ concat (intersperse "," good) ++ "}"
         node (CiteNum items note) = citeTeX nested (map fst items) note
         node (At _) = ""
 

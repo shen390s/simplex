@@ -1702,6 +1702,10 @@
         },
         {
           "type": "SYMBOL",
+          "name": "citation"
+        },
+        {
+          "type": "SYMBOL",
           "name": "macro_use"
         },
         {
@@ -2365,6 +2369,88 @@
               "value": ")"
             }
           ]
+        }
+      ]
+    },
+    "citation": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "FIELD",
+          "name": "open",
+          "content": {
+            "type": "ALIAS",
+            "content": {
+              "type": "CHOICE",
+              "members": [
+                {
+                  "type": "STRING",
+                  "value": "\\cite{"
+                },
+                {
+                  "type": "STRING",
+                  "value": "\\nocite{"
+                }
+              ]
+            },
+            "named": true,
+            "value": "citation_open"
+          }
+        },
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "FIELD",
+              "name": "keys",
+              "content": {
+                "type": "ALIAS",
+                "content": {
+                  "type": "PATTERN",
+                  "value": "[^}|\\r\\n]+"
+                },
+                "named": true,
+                "value": "cite_keys"
+              }
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
+        },
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "SEQ",
+              "members": [
+                {
+                  "type": "STRING",
+                  "value": "|"
+                },
+                {
+                  "type": "FIELD",
+                  "name": "note",
+                  "content": {
+                    "type": "ALIAS",
+                    "content": {
+                      "type": "PATTERN",
+                      "value": "[^}\\r\\n]*"
+                    },
+                    "named": true,
+                    "value": "cite_note"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
+        },
+        {
+          "type": "STRING",
+          "value": "}"
         }
       ]
     },
