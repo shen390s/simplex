@@ -38,6 +38,8 @@ import Simplex.Specials (Plan (..), newSpec, plan, processSpecials, pruneCache, 
 import Simplex.ToTeX (directiveProblems, toTeX, verbatimNames, warnings, warningsAt)
 import Simplex.Templates (Template (..), initFile, templateFor, templateNames, templates)
 import Data.Either (isLeft)
+import Control.Concurrent (forkIO, threadDelay)
+import Simplex.Watch (awaitChange, closeWatcher, hasEvents, openWatcher)
 import Data.List (nub)
 import Simplex.Util (exec, isValidLength, readNat)
 
@@ -868,7 +870,16 @@ includeResult files = withTempDir $ \dir -> do
 
 processTests :: [(String, IO Bool)]
 processTests =
-    [ ("--init writes the template, refusing to overwrite",
+    [ ("watching wakes up when a file is written, and not before",
+            withTempDir $ \dir -> do
+                w <- openWatcher dir
+                if not (hasEvents w) then return True else do
+                    quiet <- timeout 500000 (awaitChange w 1000)
+                    _ <- forkIO (threadDelay 300000 >> writeFile (dir </> "a.simplex") "x\n")
+                    woken <- timeout 5000000 (awaitChange w 1000)
+                    closeWatcher w
+                    return (isNothing quiet && isJust woken))
+    , ("--init writes the template, refusing to overwrite",
             withTempDir $ \dir -> do
                 cwd <- getCurrentDirectory
                 (`finally` setCurrentDirectory cwd) $ do

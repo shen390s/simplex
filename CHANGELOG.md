@@ -58,6 +58,12 @@
 
 ### Added
 
+* `--watch` reacts to changes reported by the operating system (inotify on
+  Linux, through the C library, with no new package): a saved file is built
+  after 200 ms without further changes, instead of up to the polling
+  interval later. Where inotify is not available the directory is polled
+  every `--watch=MS` milliseconds as before. Only the watched directory
+  itself is observed, as with polling.
 * `simplex --init TEMPLATE [FILE]` writes a starting document: `minimal`,
   `article`, `report` or `letter`, each with comments that explain the
   directives it uses and no warnings under `--strict`. FILE defaults to

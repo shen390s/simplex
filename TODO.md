@@ -147,7 +147,11 @@ Keep the leniency described above; each step is checked against the golden tests
       files). Not done: a hash that includes the tool and its version, so a
       newer graphviz does not replace the cached images by itself (use
       `--no-cache`).
-- [ ] Watch files with inotify (or a similar event API) instead of polling.
+- [x] Watch files with inotify (or a similar event API) instead of polling.
+      Done on Linux (`Simplex.Watch`, FFI to the C library, polling where it
+      is not available). Not done: other systems (kqueue, Windows), files
+      included from other directories, a flag to force polling (network
+      file systems do not report changes).
 - [x] `simplex --init <template>`: create a starting document (`minimal`,
       `article`, `report`, `letter`; `Simplex.Templates`; `--force` to
       overwrite).

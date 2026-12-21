@@ -13,6 +13,7 @@ import Simplex.ToTeX
 import Simplex.Backend (renderPages)
 import Simplex.Embed (embedImages)
 import Simplex.Templates (initFile)
+import Simplex.Watch (Watcher, awaitChange, openWatcher)
 import Simplex.Backend.HTML (htmlBackend, htmlPageFile)
 import Simplex.Util
 
@@ -30,7 +31,6 @@ import System.Environment (getProgName)
 import System.IO
 import GHC.IO.Encoding (setLocaleEncoding)
 
-import Control.Concurrent
 import Control.Exception
 import Control.Monad
 
@@ -105,7 +105,8 @@ simplex opts files
     | Just name <- optInit opts = initDocument opts name files
 
     | Just interval <- optWatch opts = do
-        getCurrentTime >>= watch opts "." interval
+        w <- openWatcher "."
+        getCurrentTime >>= watch opts w "." interval
         return True
 
     | null files && optForce opts = do
@@ -127,16 +128,18 @@ simplex' opts files = do
     return (and results)
 
 
-watch :: Opts -> FilePath -> Int -> UTCTime -> IO ()
--- ^ Polls the list of changed files and runs @simplex'@ periodically
-watch opts dir int time = do
+watch :: Opts -> Watcher -> FilePath -> Int -> UTCTime -> IO ()
+-- ^ Looks for changed files and runs @simplex'@ on them, each time the
+-- operating system reports a change in the folder (or every @int@ ms where
+-- it cannot tell)
+watch opts w dir int time = do
     files <- gatherChangedFiles (optType opts) dir
     max <- if null files then return time else do
             let max = maximum $ map snd files
             _ <- simplex' opts $ map fst $ filter ((> time) . snd) files
             return max
-    threadDelay (int * 1000)
-    watch opts dir int max
+    awaitChange w int
+    watch opts w dir int max
 
 
 -- | Why building a file stopped: the lines to show, and the files to remove.
