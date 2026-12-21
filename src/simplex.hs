@@ -202,9 +202,12 @@ build opts file = do
     hSetEncoding h utf8
     c <- io [] $ do { s <- hGetContents h; _ <- evaluate (length s); hClose h; return s }
 
-    tok0 <- loadIncludesFrom (MacroEnv isReserved (if optType opts == HTML then "html" else "latex")) file (lexLocated file c) >>= loadHashbangs
-    -- the commands of the user that make text run before the document is read
-    tok <- if optDryRun opts then return tok0 else processTextCommands opts tok0
+    let menv = MacroEnv isReserved (if optType opts == HTML then "html" else "latex")
+    raw <- loadIncludesRaw file (lexLocated file c)
+    tok0 <- loadHashbangs (expandMacros menv raw)
+    -- the commands of the user that make text run before the document is read;
+    -- the macros of the document are replaced in the text they make
+    tok <- if optDryRun opts then return tok0 else processTextCommandsWith (expandMacrosWith menv (collectMacros menv raw)) opts tok0
 
     say' "."
     today <- fmap (formatTime defaultTimeLocale "%B %-d, %Y") getZonedTime

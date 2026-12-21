@@ -5,7 +5,7 @@ module Simplex.Parser (
         Token(..), Block(..), Document (Document),
         Table, Cell(..), CellType(..), RowType(..),
         Items(..), ItemType(..), TableOpt(..),
-        loadIncludes, loadIncludesFrom, expandMacros, MacroEnv (..), loadHashbangs, newTableOpt
+        loadIncludes, loadIncludesFrom, loadIncludesRaw, expandMacros, collectMacros, expandMacrosWith, MacroEnv (..), Macro, loadHashbangs, newTableOpt
     ) where
 
 import Simplex.Util
@@ -515,9 +515,14 @@ loadIncludes env inc toks = fmap (expandMacros env) (includes [] inc toks)
 -- | Like 'loadIncludes', for tokens that come from the given file, so that an
 -- include leading back to that file is recognised.
 loadIncludesFrom :: MacroEnv -> FilePath -> [Located] -> IO [Located]
-loadIncludesFrom env file toks = do
+loadIncludesFrom env file toks = fmap (expandMacros env) (loadIncludesRaw file toks)
+
+-- | Like 'loadIncludesFrom', and the macros are not replaced yet (see
+-- 'expandMacros', 'collectMacros' and 'expandMacrosWith').
+loadIncludesRaw :: FilePath -> [Located] -> IO [Located]
+loadIncludesRaw file toks = do
     chain <- if null file then return [] else fmap (: []) (canonical file)
-    fmap (expandMacros env) (includes chain True toks)
+    includes chain True toks
 
 -- | The files being included are kept (the innermost first): an include of
 -- one of them would never end, so it is replaced by an error block.  The
@@ -619,21 +624,9 @@ expandMacros env = expandWith env 0 []
 
 expandWith :: MacroEnv -> Int -> [Macro] -> [Located] -> [Located]
 expandWith env depth defs ((p, TCommand "define" ws) : xs) =
-    case defineMacro env ws body of
-        Left msg    -> errorTokens p msg ++ expandWith env depth defs rest
-        Right m     -> expandWith env depth (m : filter ((/= fst m) . fst) defs) rest
-    where
-        -- Blocks of indented text that are followed by @enddefine@ are the
-        -- text of the macro (with the empty lines between them).  Without
-        -- it the text is the one block that starts on the line after the
-        -- command.
-        (chunks, afterChunks) = span (isBlock . snd) xs
-        (body, rest) = case afterChunks of
-            (_, TCommand "enddefine" _) : r
-                -> (intercalate "\n\n" [ c | (_, TBlock c) <- chunks ], r)
-            _ -> case xs of
-                (Pos f l, TBlock b) : r | Pos f (l - 1) == p -> (b, r)
-                _                                            -> ("", xs)
+    case definitionAt env p ws xs of
+        (Left msg, rest) -> errorTokens p msg ++ expandWith env depth defs rest
+        (Right m, rest)  -> expandWith env depth (m : filter ((/= fst m) . fst) defs) rest
 expandWith env depth defs ((p, TCommand "enddefine" _) : xs) =
     errorTokens p "enddefine without a define before it" ++ expandWith env depth defs xs
 expandWith env depth defs ((p, TCommand name args) : xs)
@@ -657,6 +650,40 @@ expandWith _ _ _ [] = []
 
 maxMacroDepth :: Int
 maxMacroDepth = 16
+
+-- | The definition that starts with the command @define@ (at @p@, with the
+-- words @ws@ after it) and the tokens after it, and the tokens after the
+-- definition.
+definitionAt :: MacroEnv -> Pos -> [String] -> [Located] -> (Either String Macro, [Located])
+definitionAt env p ws xs = (defineMacro env ws body, rest)
+    where
+        -- Blocks of indented text that are followed by @enddefine@ are the
+        -- text of the macro (with the empty lines between them).  Without
+        -- it the text is the one block that starts on the line after the
+        -- command.
+        (chunks, afterChunks) = span (isBlock . snd) xs
+        (body, rest) = case afterChunks of
+            (_, TCommand "enddefine" _) : r
+                -> (intercalate "\n\n" [ c | (_, TBlock c) <- chunks ], r)
+            _ -> case xs of
+                (Pos f l, TBlock b) : r | Pos f (l - 1) == p -> (b, r)
+                _                                            -> ("", xs)
+
+-- | The macros that the tokens define (the last definition of a name for a
+-- backend counts), as the text that a command of the user makes can use all
+-- of them.
+collectMacros :: MacroEnv -> [Located] -> [Macro]
+collectMacros env = go []
+    where
+        go defs ((p, TCommand "define" ws) : xs) = case definitionAt env p ws xs of
+            (Right m, rest) -> go (m : filter ((/= fst m) . fst) defs) rest
+            (Left _, rest)  -> go defs rest
+        go defs (_ : xs) = go defs xs
+        go defs [] = defs
+
+-- | Replaces the uses of macros that are already defined (see 'collectMacros').
+expandMacrosWith :: MacroEnv -> [Macro] -> [Located] -> [Located]
+expandMacrosWith env = expandWith env 0
 
 -- | A definition: the words after @define@ (the name, then @inline@ and the
 -- name of a backend, in any order) and the text of the macro.

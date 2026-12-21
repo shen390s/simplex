@@ -35,8 +35,8 @@ import Simplex.Backend (Backend (..), renderDocument, renderPages)
 import Simplex.Backend.LaTeX (latexBackend)
 import Simplex.Backend.HTML (htmlBackend, safeImage, safeUrl)
 import Simplex.Embed (base64, dataUri, embedImages)
-import Simplex.Parser (Block (..), Document (..), Pos (..), Token (..), directivesOf, expandMacros, MacroEnv (..), lex, lexLocated, loadIncludesFrom, parse, parseLocated, showPos)
-import Simplex.Specials (Plan (..), newSpec, plan, processSpecials, processTextCommands, pruneCache, rendererFor, stemFor)
+import Simplex.Parser (Block (..), Document (..), Pos (..), Token (..), directivesOf, collectMacros, expandMacros, expandMacrosWith, MacroEnv (..), lex, lexLocated, loadIncludesFrom, parse, parseLocated, showPos)
+import Simplex.Specials (Plan (..), newSpec, plan, processSpecials, processTextCommands, processTextCommandsWith, pruneCache, rendererFor, stemFor)
 import Simplex.ToTeX (directiveProblems, toTeX, verbatimNames, warnings, warningsAt)
 import Simplex.Templates (Template (..), initFile, templateFor, templateNames, templates)
 import Data.Either (isLeft)
@@ -417,8 +417,8 @@ unitTests =
                                  \v prog {in} {out}\nv prog {in} {out}\nu 'prog {in} {out}\nt\nq {in} {out}\n"
             in  null e1
                 && map ucName c1 == ["shot", "tikz"]
-                && ucArgv (head c1) == ["/usr/bin/shot", "--in", "{in}", "--out={out}"]
-                && (ucOutExt (head c1), ucSrcExt (head c1), ucCache (head c1)) == (".jpg", ".html", False)
+                && ucArgv (c1 !! 0) == ["/usr/bin/shot", "--in", "{in}", "--out={out}"]
+                && (ucOutExt (c1 !! 0), ucSrcExt (c1 !! 0), ucCache (c1 !! 0)) == (".jpg", ".html", False)
                 && (ucOutExt (c1 !! 1), ucSrcExt (c1 !! 1), ucCache (c1 !! 1)) == (".png", ".txt", True)
                 -- every line that is wrong is told, and the others are used
                 && map ucName c2 == ["v"]
@@ -1065,7 +1065,16 @@ processTests =
                 v <- processTextCommands (opts VerbatimOut plain) toks
                 e <- processTextCommands (opts SimplexOut failing) toks
                 none <- processTextCommands defOpts toks
-                return (blocks t1 == [BParagraph "HELLO *X*", BParagraph "after"]
+                -- the macros of the document are replaced in the text of a command
+                withMacros <- scriptFile (dir </> "fake-macros")
+                    "#!/bin/sh\nprintf '.   hi \\\\who{}\\n\\nbang\\n' > \"$2\"\n"
+                let env = MacroEnv isReserved "latex"
+                    raw = lexLocated "f" "define who inline\n    World\n\ndefine bang\n    .   Bang!\n\n.up\n    x\n\n.   after\n"
+                m1 <- processTextCommandsWith (expandMacrosWith env (collectMacros env raw)) (opts SimplexOut withMacros) (expandMacros env raw)
+                m2 <- processTextCommands (opts SimplexOut withMacros) (expandMacros env raw)
+                return (blocks m1 == [BParagraph "hi World", BParagraph "Bang!", BParagraph "after"]
+                        && length (blocks m2) == 3 && blocks m2 /= blocks m1
+                        && blocks t1 == [BParagraph "HELLO *X*", BParagraph "after"]
                         && map snd t1 == map snd t2 && n1 == 1 && n2 == 1
                         && blocks v == [BVerbatim "verbatim" "HELLO *X*\n", BParagraph "after"]
                         && blocks e == [BVerbatim "error" "up .up failed: broken", BParagraph "after"]

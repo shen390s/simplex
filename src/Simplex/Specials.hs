@@ -11,7 +11,7 @@ module Simplex.Specials (
         processSpecials,
         newSpec, Spec(..),
         Renderer(..), Plan(..), renderers, rendererFor, rendererIn, renderersIn, userRenderer, plan, stemFor,
-        processTextCommands,
+        processTextCommands, processTextCommandsWith,
         pruneCache, cacheMaxAgeDays
     ) where
 
@@ -220,11 +220,15 @@ processSpecials' _ spec [] = return (spec, [])
 -- | Runs the commands of the user that make text, on the tokens of the
 -- document (before it is parsed): a block @.name@ of such a command is
 -- replaced by what the program prints.  For @out=simplex@ that is read as
--- part of the document (its macros are not expanded, and a command of the
--- user in it is not run), for @out=verbatim@ it is a verbatim block.  A
+-- part of the document (a command of the user in it is not run), for @out=verbatim@ it is a verbatim block.  A
 -- program that fails gives an error block.
 processTextCommands :: Opts -> [Located] -> IO [Located]
-processTextCommands opts toks
+processTextCommands = processTextCommandsWith id
+
+-- | Like 'processTextCommands'; the function is applied to the tokens that
+-- an @out=simplex@ command makes (to replace the macros in them).
+processTextCommandsWith :: ([Located] -> [Located]) -> Opts -> [Located] -> IO [Located]
+processTextCommandsWith expand opts toks
     | null texts = return toks
     | otherwise  = go toks
     where
@@ -242,7 +246,7 @@ processTextCommands opts toks
                             Left e  -> errorTokens' p (rLabel r ++ " ." ++ rBlock r ++ " failed: "
                                                        ++ show (e :: IOException))
                             Right s | rText r == Just VerbatimOut -> [(p, TControl ".verbatim"), (p, TBlock s)]
-                                    | otherwise                  -> [ (p, t) | (_, t) <- lexLocated "" s ]
+                                    | otherwise                  -> expand [ (p, t) | (_, t) <- lexLocated "" s ]
                 more <- go rest
                 return (made ++ more)
         go (x : xs) = fmap (x :) (go xs)

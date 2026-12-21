@@ -3152,7 +3152,8 @@ label sec:user-commands
     text that the program writes to \#{out}# is read as *Simplex*, as if it
     stood in the document in place of the block (the lines are Simplex as
     they would stand at the left margin, so a paragraph needs its \#.#). The
-    macros of the document are not replaced in it, and a command of the user
+    macros of the document are replaced in it (all the macros that the
+    document defines, wherever the definition is), and a command of the user
     in it is not run. With \#out=verbatim# the text is shown as it is, in a
     verbatim block. A program that fails gives an error block with its
     output. These commands run before the document is read, so a block of
