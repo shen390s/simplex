@@ -1,0 +1,116 @@
+================================================================================
+Definition of a macro of blocks, and its use as a command
+================================================================================
+define note
+    .   *Note:* %1 (%2)
+
+note Do not panic. | page 3
+
+--------------------------------------------------------------------------------
+
+(document
+  (macro_definition
+    (macro_name)
+    (block))
+  (command
+    (command_name)
+    (command_args)))
+
+================================================================================
+Definition of an inline macro
+================================================================================
+define tm inline
+    Simplex(TM)
+
+.   after
+
+--------------------------------------------------------------------------------
+
+(document
+  (macro_definition
+    (macro_name)
+    (macro_kind)
+    (block))
+  (paragraph
+    (inline_text
+      (inline
+        (text)))))
+
+================================================================================
+Definition without a body, and a longer name that is a command
+================================================================================
+define empty
+
+definefoo bar
+
+--------------------------------------------------------------------------------
+
+(document
+  (macro_definition
+    (macro_name))
+  (command
+    (command_name)
+    (command_args)))
+
+================================================================================
+Inline macros used in a line of text
+================================================================================
+.   We use \tm{} and \b{x|y} and \i{a \i{b} c} and \alpha{} (the same shape) here.
+
+--------------------------------------------------------------------------------
+
+(document
+  (paragraph
+    (inline_text
+      (inline
+        (text))
+      (inline
+        (macro_use
+          (symbol)
+          (macro_arguments)))
+      (inline
+        (text))
+      (inline
+        (macro_use
+          (symbol)
+          (macro_arguments
+            (macro_text))))
+      (inline
+        (text))
+      (inline
+        (macro_use
+          (symbol)
+          (macro_arguments
+            (macro_text)
+            (macro_use
+              (symbol)
+              (macro_arguments
+                (macro_text)))
+            (macro_text))))
+      (inline
+        (text))
+      (inline
+        (macro_use
+          (symbol)
+          (macro_arguments)))
+      (inline
+        (text)))))
+
+================================================================================
+A symbol is still a symbol
+================================================================================
+.   \alpha and \break x
+
+--------------------------------------------------------------------------------
+
+(document
+  (paragraph
+    (inline_text
+      (inline
+        (symbol))
+      (inline
+        (text))
+      (inline
+        (symbol))
+      (inline
+        (text)))))

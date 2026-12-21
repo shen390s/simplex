@@ -329,6 +329,10 @@
           "named": true
         },
         {
+          "type": "macro_definition",
+          "named": true
+        },
+        {
           "type": "paragraph",
           "named": true
         },
@@ -505,6 +509,10 @@
           "named": true
         },
         {
+          "type": "macro_use",
+          "named": true
+        },
+        {
           "type": "math",
           "named": true
         },
@@ -662,6 +670,139 @@
       "types": [
         {
           "type": "link_content",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "macro_arguments",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "escape",
+          "named": true
+        },
+        {
+          "type": "inline_verb",
+          "named": true
+        },
+        {
+          "type": "link",
+          "named": true
+        },
+        {
+          "type": "macro_group",
+          "named": true
+        },
+        {
+          "type": "macro_text",
+          "named": true
+        },
+        {
+          "type": "macro_use",
+          "named": true
+        },
+        {
+          "type": "symbol",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "macro_definition",
+    "named": true,
+    "fields": {
+      "body": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "block",
+            "named": true
+          }
+        ]
+      },
+      "kind": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "macro_kind",
+            "named": true
+          }
+        ]
+      },
+      "name": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "macro_name",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "macro_group",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "escape",
+          "named": true
+        },
+        {
+          "type": "inline_verb",
+          "named": true
+        },
+        {
+          "type": "link",
+          "named": true
+        },
+        {
+          "type": "macro_group",
+          "named": true
+        },
+        {
+          "type": "macro_text",
+          "named": true
+        },
+        {
+          "type": "macro_use",
+          "named": true
+        },
+        {
+          "type": "symbol",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "macro_use",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "macro_arguments",
+          "named": true
+        },
+        {
+          "type": "symbol",
           "named": true
         }
       ]
@@ -1185,6 +1326,10 @@
     "named": true
   },
   {
+    "type": "define",
+    "named": false
+  },
+  {
     "type": "escape",
     "named": true
   },
@@ -1206,6 +1351,18 @@
   },
   {
     "type": "link_content",
+    "named": true
+  },
+  {
+    "type": "macro_kind",
+    "named": true
+  },
+  {
+    "type": "macro_name",
+    "named": true
+  },
+  {
+    "type": "macro_text",
     "named": true
   },
   {
@@ -1255,6 +1412,10 @@
   {
     "type": "verbatim_marker",
     "named": true
+  },
+  {
+    "type": "{",
+    "named": false
   },
   {
     "type": "}",

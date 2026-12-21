@@ -35,6 +35,7 @@ holds a control marker introduces a construct; the text that belongs to it is
 | `----` | horizontal rule | `horizontal_rule` |
 | `.` or bare indented text | paragraph | `paragraph` |
 | alphabetic column-0 line | command (`newpage`, `lipsum 2`, `image z.jpg`) | `command` |
+| `define name`, `define name inline` and its indented text | macro definition | `macro_definition` (`macro_name`, `macro_kind`, `body`) |
 
 ### Inline markup
 
@@ -50,6 +51,7 @@ holds a control marker introduces a construct; the text that belongs to it is
 | `\<label>`, `\(label)` | `reference` |
 | `\^note^`, `\^^url note^` | `footnote` |
 | `\alpha`, `\Rightarrow`, ... | `symbol` |
+| `\name{arg1\|arg2}` (a symbol and braces) | `macro_use` (`symbol`, `macro_arguments`) |
 | `\$`, `\*`, `\\`, ... | `escape` |
 
 Indentation and blank-line boundaries are handled by the external scanner in
@@ -80,6 +82,11 @@ reference for what a document means.
   text is one `text` token, and tree-sitter regular expressions have no
   look-ahead, so the text cannot be split before a shortcut. They show as plain
   text.
+* **Uses of macros are not told from commands and symbols.** The names are
+  defined by the document, and a grammar cannot know them: a use of a macro of
+  blocks is a `command`, and an inline macro without arguments is a `symbol`.
+  Only a symbol with braces (`\name{...}`) is a `macro_use`, so `\alpha{}` is
+  one too. The arguments are not split at `|`.
 * **A lone CR (old Mac line endings) is not supported.** Tree-sitter only
   starts a new row at LF, so the scanner cannot see the start of a line.
 * **Inline markup is parsed only on the line of a marker.** Text in an indented

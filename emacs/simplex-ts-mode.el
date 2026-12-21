@@ -188,6 +188,20 @@ that insert fresh indentation; it is not used to reformat existing lines."
      (command_args) @font-lock-variable-name-face
      (inline_args) @font-lock-variable-name-face)
 
+   ;; Macros: `define name [inline]' and its text, and the uses that have
+   ;; arguments (`\name{a|b}').  A macro of blocks is used like a command and
+   ;; a use without arguments looks like a symbol: the grammar does not know
+   ;; the names that a document defines.  These rules come before the symbol
+   ;; rules, so that the face of a use is not replaced by the symbol face.
+   :language 'simplex
+   :feature 'macro
+   '(("define") @font-lock-keyword-face
+     (macro_name) @font-lock-function-name-face
+     (macro_kind) @font-lock-keyword-face
+     (macro_definition body: (block) @simplex-ts-verbatim-face)
+     (macro_use (symbol) @font-lock-function-name-face)
+     (macro_text) @font-lock-variable-name-face)
+
    :language 'simplex
    :feature 'markup
    ;; `append' so that spans nested in each other (emphasis inside bold, bold
@@ -275,7 +289,8 @@ that a zero offset preserves the line's current indentation."
 
 (defvar simplex-ts-mode--imenu-settings
   `(("Heading" "\\`heading\\'" nil simplex-ts-mode--imenu-heading-name)
-    ("Property" "\\`property\\'" nil simplex-ts-mode--imenu-property-name))
+    ("Property" "\\`property\\'" nil simplex-ts-mode--imenu-property-name)
+    ("Macro" "\\`macro_definition\\'" nil simplex-ts-mode--imenu-property-name))
   "Imenu configuration for `simplex-ts-mode'.")
 
 ;;; Outline ------------------------------------------------------------------
@@ -417,7 +432,8 @@ the common case of forgetting to reinstall after editing the grammar."
 
 (defconst simplex-ts-mode--protected-node-types
   '("verbatim" "property" "include" "table" "table_cell" "table_def"
-    "table_caption" "table_rule" "command" "horizontal_rule" "comment")
+    "table_caption" "table_rule" "command" "horizontal_rule" "comment"
+    "macro_definition")
   "Tree-sitter node types whose text must never be reflowed.
 
 Bodies/values here are verbatim (code, raw declaration values, table
@@ -426,7 +442,7 @@ re-indentation used to (see the \"Indentation\" section above).")
 
 (defconst simplex-ts-mode--unbreakable-node-types
   '("bold" "italic" "underline" "smallcaps" "math" "inline_verb"
-    "link" "reference" "footnote" "symbol" "escape")
+    "link" "reference" "footnote" "symbol" "escape" "macro_use")
   "Tree-sitter node types whose text must never be split across a line break.
 
 None of Simplex's inline markup spans (`**bold**', `*italic*', `$math$',
@@ -678,7 +694,7 @@ see `treesit-install-language-grammar'"))
   (setq-local treesit-font-lock-settings simplex-ts-mode--font-lock-settings)
   (setq-local treesit-font-lock-feature-list
               '((property heading command comment)
-                (markup verbatim definition link)
+                (markup verbatim definition link macro)
                 (marker symbol)
                 (delimiter)))
 

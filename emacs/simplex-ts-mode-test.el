@@ -87,6 +87,39 @@
                            t)
                   (error (princ (format "    format error: %S\n" e)) nil)))))
 
+;; macros: definitions, uses with arguments, and the name in the imenu index
+(with-temp-buffer
+  (insert "define note\n    .   *Note:* %1 (%2)\n\n"
+          "define tm inline\n    Simplex(TM)\n\n"
+          "note Do not panic. | page 3\n\n"
+          ".   We use \\tm{} and \\b{x|y} and \\alpha here.\n")
+  (simplex-ts-mode)
+  (font-lock-ensure)
+  (check "macro document has no ERROR nodes" (not (tree-has-error-p)))
+  (check "define is a keyword" (has-face 'font-lock-keyword-face "define"))
+  (check "the name of a macro is highlighted"
+         (has-face 'font-lock-function-name-face "note"))
+  (check "inline marks an inline macro" (has-face 'font-lock-keyword-face "inline"))
+  (check "the text of a macro uses the verbatim face"
+         (has-face 'simplex-ts-verbatim-face "Simplex(TM)"))
+  (check "a use with arguments is a macro, not a symbol"
+         (progn (goto-char (point-min)) (search-forward "We use ")
+                (has-face 'font-lock-function-name-face "\\b")))
+  (check "a symbol is still a symbol"
+         (has-face 'font-lock-constant-face "\\alpha"))
+  (check "imenu lists the macros"
+         (let ((index (funcall imenu-create-index-function)))
+           (and (assoc "Macro" index)
+                (assoc "note" (cdr (assoc "Macro" index)))
+                (assoc "tm" (cdr (assoc "Macro" index)))
+                t)))
+  (check "a macro definition is not reflowed"
+         (progn (goto-char (point-min))
+                (let ((before (buffer-string)))
+                  (simplex-ts-mode-format-paragraph-or-region
+                   (point-min) (line-end-position 2))
+                  (string= before (buffer-string))))))
+
 ;; the same kind of document with CR LF line endings parses without errors
 (with-temp-buffer
   (insert "=   Title\r\n\r\n.   text *em* and **b**\r\n\r\n"

@@ -89,6 +89,7 @@ module.exports = grammar({
       $.horizontal_rule,
       $.comment,
       $.include,
+      $.macro_definition,
       $.command,
       $.paragraph,
     ),
@@ -332,6 +333,20 @@ module.exports = grammar({
     _command_name: $ => /[A-Za-z][A-Za-z0-9_-]*/,
     command_args: $ => /[^\r\n]+/,
 
+    // A macro definition: the command `define`, the name of the macro, the
+    // word `inline` for a macro that is used inside a line of text, and the
+    // text of the macro as the indented block after it.  A macro of blocks is
+    // used like any command (a `command` node: the grammar does not know the
+    // names that a document defines); an inline macro is used like a symbol
+    // (see `macro_use`).
+    macro_definition: $ => prec.right(seq(
+      'define',
+      optional(field('name', alias($._command_name, $.macro_name))),
+      optional(field('kind', alias('inline', $.macro_kind))),
+      $._newline,
+      optional(field('body', $.block)),
+    )),
+
     // ---------------------------------------------------------------------
     // Block text (indented, possibly multi-line) vs. a single inline line.
     // ---------------------------------------------------------------------
@@ -364,6 +379,7 @@ module.exports = grammar({
       $.link,          // \[url desc]  \{url desc}
       $.reference,     // \<label>  \(label)
       $.footnote,      // \^...^  \^^...^
+      $.macro_use,     // \name{arg|arg}: a symbol with arguments
       $.symbol,        // \alpha etc.
       $.text,
       $._literal,      // a marker followed by a space is just that character
@@ -427,6 +443,26 @@ module.exports = grammar({
       seq('\\<', alias(/[^>\r\n]*/, $.ref_label), '>'),
       seq('\\(', alias(/[^)\r\n]*/, $.ref_label), ')'),
     ),
+
+    // The use of an inline macro that has arguments: a symbol and braces
+    // right after it.  A use without arguments looks like a symbol, and the
+    // grammar cannot tell the two apart (the document defines the names).
+    macro_use: $ => seq($.symbol, $.macro_arguments),
+    macro_arguments: $ => seq(
+      token.immediate(prec(3, '{')),
+      repeat($._macro_item),
+      '}',
+    ),
+    _macro_item: $ => choice(
+      alias(/[^{}\\\r\n]+/, $.macro_text),
+      $.macro_group,
+      $.macro_use,
+      $.symbol,
+      $.escape,
+      $.link,
+      $.inline_verb,
+    ),
+    macro_group: $ => seq('{', repeat($._macro_item), '}'),
 
     // A LaTeX-style symbol command like \alpha, \Rightarrow, \sum.
     symbol: $ => token(seq('\\', /[A-Za-z]+/)),
