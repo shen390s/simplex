@@ -26,13 +26,16 @@ What's new in v0.4.0
     `@mathjax <script>`. Footnotes become numbered end notes, and `\<label>`
     shows the section or figure number. `@filedepth <n>` splits the output
     into several files (`name.html`, `name-1.html`, ...) at the headings up
-    to that depth, with links between them. TeX-only parts (`@preamble`,
-    lengths, `.latex` blocks, page styles, letters) are left out. Images are
-    linked, not embedded. Directives for the HTML output:
+    to that depth, with links between them. A `@letter` is laid out as a
+    letter. TeX-only parts (`@preamble`, lengths, `.latex` blocks, page
+    styles) are left out. Images are linked (a missing file is reported), or
+    put into the page with `@embedimages`, which gives one file that can be
+    moved around. Directives for the HTML output:
 
         @filedepth            how deep the HTML is split into files
         @css                  custom stylesheet for the HTML output
         @katex, @mathjax      a local copy of the math library
+        @embedimages          put the images into the page
         @sidetocdepth         lwarp only: depth of the side table of contents
         @nofilesectionnames   lwarp only: no section names in file names
 

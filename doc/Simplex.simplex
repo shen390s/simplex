@@ -1606,7 +1606,9 @@ newpage
     be used by the generated HTML (with \#lwarp# it sets \#\CSSFilename#).
 
 ::  @date:
-    Sets the date of the document. If none is given, \#\today# is assumed.
+    Sets the date of the document. If none is given, \#\today# is assumed
+    (in HTML output: the day of the build, for a document with a title or a
+    letter).
 
 ::  @doublespacing:
     Turns on double spacing. This is useful for drafts in order to correct
@@ -1615,6 +1617,12 @@ newpage
 ::  @draft:
     Declares the document as a draft. This will, inter alia, cause images not
     to be included -- which in turn will reduce build times.
+
+::  @embedimages:
+    Only for \#html# output: puts the images into the page as \#data:#
+    addresses (png, jpg, gif, svg and webp), so that the result is one HTML
+    file that can be moved or sent without the image files. Without it the
+    images are linked, and a missing image file is reported either way.
 
 ::  @endnotes:
     Turns all footnotes into endnotes. Use in conjunction with \#endnotes#
@@ -1654,6 +1662,9 @@ newpage
 ::  @letter:
     Uses the \#letter# document class. You should use it together with
     \#recipient#, \#address#, \#signature#, \#opening#, and \#closing#.
+    In HTML output the letter is laid out the same way: sender, date,
+    recipient, subject and opening above the text, closing and signature
+    below it.
 
 ::  @lfoot:
     Useful with \#@pagestyle fancy#. The text to be used in the left part
@@ -3020,8 +3031,9 @@ newpage
     numbered and a list of contents is written. Math is shown with *MathJax*,
     which is loaded from a CDN, and only when the document has math;
     \#@katex# and \#@mathjax# use a local copy instead. What only makes
-    sense in TeX (\#@preamble#, lengths, \#.latex# blocks, page styles,
-    letters) is left out. Images are linked from the page, not copied.
+    sense in TeX (\#@preamble#, lengths, \#.latex# blocks, page styles)
+    is left out. Images are linked from the page, or put into it with
+    \#@embedimages#.
 
     The way of building HTML before this, with *latexmk* and *lwarp*, is
     still there as \#--type=lwarp#. These declarations tune the HTML output:

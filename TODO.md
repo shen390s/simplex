@@ -169,10 +169,12 @@ Keep the leniency described above; each step is checked against the golden tests
       `name-1.html`, ...) with previous/next links, a contents list and
       references that link across files, and notes at the end of each file.
       A page reference (`\(label)`) points at the label, like `\<label>`.
-      Not done: letter documents, MathML (needs a TeX-to-MathML converter),
-      file names from the section titles (as lwarp does) and `@sidetocdepth`,
-      copying or embedding the images, and checking the output with a browser
-      (only well-formedness and the links were checked). `--type=lwarp` keeps
+      `@letter` is laid out as a letter (sender, date, recipient, subject,
+      opening, closing, signature). Images are checked (a missing file is
+      reported) and `@embedimages` puts them into the page as `data:` addresses.
+      Not done: MathML (needs a TeX-to-MathML converter), file names from the
+      section titles (as lwarp does) and `@sidetocdepth`, and checking the
+      output with a browser (only well-formedness and the links were checked). `--type=lwarp` keeps
       the old way until those gaps are closed; then `lwarp` (and `latexmk`)
       can go, together with `@sidetocdepth` and `@nofilesectionnames`.
 

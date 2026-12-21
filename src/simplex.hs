@@ -11,6 +11,7 @@ import Simplex.Parser
 import Simplex.Specials
 import Simplex.ToTeX
 import Simplex.Backend (renderPages)
+import Simplex.Embed (embedImages)
 import Simplex.Backend.HTML (htmlBackend, htmlPageFile)
 import Simplex.Util
 
@@ -172,12 +173,21 @@ build opts file = do
     tok <- loadIncludesFrom file (lexLocated file c) >>= loadHashbangs
 
     say' "."
-    let cfg = defaultConfig { oStandalone = optType opts == PNG, oLwarp = optType opts == Lwarp, oBase = base }
+    today <- fmap (formatTime defaultTimeLocale "%B %-d, %Y") getZonedTime
+    let cfg = defaultConfig { oStandalone = optType opts == PNG, oLwarp = optType opts == Lwarp
+                            , oBase = base, oToday = today }
         (parsed, positions) = parseLocated tok
 
-    (spec, doc) <- if optDryRun opts
+    (spec, doc0) <- if optDryRun opts
                      then return (newSpec, parsed)
                      else processSpecials opts newSpec parsed
+
+    -- for HTML the images are checked, and put into the page when asked
+    (doc, imageWarnings) <- case doc0 of
+        Document bs ps | optType opts == HTML && not (optDryRun opts) -> do
+            (bs', w) <- embedImages (isJust (lookup "embedimages" ps)) bs
+            return (Document bs' ps, w)
+        _ -> return (doc0, [])
 
     let htmlPages = renderPages htmlBackend cfg doc
         tex = if optType opts == HTML then concat htmlPages else toTeX cfg doc
@@ -187,6 +197,7 @@ build opts file = do
         down extra (Pos f l) = Pos f (l + extra)
         ws  = [ where' i extra ++ ": warning: " ++ m | (i, extra, m) <- warningsAt doc ]
               ++ [ showPos p ++ ": warning: " ++ m | (p, m) <- directiveProblems (directivesOf tok) ]
+              ++ [ where' i 0 ++ ": warning: " ++ m | (i, m) <- imageWarnings ]
         cjk = isJust (lookup "cjk" (docProps doc))
         generated = sRemoveFiles spec
 

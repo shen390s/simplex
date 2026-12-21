@@ -86,6 +86,7 @@ Executable simplex
                         Simplex.Backend,
                         Simplex.Backend.LaTeX,
                         Simplex.Backend.HTML,
+                        Simplex.Embed,
                         Simplex.EscapeTeX,
                         Simplex.Inline,
                         Simplex.Symbols,
@@ -103,6 +104,7 @@ Executable simplex
                         , split        >= 0.2.1.1 && < 0.3
                         , time         >= 1.4     && < 1.15
                         , random       >= 1.0     && < 1.4
+                        , bytestring   >= 0.9     && < 0.13
 
 Test-Suite golden
     Type:               exitcode-stdio-1.0
@@ -118,6 +120,7 @@ Test-Suite golden
                         Simplex.Backend,
                         Simplex.Backend.LaTeX,
                         Simplex.Backend.HTML,
+                        Simplex.Embed,
                         Simplex.EscapeTeX,
                         Simplex.Inline,
                         Simplex.Symbols,
@@ -134,6 +137,7 @@ Test-Suite golden
                         , split        >= 0.2.1.1 && < 0.3
                         , time         >= 1.4     && < 1.15
                         , random       >= 1.0     && < 1.4
+                        , bytestring   >= 0.9     && < 0.13
 
 Test-Suite fuzz
     Type:               exitcode-stdio-1.0

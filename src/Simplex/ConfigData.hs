@@ -18,6 +18,8 @@ data Config = Config {
     oLwarp :: Bool,
     oLetter :: Bool,
     oLetterClosing :: String,
+    oLetterSignature :: String,
+    oToday :: String,
     
     oImageWidth :: Maybe String,
     oImageHeight :: Maybe String,
@@ -41,6 +43,8 @@ defaultConfig = Config {
     oLwarp = False,
     oLetter = False,
     oLetterClosing = "",
+    oLetterSignature = "",
+    oToday = "",
     
     oImageWidth = Nothing,
     oImageHeight = Nothing,

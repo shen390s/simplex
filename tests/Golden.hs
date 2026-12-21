@@ -10,6 +10,7 @@ import Prelude hiding (lex)
 
 import Control.Exception (bracket, evaluate, finally)
 import Control.Monad (forM, unless)
+import qualified Data.ByteString.Char8 as BC
 import Data.List (isInfixOf, isPrefixOf, isSuffixOf, sort)
 import Data.Maybe (isJust, isNothing)
 import System.Directory (createDirectoryIfMissing, doesFileExist, getCurrentDirectory, getDirectoryContents,
@@ -28,7 +29,8 @@ import Simplex.ConfigData (Config (..), defaultConfig)
 import Simplex.EscapeTeX (escapeTeX, plainTeX, renderInline)
 import Simplex.Backend (Backend (..), renderDocument, renderPages)
 import Simplex.Backend.LaTeX (latexBackend)
-import Simplex.Backend.HTML (htmlBackend, safeUrl)
+import Simplex.Backend.HTML (htmlBackend, safeImage, safeUrl)
+import Simplex.Embed (base64, dataUri, embedImages)
 import Simplex.Parser (Block (..), Document (..), Pos (..), Token (..), directivesOf, lex, lexLocated, loadIncludesFrom, parse, parseLocated, showPos)
 import Simplex.Specials (Plan (..), newSpec, plan, processSpecials, rendererFor, stemFor)
 import Simplex.ToTeX (directiveProblems, toTeX, verbatimNames, warnings, warningsAt)
@@ -91,6 +93,13 @@ breakOn pat s = go "" s
             | pat `isPrefixOf` r = (reverse acc, r)
             | otherwise          = go (c : acc) cs
         go acc [] = (reverse acc, [])
+
+-- | Whether the texts occur in the text, in this order.
+inOrder :: String -> [String] -> Bool
+inOrder _ [] = True
+inOrder s (p : ps) = case snd (breakOn p s) of
+    [] -> False
+    r  -> inOrder (drop (length p) r) ps
 
 notInfixOf :: String -> String -> Bool
 notInfixOf a b = not (a `isInfixOf` b)
@@ -672,6 +681,54 @@ unitTests =
             warns ">   a\n>   b *c\n" == ["row 1, cell 2: `*' is not closed; the rest of the text is emphasised"]
             && warns ">^  Cap _x\n>   a\n" == ["caption: `_' is not closed; the rest of the text is underlined"]
             && null (warns ">#  *x\n>$  $y\n"))
+    , ("base64 follows RFC 4648",
+            map (base64 . BC.pack) ["", "f", "fo", "foo", "foob", "fooba", "foobar"]
+            == ["", "Zg==", "Zm8=", "Zm9v", "Zm9vYg==", "Zm9vYmE=", "Zm9vYmFy"])
+    , ("images become data addresses by their extension",
+            dataUri "a/x.png" (BC.pack "abc") == Just "data:image/png;base64,YWJj"
+            && dataUri "x.JPG" (BC.pack "abc") == Just "data:image/jpeg;base64,YWJj"
+            && dataUri "x.svg" (BC.pack "abc") == Just "data:image/svg+xml;base64,YWJj"
+            && dataUri "x.pdf" (BC.pack "abc") == Nothing
+            && dataUri "x" (BC.pack "abc") == Nothing)
+    , ("html: only images are allowed as data addresses",
+            safeImage "data:image/png;base64,YWJj" == "data:image/png;base64,YWJj"
+            && safeImage "data:text/html;base64,YWJj" == "#"
+            && safeImage "data:image/png;base64,YW\"onerror=x" == "#"
+            && safeImage "data:image/png;charset=x,abc" == "#"
+            && safeImage "javascript:alert(1)" == "#"
+            && safeImage "img/a.png" == "img/a.png")
+    , ("html: an embedded image is written as it is",
+            "<img src=\"data:image/png;base64,YWJj\"" `isInfixOf` html "image data:image/png;base64,YWJj\n"
+            && "<img src=\"#\"" `isInfixOf` html "image data:text/html;base64,YWJj\n")
+    , ("html: a letter is laid out as a letter",
+            let d = html "@letter\n\n@address\n    1 High St\n    Town\n\n@signature\n    Jane Doe\n\n@recipient\n    Bob\n    2 Low St\n\n@subject\n    About *this*\n\n@date\n    1 May 2027\n\n.   Body text.\n"
+            in  hasAll d [ "<main class=\"letter\">"
+                         , "<div class=\"sender\"><strong>Jane Doe</strong><br>\n1 High St<br>\nTown</div>"
+                         , "<p class=\"date\">1 May 2027</p>"
+                         , "<div class=\"recipient\">Bob<br>\n2 Low St</div>"
+                         , "<p class=\"subject\">About <em>this</em></p>"
+                         , "<p class=\"opening\">Dear Sir or Madam,</p>"
+                         , "<p class=\"closing\">Yours Faithfully,</p>"
+                         , "<p class=\"signature\">Jane Doe</p>" ]
+                && inOrder d [ "class=\"sender\"", "class=\"date\"", "class=\"recipient\"", "class=\"subject\""
+                             , "class=\"opening\"", "<p>Body text.</p>", "class=\"closing\"", "class=\"signature\""
+                             , "</main>" ]
+                && not ("<header>" `isInfixOf` d))
+    , ("html: a letter takes its own opening and closing, and leaves out what it lacks",
+            let d = html "@letter\n\n@opening\n    Hi Bob,\n\n@closing\n    Cheers,\n\n.   x\n"
+            in  hasAll d [ "<p class=\"opening\">Hi Bob,</p>", "<p class=\"closing\">Cheers,</p>" ]
+                && not ("class=\"signature\"" `isInfixOf` d) && not ("class=\"recipient\"" `isInfixOf` d)
+                && not ("class=\"subject\"" `isInfixOf` d) && not ("class=\"sender\"" `isInfixOf` d))
+    , ("html: a document that is no letter has no letter parts",
+            not ("<main class=\"letter\">" `isInfixOf` html ".   x\n")
+            && "<main>" `isInfixOf` html ".   x\n")
+    , ("html: today's date for a document with a title and for a letter",
+            let withToday = renderDocument htmlBackend defaultConfig { oToday = "May 1, 2027" } . parse . lex
+            in  "<p class=\"date\">May 1, 2027</p>" `isInfixOf` withToday "@title T\n\n=  A\n"
+                && "<p class=\"date\">2 June 2027</p>" `isInfixOf` withToday "@title T\n\n@date\n    2 June 2027\n\n=  A\n"
+                && not ("class=\"date\"" `isInfixOf` withToday "=  A\n")
+                && "<p class=\"date\">May 1, 2027</p>" `isInfixOf` withToday "@letter\n\n.  x\n"
+                && not ("class=\"date\"" `isInfixOf` html "@title T\n\n=  A\n"))
     , ("a bare paragraph starts on its first line",
             snd (parseLocated (lexLocated "f" "    one\n    two\n\n    three\n"))
             == [Pos "f" 1, Pos "f" 4])
@@ -736,7 +793,22 @@ includeResult files = withTempDir $ \dir -> do
 
 processTests :: [(String, IO Bool)]
 processTests =
-    [ ("a file that includes itself is reported, not followed forever",
+    [ ("images are checked and embedded as asked",
+            withTempDir $ \dir -> do
+                writeFile (dir </> "x.png") "abc"
+                writeFile (dir </> "y.pdf") "abc"
+                let img n = BCommand "image" [n]
+                    blocks = [ img (dir </> "x.png"), img (dir </> "y.pdf"), img (dir </> "z.png")
+                             , img "http://a/b.png", BParagraph "t" ]
+                (embedded, ws) <- embedImages True blocks
+                (kept, ws') <- embedImages False blocks
+                return (embedded !! 0 == img "data:image/png;base64,YWJj"
+                        && drop 1 embedded == drop 1 blocks
+                        && map fst ws == [1, 2]
+                        && "cannot be embedded" `isInfixOf` snd (ws !! 0)
+                        && "not found" `isInfixOf` snd (ws !! 1)
+                        && kept == blocks && map fst ws' == [2]))
+    , ("a file that includes itself is reported, not followed forever",
             fmap (\r -> case r of
                     Just (_, [m]) -> "include cycle" `isInfixOf` m
                     _ -> False)

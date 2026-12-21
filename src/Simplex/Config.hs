@@ -20,6 +20,7 @@ config cfg (Document blocks props)
                                    (lookup "letter" props),
                    oLetterClosing = maybe defaultClosing id
                                     (lookup "closing" props),
+                   oLetterSignature = maybe "" id (lookup "signature" props),
                    doNewPageOnTopLevelHeading = maybe False (const True)
                                                       (lookup "newpagesections" props) }
  where
@@ -35,7 +36,7 @@ defaultClosing = "Yours Faithfully,"
 documentClasses = ["article", "book", "report", "slides", "scrartcl"]
 
 -- | The directives that are a switch: they need no value.
-directiveFlags = ["cjk", "doublespacing", "draft", "endnotes", "landscape", "letter",
+directiveFlags = ["cjk", "doublespacing", "draft", "embedimages", "endnotes", "landscape", "letter",
                   "newpagesections", "nofilesectionnames"] ++ documentClasses
 
 -- | The directives that need a value.

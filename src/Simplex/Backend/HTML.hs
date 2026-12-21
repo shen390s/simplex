@@ -5,12 +5,12 @@
 -- document has math.  Things that only make sense for TeX (the @preamble,
 -- lengths, @latex blocks, page styles) are left out.
 module Simplex.Backend.HTML (
-        htmlBackend, htmlText, safeUrl, htmlPageFile
+        htmlBackend, htmlText, safeUrl, safeImage, htmlPageFile
     ) where
 
 import Simplex.Parser hiding (Math, Verb)
 import qualified Simplex.Parser as P
-import Simplex.Config (specialCommands, knownCommands, knownLengths)
+import Simplex.Config (specialCommands, knownCommands, knownLengths, defaultOpening)
 import Simplex.ConfigData
 import Simplex.Commands (Cmd (..))
 import Simplex.Backend
@@ -20,7 +20,7 @@ import Simplex.Util (when')
 
 import Data.Char (isAlphaNum, isAscii, isDigit, isSpace)
 import Data.List (isPrefixOf, isSuffixOf, isInfixOf, intercalate, stripPrefix)
-import Data.Maybe (fromMaybe)
+import Data.Maybe (fromMaybe, isJust)
 
 -- | Writes documents as HTML5.
 htmlBackend :: Backend
@@ -75,13 +75,20 @@ htmlHead cfg blocks props = concat
     , if usesMath blocks then mathSupport props else ""
     , "</head>\n<body>\n"
     , htmlNav cfg
-    , if oPage cfg == 0 then header else ""
-    , if oPage cfg == 0 then abstract else ""
-    , "<main>\n"
+    , if oPage cfg == 0 && not letter then header else ""
+    , if oPage cfg == 0 && not letter then abstract else ""
+    , if letter then "<main class=\"letter\">\n" ++ (if oPage cfg == 0 then letterHead cfg props else "")
+                else "<main>\n"
     ]
     where
         lang = lookup "language" props >>= languageCode
-        header = case (lookup "title" props, lookup "authors" props, lookup "date" props) of
+        letter = oLetter cfg
+        -- as LaTeX does, a document with a title has a date: today's, if none is given
+        dateValue = case lookup "date" props of
+            Just d -> Just d
+            Nothing | isJust (lookup "title" props), not (null (oToday cfg)) -> Just (oToday cfg)
+            _ -> Nothing
+        header = case (lookup "title" props, lookup "authors" props, dateValue) of
             (Nothing, Nothing, Nothing) -> ""
             (t, a, d) -> "<header>\n"
                 ++ maybe "" (\x -> "<h1 class=\"title\">" ++ inlineLines x ++ "</h1>\n") t
@@ -90,7 +97,6 @@ htmlHead cfg blocks props = concat
                 ++ "</header>\n"
         abstract = maybe "" (\x -> "<section class=\"abstract\">\n<p>" ++ htmlText (parseInline x) ++ "</p>\n</section>\n")
                          (lookup "abstract" props)
-        inlineLines = intercalate "<br>\n" . map (htmlText . parseInline) . lines
 
 -- | What the page needs to show math: KaTeX from a local directory
 -- (@katex), MathJax from a given address (@mathjax) or from the CDN.  The
@@ -119,6 +125,7 @@ mathjax url = "<script id=\"MathJax-script\" async src=\"" ++ url ++ "\"></scrip
 htmlFoot :: Config -> [Note] -> String
 htmlFoot opt notes = when' (oFigure opt) "</figure>\n"
     ++ when' (oColumns opt > 0) "</div>\n"
+    ++ letterFoot opt
     ++ htmlNotes notes
     ++ "</main>\n" ++ htmlNav opt ++ "</body>\n</html>\n"
 
@@ -177,6 +184,39 @@ htmlNav cfg
         prev = if p > 0 then link (p - 1) "&laquo; Previous" else none
         top  = if p > 0 then link 0 "Top" else none
         next = if p < oPages cfg - 1 then link (p + 1) "Next &raquo;" else none
+
+-- | The top of a letter: the sender, the date, the recipient, the subject
+-- and the opening.
+letterHead :: Config -> [(String, String)] -> String
+letterHead cfg props = concat
+    [ block "sender" (fmap (\n -> "<strong>" ++ inlineLines n ++ "</strong>") (lookup "signature" props)
+                      `joined` fmap inlineLines (lookup "address" props))
+    , maybe "" (\d -> "<p class=\"date\">" ++ inlineLines d ++ "</p>\n") date
+    , maybe "" (\r -> "<div class=\"recipient\">" ++ inlineLines r ++ "</div>\n") (lookup "recipient" props)
+    , maybe "" (\x -> "<p class=\"subject\">" ++ inlineLines x ++ "</p>\n") (lookup "subject" props)
+    , "<p class=\"opening\">" ++ inlineLines (fromMaybe defaultOpening (lookup "opening" props)) ++ "</p>\n"
+    ]
+    where
+        date = case lookup "date" props of
+            Just d -> Just d
+            Nothing | not (null (oToday cfg)) -> Just (oToday cfg)
+            _ -> Nothing
+        block cls content
+            | null content = ""
+            | otherwise    = "<div class=\"" ++ cls ++ "\">" ++ content ++ "</div>\n"
+        joined a b = intercalate "<br>\n" (maybe [] (: []) a ++ maybe [] (: []) b)
+
+-- | The end of a letter: the closing and the signature.
+letterFoot :: Config -> String
+letterFoot opt
+    | oLetter opt && oPage opt == oPages opt - 1 =
+        "<p class=\"closing\">" ++ inlineLines (oLetterClosing opt) ++ "</p>\n"
+        ++ (if null (oLetterSignature opt) then "" else "<p class=\"signature\">" ++ inlineLines (oLetterSignature opt) ++ "</p>\n")
+    | otherwise = ""
+
+-- | A text of several lines, with the markup of each line.
+inlineLines :: String -> String
+inlineLines = intercalate "<br>\n" . map (htmlText . parseInline) . lines
 
 -- | The end notes: a numbered list, each note with a link back to its mark.
 htmlNotes :: [Note] -> String
@@ -345,7 +385,7 @@ htmlTable _ (PTable topCaption bottomCaption rows) = "<table" ++ cls ++ ">\n" ++
 htmlCommand :: Config -> String -> [String] -> (Config, String)
 htmlCommand opt c args = case c of
     "image" -> case args of
-        (x : _) -> (opt, "<img src=\"" ++ escape (safeUrl x) ++ "\" alt=\"\"" ++ imgStyle ++ ">\n")
+        (x : _) -> (opt, "<img src=\"" ++ escape (safeImage x) ++ "\" alt=\"\"" ++ imgStyle ++ ">\n")
         []      -> (opt, "")
     "figure" -> (opt { oFigure = True, oFigureNo = oFigureNo opt + 1 },
                  when' (oFigure opt) "</figure>\n" ++ "<figure>\n")
@@ -490,6 +530,20 @@ escape = concatMap f
         f '\'' = "&#39;"
         f c    = [c]
 
+-- | The address of an image: like a link, and also a @data:@ address of an
+-- image (as made by @embedimages), as long as it is nothing but Base64.
+safeImage :: String -> String
+safeImage u = case stripPrefix "data:image/" u of
+    Just r | Just rest <- stripPrefix' r, not (null rest), all isBase64 rest -> u
+           | otherwise -> "#"
+    Nothing -> safeUrl u
+    where
+        stripPrefix' r = case break (== ';') r of
+            (kind, ';' : 'b' : 'a' : 's' : 'e' : '6' : '4' : ',' : rest)
+                | kind `elem` ["png", "jpeg", "gif", "webp", "svg+xml"] -> Just rest
+            _ -> Nothing
+        isBase64 c = isAlphaNum c && isAscii c || c `elem` "+/="
+
 -- | A url that is safe to put into a link: relative, or with a harmless
 -- scheme.  Anything else (@javascript:@, @data:@) becomes @#@.
 safeUrl :: String -> String
@@ -516,6 +570,12 @@ defaultStyle = unlines
     , "tr.b1 > * { border-bottom: 1px solid; } tr.b2 > * { border-bottom: 3px double; }"
     , "table.top1 { border-top: 1px solid; } table.top2 { border-top: 3px double; }"
     , ".sc { font-variant: small-caps; }"
+    , "main.letter { max-width: 40em; }"
+    , ".letter .sender { text-align: right; margin-bottom: 2em; }"
+    , ".letter .date { text-align: right; }"
+    , ".letter .recipient { margin: 2em 0; }"
+    , ".letter .subject { font-weight: bold; }"
+    , ".letter .closing { margin-top: 2em; margin-bottom: 3em; }"
     , ".num { margin-right: 0.4em; }"
     , "nav.pages { display: flex; justify-content: space-between; margin: 1em 0; }"
     , "sup.fnref { font-size: 0.75em; } sup.fnref a, a.back { text-decoration: none; }"

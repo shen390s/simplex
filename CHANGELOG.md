@@ -60,7 +60,10 @@
   images, figures, links, a table of contents and section numbers, footnotes
   as end notes, references that show the number of their section or figure,
   and math through MathJax (or a local copy with `@katex` and `@mathjax`).
-  `@filedepth` splits it into several linked files.
+  `@filedepth` splits it into several linked files. A `@letter` is laid out
+  as a letter, a document with a title gets the date of the build as LaTeX
+  gives it, a missing image file is reported, and `@embedimages` puts the
+  images into the page.
 
 * Warnings for inline markers that are not closed (`*`, `**`, `_`, `//`, `$`,
   `\#`, `\^`, `\[`, `\{`): the rest of the text is affected, as before, but
