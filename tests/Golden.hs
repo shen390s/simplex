@@ -388,6 +388,32 @@ unitTests =
                     == ["macro `n' takes 0 arguments, but is given 1"]
                 && length (msgs "#define r\n    &r\n\n&r\n") == 1
                 && length (msgs "#define a b\n    .   x\n\n#define\n\n#define a.b\n    .   x\n") == 3)
+    , ("inline macros are replaced inside the text of blocks",
+            let viaMacros s = toTeX defaultConfig (parse (map snd (expandMacros (lexLocated "f" s))))
+                tm = "#define tm inline\n    Simplex(TM)\n\n"
+            in  viaMacros (tm ++ ".   Use \\&tm and \\&tm{}, \\&tm.\n")
+                    == translate ".   Use Simplex(TM) and Simplex(TM), Simplex(TM).\n"
+                && viaMacros (tm ++ "=   About \\&tm\n") == translate "=   About Simplex(TM)\n"
+                && viaMacros (tm ++ "*   \\&tm\n*   two\n") == translate "*   Simplex(TM)\n*   two\n"
+                && viaMacros "#define b inline\n    **%1**-%2\n\n.   \\&b{x|y} z \\&b{a \\| b|c}\n"
+                    == translate ".   **x**-y z **a | b**-c\n"
+                -- the arguments can use macros, and macros use macros
+                && viaMacros "#define i inline\n    <%1>\n\n.   \\&i{a \\&i{b} c}\n"
+                    == translate ".   <a <b> c>\n"
+                && viaMacros (tm ++ "#define two\n    .   \\&tm and \\&tm\n\n&two\n")
+                    == translate ".   Simplex(TM) and Simplex(TM)\n"
+                -- code, and the text of a macro of blocks, are not touched
+                && viaMacros (tm ++ ".   \\#\\&tm# and \\!\\&tm!\n") == translate ".   \\#\\&tm# and \\!\\&tm!\n"
+                && viaMacros (tm ++ ".code\n    \\&tm\n") == translate ".code\n    \\&tm\n"
+                && viaMacros ".   AT \\& T \\&\n" == translate ".   AT \\& T \\&\n")
+    , ("inline macro mistakes are errors at the place of use",
+            let msgs s = [ m | (TControl ".error", TBlock m) <- zip ts (drop 1 ts) ]
+                    where ts = map snd (expandMacros (lexLocated "f" s))
+                b = "#define b inline\n    %1%2\n\n"
+            in  msgs ".   a \\&zz b\n" == ["unknown inline macro `zz'"]
+                && msgs (b ++ ".   \\&b{x}\n") == ["macro `b' takes 2 arguments, but is given 1"]
+                && msgs (b ++ ".   \\&b{x|y\n") == ["the arguments of macro `b' are not closed (missing })"]
+                && length (msgs "#define r inline\n    \\&r\n\n.   \\&r\n") == 1)
     , ("every template is sound, translates and builds without warnings",
             not (null templates)
             && length (nub templateNames) == length templateNames

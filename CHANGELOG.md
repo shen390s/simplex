@@ -64,6 +64,10 @@
   on whole blocks (not inside a line of text), and can use each other up to
   16 deep. A wrong number of arguments or an unknown name is a warning at
   the line of the use.
+* Inline macros: `#define name inline` with one line of text, used inside
+  any line of text as `\&name{arg1|arg2}`. A line of text that contains
+  `\&` followed by a letter now needs a defined macro (it is a warning
+  otherwise); `\&` followed by anything else is as before.
 * `--watch` reacts to changes reported by the operating system (inotify on
   Linux, through the C library, with no new package): a saved file is built
   after 200 ms without further changes, instead of up to the polling

@@ -157,9 +157,9 @@ Keep the leniency described above; each step is checked against the golden tests
       overwrite).
 - [x] User-defined commands as templates in the document (substitution of
       numbered parameters). No scripting language. Done: `#define` and
-      `&name args` (manual, "Macros"), text substitution on whole blocks.
-      Not done: use inside a line of text, text that differs per backend, a
-      body with empty lines, a user-level config file that maps names to
+      `&name args` (manual, "Macros"), `#define name inline` and
+      `\&name{args}` inside lines of text.
+      Not done: text that differs per backend, a body with empty lines, a user-level config file that maps names to
       external commands (a document must not run commands on its own).
 - [ ] Citations and a bibliography (`.bib`, a bibtex/biber build step). The
       syntax must not clash with `\[` (hyperlink) and `\@...@` (inline
