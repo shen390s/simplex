@@ -169,8 +169,8 @@ Keep the leniency described above; each step is checked against the golden tests
       document cannot name a program. They can make images, or text
       (`out=simplex`, `out=verbatim`). Macros are replaced in the text
       that a command makes. The files of
-      `commands.d` are read too. Not done: user commands in the text that a
-      command makes.
+      `commands.d` are read too, and commands can make the blocks of other
+      commands (no loops, 8 levels).
 - [ ] Citations and a bibliography (`.bib`, a bibtex/biber build step). The
       syntax must not clash with `\[` (hyperlink) and `\@...@` (inline
       verbatim).

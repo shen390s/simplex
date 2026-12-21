@@ -220,37 +220,54 @@ processSpecials' _ spec [] = return (spec, [])
 -- | Runs the commands of the user that make text, on the tokens of the
 -- document (before it is parsed): a block @.name@ of such a command is
 -- replaced by what the program prints.  For @out=simplex@ that is read as
--- part of the document (a command of the user in it is not run), for @out=verbatim@ it is a verbatim block.  A
--- program that fails gives an error block.
+-- part of the document (and the commands in it run too), for @out=verbatim@
+-- it is a verbatim block.  A program that fails gives an error block.
 processTextCommands :: Opts -> [Located] -> IO [Located]
 processTextCommands = processTextCommandsWith id
 
+-- | How many commands can make the text for each other, one inside the
+-- other.
+maxTextDepth :: Int
+maxTextDepth = 8
+
 -- | Like 'processTextCommands'; the function is applied to the tokens that
--- an @out=simplex@ command makes (to replace the macros in them).
+-- an @out=simplex@ command makes (to replace the macros in them).  A command
+-- that gets a block it is already working on (the same command and text), or
+-- that is nested more than 'maxTextDepth' deep, gives an error block instead
+-- of going on for ever.
 processTextCommandsWith :: ([Located] -> [Located]) -> Opts -> [Located] -> IO [Located]
 processTextCommandsWith expand opts toks
     | null texts = return toks
-    | otherwise  = go toks
+    | otherwise  = go [] toks
     where
         texts = [ r | r <- renderersIn opts, isJust (rText r) ]
-        go ((p, TControl ('.' : name)) : xs)
+        -- the commands (and their texts) that the text being read comes from
+        go chain ((p, TControl ('.' : name)) : xs)
             | Just r <- lookup name [ (rBlock r, r) | r <- texts ] = do
                 let (chunks, rest) = span (isTextBlock . snd) xs
                     text = intercalate "\n\n" [ b | (_, TBlock b) <- chunks ]
-                (_, result) <- render opts newSpec r text
-                made <- case result of
-                    Left msg   -> return (errorTokens' p (failureText r msg))
-                    Right file -> do
-                        out <- try (readFile file >>= \s -> length s `seq` return s)
-                        return $ case out of
-                            Left e  -> errorTokens' p (rLabel r ++ " ." ++ rBlock r ++ " failed: "
-                                                       ++ show (e :: IOException))
-                            Right s | rText r == Just VerbatimOut -> [(p, TControl ".verbatim"), (p, TBlock s)]
-                                    | otherwise                  -> expand [ (p, t) | (_, t) <- lexLocated "" s ]
-                more <- go rest
+                made <- if (name, text) `elem` chain
+                    then return (errorTokens' p (rLabel r ++ " ." ++ name ++ " makes itself: the same block is its own text"))
+                    else if length chain >= maxTextDepth
+                    then return (errorTokens' p ("commands are nested more than " ++ show maxTextDepth ++ " deep: ." ++ name))
+                    else run chain p r (name, text)
+                more <- go chain rest
                 return (made ++ more)
-        go (x : xs) = fmap (x :) (go xs)
-        go [] = return []
+        go chain (x : xs) = fmap (x :) (go chain xs)
+        go _ [] = return []
+
+        run chain p r key@(_, text) = do
+            (_, result) <- render opts newSpec r text
+            case result of
+                Left msg   -> return (errorTokens' p (failureText r msg))
+                Right file -> do
+                    out <- try (readFile file >>= \s -> length s `seq` return s)
+                    case out of
+                        Left e  -> return (errorTokens' p (rLabel r ++ " ." ++ rBlock r ++ " failed: "
+                                                           ++ show (e :: IOException)))
+                        Right s | rText r == Just VerbatimOut -> return [(p, TControl ".verbatim"), (p, TBlock s)]
+                                | otherwise -> go (chain ++ [key]) (expand [ (p, t) | (_, t) <- lexLocated "" s ])
+
         isTextBlock (TBlock _) = True
         isTextBlock _          = False
         errorTokens' p msg = [(p, TControl ".error"), (p, TBlock msg)]

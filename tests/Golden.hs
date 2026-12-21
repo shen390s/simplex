@@ -1072,7 +1072,21 @@ processTests =
                     raw = lexLocated "f" "define who inline\n    World\n\ndefine bang\n    .   Bang!\n\n.up\n    x\n\n.   after\n"
                 m1 <- processTextCommandsWith (expandMacrosWith env (collectMacros env raw)) (opts SimplexOut withMacros) (expandMacros env raw)
                 m2 <- processTextCommands (opts SimplexOut withMacros) (expandMacros env raw)
-                return (blocks m1 == [BParagraph "hi World", BParagraph "Bang!", BParagraph "after"]
+                -- a command can make blocks for another one, and does not loop
+                outer <- scriptFile (dir </> "fake-outer") "#!/bin/sh\nprintf '.up\\n    nested\\n\\n.   tail\\n' > \"$2\"\n"
+                self <- scriptFile (dir </> "fake-self") "#!/bin/sh\nprintf '.loop\\n    x\\n' > \"$2\"\n"
+                grow <- scriptFile (dir </> "fake-grow") "#!/bin/sh\nprintf '.grow\\n    ' > \"$2\"\ntr -d '\\n' < \"$1\" >> \"$2\"\nprintf 'x\\n' >> \"$2\"\n"
+                let named n prog = (up SimplexOut prog) { ucName = n }
+                    several = defOpts { optCacheDir = dir </> "cache"
+                                      , optUserCommands = [up SimplexOut tool, named "outer" outer, named "loop" self, named "grow" grow] }
+                nest <- processTextCommands several (lexLocated "f" ".outer\n    x\n")
+                lp <- processTextCommands several (lexLocated "f" ".loop\n    x\n")
+                gr <- processTextCommands several (lexLocated "f" ".grow\n    a\n")
+                let errorsOf ts = [ m | BVerbatim "error" m <- blocks ts ]
+                return (blocks nest == [BParagraph "NESTED", BParagraph "tail"]
+                        && errorsOf lp == ["loop .loop makes itself: the same block is its own text"]
+                        && length (errorsOf gr) == 1 && "nested more than 8 deep" `isInfixOf` concat (errorsOf gr)
+                        && blocks m1 == [BParagraph "hi World", BParagraph "Bang!", BParagraph "after"]
                         && length (blocks m2) == 3 && blocks m2 /= blocks m1
                         && blocks t1 == [BParagraph "HELLO *X*", BParagraph "after"]
                         && map snd t1 == map snd t2 && n1 == 1 && n2 == 1

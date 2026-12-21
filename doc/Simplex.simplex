@@ -3158,8 +3158,11 @@ label sec:user-commands
     stood in the document in place of the block (the lines are Simplex as
     they would stand at the left margin, so a paragraph needs its \#.#). The
     macros of the document are replaced in it (all the macros that the
-    document defines, wherever the definition is), and a command of the user
-    in it is not run. With \#out=verbatim# the text is shown as it is, in a
+    document defines, wherever the definition is), and the blocks of
+    commands of the user in it are run too, so a command can make the
+    blocks of another one. A block that is its own text (the same command
+    with the same text again) and commands nested more than 8 deep give an
+    error block. With \#out=verbatim# the text is shown as it is, in a
     verbatim block. A program that fails gives an error block with its
     output. These commands run before the document is read, so a block of
     them that a macro makes works too, and \#\#name file# gives the program
