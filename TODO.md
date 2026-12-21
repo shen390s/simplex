@@ -159,8 +159,9 @@ Keep the leniency described above; each step is checked against the golden tests
       numbered parameters). No scripting language. Done: `define` and
       `name args` (manual, "Macros"), `define name inline` and
       `\name{args}` inside lines of text.
-      The tree-sitter grammar and the Emacs mode know definitions and uses
-      with arguments (uses without arguments look like commands and symbols).
+      The tree-sitter grammar knows definitions and uses with arguments (uses
+      without arguments look like commands and symbols); the Emacs mode also
+      highlights the uses of the names defined in the buffer.
       Not done: text that differs per backend, a body with empty lines, a
       user-level config file that maps names to external commands (a document
       must not run commands on its own).

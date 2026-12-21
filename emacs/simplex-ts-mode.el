@@ -147,6 +147,58 @@ that insert fresh indentation; it is not used to reformat existing lines."
 
 ;;; Font-lock ----------------------------------------------------------------
 
+;; Macros are defined by the document (`define name [inline]'), so the grammar
+;; cannot tell their uses from commands and symbols.  The mode reads the
+;; definitions of the buffer and highlights the uses of those names.
+
+(defvar-local simplex-ts-mode--macros-cache nil
+  "A cons of the modification tick and the macros found then.")
+
+(defun simplex-ts-mode--defined-macros ()
+  "Return the macros that the buffer defines, as (BLOCKS . INLINE).
+Both are alists of the name and the position where it is defined (the
+first definition); a name can be used from there on."
+  (let ((tick (buffer-chars-modified-tick)))
+    (unless (eq (car simplex-ts-mode--macros-cache) tick)
+      (let (blocks inline)
+        (dolist (def (treesit-query-capture
+                      (treesit-buffer-root-node 'simplex)
+                      '((macro_definition) @def) nil nil t))
+          (let* ((name (treesit-node-child-by-field-name def "name"))
+                 (kind (treesit-node-child-by-field-name def "kind"))
+                 (text (and name (treesit-node-text name t))))
+            (when text
+              (if kind
+                  (unless (assoc text inline)
+                    (push (cons text (treesit-node-end def)) inline))
+                (unless (assoc text blocks)
+                  (push (cons text (treesit-node-end def)) blocks))))))
+        (setq simplex-ts-mode--macros-cache
+              (cons tick (cons blocks inline)))))
+    (cdr simplex-ts-mode--macros-cache)))
+
+(defun simplex-ts-mode--fontify-use (node override start end names text)
+  "Highlight NODE when its TEXT is one of the macros NAMES, defined before it."
+  (let ((defined (cdr (assoc text names))))
+    (when (and defined (<= defined (treesit-node-start node)))
+      (treesit-fontify-with-override
+       (treesit-node-start node) (treesit-node-end node)
+       'font-lock-function-name-face override start end))))
+
+(defun simplex-ts-mode--fontify-block-macro (node override start end &rest _)
+  "Highlight NODE, the name of a command, when it is a macro of blocks."
+  (simplex-ts-mode--fontify-use
+   node override start end
+   (car (simplex-ts-mode--defined-macros)) (treesit-node-text node t)))
+
+(defun simplex-ts-mode--fontify-inline-macro (node override start end &rest _)
+  "Highlight NODE, a symbol (`\\name'), when it is an inline macro."
+  (let ((text (treesit-node-text node t)))
+    (when (string-prefix-p "\\" text)
+      (simplex-ts-mode--fontify-use
+       node override start end
+       (cdr (simplex-ts-mode--defined-macros)) (substring text 1)))))
+
 (defvar simplex-ts-mode--font-lock-settings
   (treesit-font-lock-rules
    :language 'simplex
@@ -201,6 +253,15 @@ that insert fresh indentation; it is not used to reformat existing lines."
      (macro_definition body: (block) @simplex-ts-verbatim-face)
      (macro_use (symbol) @font-lock-function-name-face)
      (macro_text) @font-lock-variable-name-face)
+
+   ;; The uses of the macros that the buffer defines (before the use, as the
+   ;; translator reads the document): a macro of blocks is used like a command,
+   ;; an inline macro like a symbol.  They overwrite the command and symbol faces.
+   :language 'simplex
+   :feature 'macro
+   :override t
+   '((command name: (_) @simplex-ts-mode--fontify-block-macro)
+     (symbol) @simplex-ts-mode--fontify-inline-macro)
 
    :language 'simplex
    :feature 'markup

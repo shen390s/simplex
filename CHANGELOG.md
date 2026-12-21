@@ -61,9 +61,12 @@
 * The tree-sitter grammar and `simplex-ts-mode` know macros: `define name
   [inline]` and its text (`macro_definition`), and `\name{args}`
   (`macro_use`). They are highlighted, the macros of the buffer are in the
-  imenu index, and a definition is not reflowed. Uses of macros of blocks and
-  of inline macros without arguments cannot be told from commands and
-  symbols, since the names are defined by the document.
+  imenu index, and a definition is not reflowed. The grammar cannot tell
+  uses of macros of blocks and of inline macros without arguments from
+  commands and symbols, since the names are defined by the document; the
+  Emacs mode reads the definitions of the buffer and highlights the uses that
+  come after them (text already shown is highlighted again when it is
+  redisplayed, not at once when a definition is typed).
 * Macros: the command `define name` with the text of the macro on the
   indented lines after it, used like a command: `name arg1 | arg2`. The
   name of a command of simplex cannot be a macro. `%1` to `%9` in the text are

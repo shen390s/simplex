@@ -92,7 +92,8 @@
   (insert "define note\n    .   *Note:* %1 (%2)\n\n"
           "define tm inline\n    Simplex(TM)\n\n"
           "note Do not panic. | page 3\n\n"
-          ".   We use \\tm{} and \\b{x|y} and \\alpha here.\n")
+          ".   We use \\tm{} and \\b{x|y} and \\alpha here.\n\n"
+          ".   A bare \\tm end.\n")
   (simplex-ts-mode)
   (font-lock-ensure)
   (check "macro document has no ERROR nodes" (not (tree-has-error-p)))
@@ -107,6 +108,27 @@
                 (has-face 'font-lock-function-name-face "\\b")))
   (check "a symbol is still a symbol"
          (has-face 'font-lock-constant-face "\\alpha"))
+  (check "a use of a macro of blocks is highlighted"
+         (progn (goto-char (point-min)) (search-forward "\n\nnote")
+                (has-face 'font-lock-function-name-face "note Do")))
+  (check "a use of an inline macro without arguments is highlighted"
+         (has-face 'font-lock-function-name-face "\\tm end"))
+  (check "a name that is not defined stays a command or a symbol"
+         (let ((inhibit-read-only t))
+           (goto-char (point-max))
+           (insert "\nnewpage\n\n.   \\beta and \\tmx\n")
+           (font-lock-ensure)
+           (and (has-face 'font-lock-builtin-face "newpage")
+                (has-face 'font-lock-constant-face "\\beta")
+                (has-face 'font-lock-constant-face "\\tmx"))))
+  (check "a use before the definition is not highlighted"
+         (let ((inhibit-read-only t))
+           (goto-char (point-max))
+           (insert "\nlater x\n\n.   \\late\n\ndefine later\n    .   x\n\n"
+                   "define late inline\n    y\n")
+           (font-lock-ensure)
+           (and (not (has-face 'font-lock-function-name-face "later x"))
+                (not (has-face 'font-lock-function-name-face "\\late\n")))))
   (check "imenu lists the macros"
          (let ((index (funcall imenu-create-index-function)))
            (and (assoc "Macro" index)
