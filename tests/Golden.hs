@@ -393,6 +393,22 @@ unitTests =
                     == ["macro `n' takes 0 arguments, but is given 1"]
                 && length (msgs "define r\n    r\n\nr\n") == 1
                 && length (msgs "define a b\n    .   x\n\ndefine\n\ndefine a.b\n    .   x\n") == 3)
+    , ("the text of a macro can have empty lines when enddefine ends it",
+            let via s = toTeX defaultConfig (parse (map snd (expandMacros (MacroEnv isReserved "latex") (lexLocated "f" s))))
+                msgs s = [ m | (TControl ".error", TBlock m) <- zip ts (drop 1 ts) ]
+                    where ts = map snd (expandMacros (MacroEnv isReserved "latex") (lexLocated "f" s))
+            in  via "define two\n    .   one\n\n    .   two\n\nenddefine\n\ntwo\n"
+                    == translate ".   one\n\n.   two\n"
+                && via "define n inline\n    one\n\n    two\n\nenddefine\n\n.   \\n!\n"
+                    == translate ".   one two!\n"
+                -- the macro can have more than two parts, and a use inside a part
+                && via "define i inline\n    <%1>\n\nenddefine\n\ndefine p\n    .   a\n\n    .   \\i{b}\n\n    .   c\n\nenddefine\n\np\n"
+                    == translate ".   a\n\n.   <b>\n\n.   c\n"
+                -- without enddefine the text is the one block after the command
+                && via "define a\n    .   x\n\n    para\n\na\n" == translate "    para\n\n.   x\n"
+                && via "define e\n\nenddefine\n\ne\n" == via ""
+                && msgs "enddefine\n" == ["enddefine without a define before it"]
+                && null (msgs "define a\n    .   x\n\nenddefine\n"))
     , ("a macro can have text for one backend",
             let via b s = toTeX defaultConfig (parse (map snd (expandMacros (MacroEnv isReserved b) (lexLocated "f" s))))
                 msgs b s = [ m | (TControl ".error", TBlock m) <- zip ts (drop 1 ts) ]

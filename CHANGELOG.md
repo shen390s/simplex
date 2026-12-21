@@ -58,6 +58,9 @@
 
 ### Added
 
+* The text of a macro can have empty lines: the definition is then ended by
+  the new command `enddefine`. Without it the text is still the one block
+  after `define`, so existing documents are not changed.
 * A macro can have a text for one backend: `define name latex` or `define
   name html` (also with `inline`, in either order). The text for the backend
   of the build is used (`latex` for pdf, png, tex and lwarp output, `html`

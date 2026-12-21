@@ -623,10 +623,19 @@ expandWith env depth defs ((p, TCommand "define" ws) : xs) =
         Left msg    -> errorTokens p msg ++ expandWith env depth defs rest
         Right m     -> expandWith env depth (m : filter ((/= fst m) . fst) defs) rest
     where
-        -- the text of the macro starts on the line after the command
-        (body, rest) = case xs of
-            (Pos f l, TBlock b) : r | Pos f (l - 1) == p -> (b, r)
-            _                                            -> ("", xs)
+        -- Blocks of indented text that are followed by @enddefine@ are the
+        -- text of the macro (with the empty lines between them).  Without
+        -- it the text is the one block that starts on the line after the
+        -- command.
+        (chunks, afterChunks) = span (isBlock . snd) xs
+        (body, rest) = case afterChunks of
+            (_, TCommand "enddefine" _) : r
+                -> (intercalate "\n\n" [ c | (_, TBlock c) <- chunks ], r)
+            _ -> case xs of
+                (Pos f l, TBlock b) : r | Pos f (l - 1) == p -> (b, r)
+                _                                            -> ("", xs)
+expandWith env depth defs ((p, TCommand "enddefine" _) : xs) =
+    errorTokens p "enddefine without a define before it" ++ expandWith env depth defs xs
 expandWith env depth defs ((p, TCommand name args) : xs)
     | isMacro defs False name
     = callMacro env depth defs p name (splitArgs (unwords args))

@@ -391,7 +391,7 @@ specialCommands
 -- name).
 isCommand :: String -> Bool
 isCommand c = c `elem` knownCommands
-    || c `elem` ["ignore", "image", "define"]
+    || c `elem` ["ignore", "image", "define", "enddefine"]
     || isJust (lookup c knownLengths)
     || isJust (lookup c specialCommands)
 

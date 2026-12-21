@@ -86,7 +86,11 @@ reference for what a document means.
   defined by the document, and a grammar cannot know them: a use of a macro of
   blocks is a `command`, and an inline macro without arguments is a `symbol`.
   Only a symbol with braces (`\name{...}`) is a `macro_use`, so `\alpha{}` is
-  one too. The arguments are not split at `|`. `simplex-ts-mode` reads the
+  one too. The arguments are not split at `|`. A definition whose text has
+  empty lines (it ends with `enddefine`) is the first block as a
+  `macro_definition`, and the rest as paragraphs, then an `enddefine`
+  `command`: whether more blocks belong to a definition depends on a later
+  line, which this grammar does not look at. `simplex-ts-mode` reads the
   definitions of the buffer and highlights the uses of those names.
 * **A lone CR (old Mac line endings) is not supported.** Tree-sitter only
   starts a new row at LF, so the scanner cannot see the start of a line.

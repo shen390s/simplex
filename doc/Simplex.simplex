@@ -1606,6 +1606,23 @@ label sec:macros
     define logo
         .   Simplex
 
+    The text of a macro can have empty lines. Then the definition ends with
+    the command \#enddefine# at the left margin, and all the indented blocks
+    before it are the text (an empty line stays between them; for an inline
+    macro the blocks are joined by a space):
+
+.!  define two
+        .   The first paragraph.
+
+        .   The second paragraph.
+
+    enddefine
+
+    Without \#enddefine# the text is only the block that follows \#define#
+    directly, and the next blocks are the text of the document. Every line
+    of the text must be indented, or the text ends there. An \#enddefine# with
+    no \#define# before it is an error.
+
     Macros are replaced after the files are included, so a macro that is
     defined in an included file can be used in the file that includes it, but
     a macro is available only after its definition. Defining a name again
@@ -1949,6 +1966,10 @@ newpage
 ::  define:
     Defines a macro: the name, and the text on the lines after it.
     \break Usage: *define <name>* (see \<sec:macros>)
+
+::  enddefine:
+    Ends the definition of a macro whose text has empty lines (see
+    \<sec:macros>).
 
 ::  ignore:
     Ignores the document upto the next \#endignore#.

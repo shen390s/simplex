@@ -264,7 +264,10 @@ first definition); a name can be used from there on."
    :feature 'macro
    :override t
    '((command name: (_) @simplex-ts-mode--fontify-block-macro)
-     (symbol) @simplex-ts-mode--fontify-inline-macro)
+     (symbol) @simplex-ts-mode--fontify-inline-macro
+     ;; the end of a definition that has empty lines in its text
+     ((command name: (_) @font-lock-keyword-face)
+      (:match "\\`enddefine\\'" @font-lock-keyword-face)))
 
    :language 'simplex
    :feature 'markup

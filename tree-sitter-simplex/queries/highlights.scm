@@ -51,6 +51,8 @@
 ; is an ordinary `command` and a use without arguments looks like a symbol:
 ; the grammar does not know the names that a document defines.
 "define" @keyword.directive
+((command name: (_) @keyword.directive)
+ (#eq? @keyword.directive "enddefine"))
 (macro_name) @function.macro
 (macro_kind) @keyword
 (macro_definition body: (block) @markup.raw.block)
