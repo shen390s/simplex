@@ -93,6 +93,7 @@ Executable simplex
                         Simplex.Parser,
                         Simplex.Specials,
                         Simplex.Templates,
+                        Simplex.UserCommands,
                         Simplex.Watch,
                         Simplex.Table,
                         Simplex.ToTeX,
@@ -129,6 +130,7 @@ Test-Suite golden
                         Simplex.Parser,
                         Simplex.Specials,
                         Simplex.Templates,
+                        Simplex.UserCommands,
                         Simplex.Watch,
                         Simplex.Table,
                         Simplex.ToTeX,
@@ -162,6 +164,7 @@ Test-Suite fuzz
                         Simplex.Parser,
                         Simplex.Specials,
                         Simplex.Templates,
+                        Simplex.UserCommands,
                         Simplex.Table,
                         Simplex.ToTeX,
                         Simplex.Util

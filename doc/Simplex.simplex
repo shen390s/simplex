@@ -3123,6 +3123,36 @@ newpage
 .#  .mermaid
         graph TD; A-->B; A-->C;
 
+===  Commands of the user
+label sec:user-commands
+
+    Other programs can render blocks too. The user lists them in a file,
+    \#~/.config/simplex/commands# (or the file of \#--commands#), with one
+    command on each line:
+
+.!  # name  options  program and arguments
+    tikz    out=png  /home/me/bin/tikz2png {in} {out}
+    shot    out=jpg src=html cache=no  shot --in {in} --out {out}
+
+    The name is the name of the block, here \#.tikz# and \#.shot#. It
+    has lowercase letters, digits and \#-#, and it cannot be the name of a
+    block of simplex. \#{in}# stands for the file that holds the text of the
+    block and \#{out}# for the file that the program makes; both have to be
+    given. The options (before the program) are \#out=# (the format of the
+    image: png, jpg, jpeg or pdf; png if not given), \#src=# (the extension
+    of the file with the text, \#txt# if not given) and \#cache=no# (render
+    again every time: the default \#yes# keeps the image in the cache like
+    the diagrams above, until the command or the text changes). Arguments
+    with spaces are put in single or double quotes. Lines with a problem are
+    shown when simplex starts and left out. \#--no-user-commands# ignores
+    the file.
+
+    The commands are in a file of the user, and not in the document, so a
+    document can only use what its reader has chosen to allow. The program
+    is started directly (no shell), with the arguments of the file, and the
+    text of the block reaches it only as the content of a file. A block of
+    the document cannot choose a program or an argument.
+
 ==  HTML output
 
     Pass \#--type=html# (or \#-t html#) to build an HTML version of the
@@ -3258,6 +3288,12 @@ newpage
                                     image of them is cached.
                 --cache-dir=        Where rendered diagrams are kept
                                     (default .simplex-cache).
+                --commands=FILE     The file with the commands of the
+                                    user (default
+                                    ~/.config/simplex/commands): names
+                                    of blocks that external programs
+                                    render to images.
+                --no-user-commands  Do not read the commands of the user.
                 --init=TEMPLATE     Create a document from a template
                                     (minimal article report letter); an
                                     optional file name follows.

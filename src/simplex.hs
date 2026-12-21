@@ -13,6 +13,7 @@ import Simplex.ToTeX
 import Simplex.Backend (renderPages)
 import Simplex.Embed (embedImages)
 import Simplex.Templates (initFile)
+import Simplex.UserCommands (UserCommand (..), loadUserCommands)
 import Simplex.Watch (Watcher, awaitChange, openWatcher)
 import Simplex.Backend.HTML (htmlBackend, htmlPageFile)
 import Simplex.Util
@@ -64,13 +65,27 @@ main = do
     parseArgs >>= either run usage
     where
         run (opts, files) = do
-            ok <- simplex opts files
+            opts' <- withUserCommands opts
+            ok <- simplex opts' files
             unless ok (exitWith (ExitFailure 1))
         usage errs = do
             hPutStr stderr (concat errs)
             hPutStrLn stderr "Try --help for more information."
             exitWith (ExitFailure 2)
 
+
+-- | Reads the commands of the user (see "Simplex.UserCommands"), unless they
+-- are switched off or nothing is built.  Problems in the file are shown, and
+-- the lines that are right are used.
+withUserCommands :: Opts -> IO Opts
+withUserCommands opts
+    | optCommandsFile opts == Just ""
+      || optHelp opts || optVersion opts || isJust (optInit opts) || isJust (optListSymbols opts)
+    = return opts
+    | otherwise = do
+        (problems, cmds) <- loadUserCommands (`elem` verbatimNames) (optCommandsFile opts)
+        mapM_ (hPutStrLn stderr . ("simplex: commands of the user: " ++)) problems
+        return opts { optUserCommands = cmds }
 
 -- | @simplex --init template [file]@ (see 'initFile').
 initDocument :: Opts -> String -> [FilePath] -> IO Bool
@@ -212,7 +227,7 @@ build opts file = do
         -- positions of the parsed document still line up
         where' i extra = maybe file (showPos . down extra) (lookup i (zip [0 :: Int ..] positions))
         down extra (Pos f l) = Pos f (l + extra)
-        ws  = [ where' i extra ++ ": warning: " ++ m | (i, extra, m) <- warningsAt doc ]
+        ws  = [ where' i extra ++ ": warning: " ++ m | (i, extra, m) <- warningsAtKnowing (map ucName (optUserCommands opts)) doc ]
               ++ [ showPos p ++ ": warning: " ++ m | (p, m) <- directiveProblems (directivesOf tok) ]
               ++ [ where' i 0 ++ ": warning: " ++ m | (i, m) <- imageWarnings ]
         cjk = isJust (lookup "cjk" (docProps doc))

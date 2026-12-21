@@ -12,6 +12,7 @@ import System.Environment (getArgs)
 import Data.Maybe
 
 import Simplex.Templates (templateFor, templateNames)
+import Simplex.UserCommands (UserCommand)
 import Simplex.Util (readNat)
 
 -- | The kinds of output simplex can produce.
@@ -48,6 +49,7 @@ data Flag = Help | Verbose | Print | NoClean
           | Convert String | Force | Version
           | ListSymbols String | ThreeTimes | Strict
           | NoCache | CacheDir String | Init String
+          | CommandsFile String | NoUserCommands
     deriving (Show, Eq)
 
 data Opts = Opts {
@@ -65,6 +67,8 @@ data Opts = Opts {
     optNoCache  :: Bool,
     optCacheDir :: FilePath,
     optInit     :: Maybe String,
+    optCommandsFile :: Maybe FilePath,
+    optUserCommands :: [UserCommand],
     optListSymbols :: Maybe String,
     optWatch    :: Maybe Int,
     optDensity  :: Int,
@@ -96,6 +100,8 @@ defOpts = Opts {
     optNoCache  = False,
     optCacheDir = ".simplex-cache",
     optInit     = Nothing,
+    optCommandsFile = Nothing,
+    optUserCommands = [],
     optListSymbols = Nothing,
     optWatch    = Nothing,
     optDensity  = 150,
@@ -136,6 +142,8 @@ cmdOpts = [
         Option ""  ["strict"]   (NoArg Strict)        "Treat warnings as errors: a document with warnings is not built.",
         Option ""  ["no-cache"] (NoArg NoCache)      "Render diagrams again, even when an image of them is cached.",
         Option ""  ["cache-dir"] (ReqArg CacheDir "") "Where rendered diagrams are kept (default .simplex-cache).",
+        Option ""  ["commands"] (ReqArg CommandsFile "FILE") "The file with the commands of the user (default ~/.config/simplex/commands): names of blocks that external programs render to images.",
+        Option ""  ["no-user-commands"] (NoArg NoUserCommands) "Do not read the commands of the user.",
         Option ""  ["init"]     (ReqArg Init "TEMPLATE") ("Create a document from a template (" ++ unwords templateNames ++ "); an optional file name follows."),
         Option "s" ["symbols"]  (OptArg (ListSymbols . fromMaybe "\\%s\n") "") "Show a list of symboles known to simplex.",
 
@@ -186,6 +194,8 @@ parseFlags argv =
                 NoCache    -> opts { optNoCache  = True }
                 CacheDir d -> opts { optCacheDir = d }
                 Init t     -> opts { optInit     = Just t }
+                CommandsFile f -> opts { optCommandsFile = Just f }
+                NoUserCommands -> opts { optCommandsFile = Just "" }
                 Watch d    -> opts { optWatch    = readNat d }
                 ListSymbols f -> opts { optListSymbols = Just f }
                 Density d  -> opts { optDensity  = fromMaybe (optDensity opts) (readNat d) }

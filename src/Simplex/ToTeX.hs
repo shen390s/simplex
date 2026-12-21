@@ -1,6 +1,6 @@
 {-# LANGUAGE Haskell2010 #-}
 
-module Simplex.ToTeX (toTeX, docProps, warnings, warningsAt, directiveProblems, listingBlocks, verbatimNames) where
+module Simplex.ToTeX (toTeX, docProps, warnings, warningsAt, warningsAtKnowing, directiveProblems, listingBlocks, verbatimNames) where
 
 import Simplex.Parser
 import Simplex.Config
@@ -31,7 +31,12 @@ warnings doc = [ (i, m) | (i, _, m) <- warningsAt doc ]
 -- block the problem is (when that is known: for a problem in a text of one
 -- piece, like a paragraph or a heading).
 warningsAt :: Document -> [(Int, Int, String)]
-warningsAt (Document blocks _) = [ (i, l, m) | (i, b) <- zip [0 ..] blocks, (l, m) <- f b ]
+warningsAt = warningsAtKnowing []
+
+-- | Like 'warningsAt', for a document that may use more names of blocks
+-- (those of the commands of the user).
+warningsAtKnowing :: [String] -> Document -> [(Int, Int, String)]
+warningsAtKnowing known (Document blocks _) = [ (i, l, m) | (i, b) <- zip [0 ..] blocks, (l, m) <- f b ]
                                  ++ [ (i, 0, m) | (i, m) <- groups ]
     where
         plain = map ((,) 0)
@@ -45,9 +50,9 @@ warningsAt (Document blocks _) = [ (i, l, m) | (i, b) <- zip [0 ..] blocks, (l, 
         f (BVerbatim "error" msg) = plain [takeWhile (/= '\n') msg]
         f (BVerbatim "table" l) = tableProblems (mkAsciiTable l)
         f (BVerbatim name _)
-            | name `notElem` verbatimNames
+            | name `notElem` (verbatimNames ++ known)
             = plain ["unknown block `." ++ name ++ "' is shown as plain verbatim text"
-                     ++ didYouMean name]
+                     ++ suggest "." (verbatimNames ++ known) name]
         f (BCommand c args) = plain (commandProblems c args)
         f (BTable t) = tableProblems t
         f blk = [ (0, "empty heading") | s <- headingText blk, all isSpace s ] ++ blockProblems blk
@@ -174,10 +179,6 @@ verbatimNames :: [String]
 verbatimNames = map fst listingBlocks
     ++ ["verbatim", "!", "ascii", "math", "equation", "$", "table", "error", "latex", "comment", "%"]
     ++ map rBlock renderers
-
--- | "; did you mean `.python'?" for a name that is close to a known one.
-didYouMean :: String -> String
-didYouMean = suggest "." verbatimNames
 
 -- | "; did you mean `.python'?" for a name that is close to one of the names.
 suggest :: String -> [String] -> String -> String

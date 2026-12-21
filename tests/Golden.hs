@@ -18,7 +18,7 @@ import Data.Maybe (isJust, isNothing)
 import System.Directory (createDirectoryIfMissing, doesFileExist, getCurrentDirectory, getDirectoryContents,
                          getModificationTime, getPermissions, getTemporaryDirectory, removeDirectoryRecursive,
                          setCurrentDirectory, setModificationTime, setOwnerExecutable, setPermissions)
-import System.Environment (lookupEnv)
+import System.Environment (lookupEnv, setEnv, unsetEnv)
 import System.Exit (exitFailure)
 import System.FilePath (replaceExtension, takeExtension, (</>))
 import System.IO
@@ -28,6 +28,7 @@ import System.Timeout (timeout)
 import Simplex.Build
 import Simplex.CmdLineOpts (OutType (..), Opts (..), defOpts, outExt, parseFlags, parseOutType)
 import Simplex.Config (isReserved, knownSymbols, knownCommands, knownLengths, specialCommands, specialSymbols)
+import Simplex.UserCommands (UserCommand (..), loadUserCommands, parseUserCommands)
 import Simplex.ConfigData (Config (..), defaultConfig)
 import Simplex.EscapeTeX (escapeTeX, plainTeX, renderInline)
 import Simplex.Backend (Backend (..), renderDocument, renderPages)
@@ -409,6 +410,28 @@ unitTests =
                 && via "define e\n\nenddefine\n\ne\n" == via ""
                 && msgs "enddefine\n" == ["enddefine without a define before it"]
                 && null (msgs "define a\n    .   x\n\nenddefine\n"))
+    , ("the file of the commands of the user is read line by line",
+            let parse = parseUserCommands (`elem` ["digraph", "code"])
+                (e1, c1) = parse "# a comment\n\nshot out=jpg src=html cache=no /usr/bin/shot --in '{in}' \"--out={out}\"\ntikz tikz2png {in} {out}\n"
+                (e2, c2) = parse "digraph a {in} {out}\nBad a {in} {out}\nx {in} {out}\ny prog {in}\nz prog {out}\nw out=gif prog {in} {out}\n\
+                                 \v prog {in} {out}\nv prog {in} {out}\nu 'prog {in} {out}\nt\nq {in} {out}\n"
+            in  null e1
+                && map ucName c1 == ["shot", "tikz"]
+                && ucArgv (head c1) == ["/usr/bin/shot", "--in", "{in}", "--out={out}"]
+                && (ucOutExt (head c1), ucSrcExt (head c1), ucCache (head c1)) == (".jpg", ".html", False)
+                && (ucOutExt (c1 !! 1), ucSrcExt (c1 !! 1), ucCache (c1 !! 1)) == (".png", ".txt", True)
+                -- every line that is wrong is told, and the others are used
+                && map ucName c2 == ["v"]
+                && map (takeWhile (/= ':')) e2 == ["1", "2", "3", "4", "5", "6", "8", "9", "10", "11"]
+                && "is the name of a block of simplex" `isInfixOf` (e2 !! 0)
+                && "cannot be the name of a command" `isInfixOf` (e2 !! 1)
+                && "the program itself cannot be {in} or {out}" `isInfixOf` (e2 !! 2)
+                && "no argument has {out}" `isInfixOf` (e2 !! 3)
+                && "no argument has {in}" `isInfixOf` (e2 !! 4)
+                && "expected one of png jpg jpeg pdf" `isInfixOf` (e2 !! 5)
+                && "`v' is defined twice" `isInfixOf` (e2 !! 6)
+                && "a quote is not closed" `isInfixOf` (e2 !! 7)
+                && "`t' has no program" `isInfixOf` (e2 !! 8))
     , ("a macro can have text for one backend",
             let via b s = toTeX defaultConfig (parse (map snd (expandMacros (MacroEnv isReserved b) (lexLocated "f" s))))
                 msgs b s = [ m | (TControl ".error", TBlock m) <- zip ts (drop 1 ts) ]
@@ -990,7 +1013,56 @@ includeResult files = withTempDir $ \dir -> do
 
 processTests :: [(String, IO Bool)]
 processTests =
-    [ ("watching wakes up when a file is written, and not before",
+    [ ("a command of the user renders its block, and is cached",
+            withTempDir $ \dir -> do
+                let counter = dir </> "runs"
+                tool <- scriptFile (dir </> "fake-tool")
+                    ("#!/bin/sh\necho run >> '" ++ counter ++ "'\ncat \"$1\" > \"$2\"\n")
+                failing <- scriptFile (dir </> "fake-fail") "#!/bin/sh\necho broken\nexit 1\n"
+                writeFile counter ""
+                let cmd = UserCommand "mytool" ".txt" ".png" True [tool, "{in}", "{out}"]
+                    opts = defOpts { optCacheDir = dir </> "cache", optUserCommands = [cmd] }
+                    doc t = Document [BVerbatim "mytool" t, BVerbatim "python" "x"] []
+                    runs = do { ls <- fmap lines (readFile counter); evaluate (length ls) }
+                    image (_, Document (BCommand "image" [f] : _) _) = Just f
+                    image _ = Nothing
+                r1 <- processSpecials opts newSpec (doc "hello")
+                n1 <- runs
+                r2 <- processSpecials opts newSpec (doc "hello")
+                n2 <- runs
+                -- another command line makes the image again
+                r3 <- processSpecials opts { optUserCommands = [cmd { ucArgv = [tool, "{in}", "{out}", "--x"] }] } newSpec (doc "hello")
+                n3 <- runs
+                -- a program that fails shows its output in the document
+                (_, Document fb _) <- processSpecials opts { optUserCommands = [cmd { ucArgv = [failing, "{in}", "{out}"] }] } newSpec (doc "other")
+                -- without the command the block stays as it is
+                (_, Document nb _) <- processSpecials opts { optUserCommands = [] } newSpec (doc "hello")
+                content <- maybe (return "") readFile (image r1)
+                return (fmap (const ()) (image r1) == Just ()
+                        && image r1 == image r2 && n1 == 1 && n2 == 1
+                        && image r3 /= image r1 && n3 == 2
+                        && content == "hello\n"
+                        && take 1 fb == [BVerbatim "error" "mytool .mytool failed: broken"]
+                        && take 1 nb == [BVerbatim "mytool" "hello"]))
+    , ("the commands of the user are read from the given or the default file",
+            withTempDir $ \dir -> do
+                let file = dir </> "commands"
+                writeFile file "tool1 prog {in} {out}\nbad line\n"
+                old <- lookupEnv "XDG_CONFIG_HOME"
+                (do (e1, c1) <- loadUserCommands (const False) (Just file)
+                    (e2, c2) <- loadUserCommands (const False) (Just (dir </> "missing"))
+                    -- the default file is in the configuration folder, and need not be there
+                    setEnv "XDG_CONFIG_HOME" dir
+                    (e3, c3) <- loadUserCommands (const False) Nothing
+                    createDirectoryIfMissing True (dir </> "simplex")
+                    writeFile (dir </> "simplex" </> "commands") "tool2 prog {in} {out}\n"
+                    (e4, c4) <- loadUserCommands (const False) Nothing
+                    return (map ucName c1 == ["tool1"] && length e1 == 1 && (file ++ ":2:") `isPrefixOf` head e1
+                            && null c2 && length e2 == 1
+                            && null e3 && null c3
+                            && null e4 && map ucName c4 == ["tool2"]))
+                  `finally` maybe (unsetEnv "XDG_CONFIG_HOME") (setEnv "XDG_CONFIG_HOME") old)
+    , ("watching wakes up when a file is written, and not before",
             withTempDir $ \dir -> do
                 w <- openWatcher dir
                 if not (hasEvents w) then return True else do

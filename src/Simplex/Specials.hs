@@ -10,12 +10,13 @@
 module Simplex.Specials (
         processSpecials,
         newSpec, Spec(..),
-        Renderer(..), Plan(..), renderers, rendererFor, plan, stemFor,
+        Renderer(..), Plan(..), renderers, rendererFor, rendererIn, renderersIn, userRenderer, plan, stemFor,
         pruneCache, cacheMaxAgeDays
     ) where
 
 import Simplex.CmdLineOpts
 import Simplex.Parser
+import Simplex.UserCommands (UserCommand (..))
 import Simplex.Util
 
 import Control.Exception (IOException, try)
@@ -51,6 +52,10 @@ data Renderer = Renderer {
     ,   rCacheable :: Bool
         -- ^ whether the image depends on the text of the block alone.  A
         -- gnuplot script can read data files, which the text does not tell.
+    ,   rKey     :: String
+        -- ^ what else the image depends on (for a command of the user: the
+        -- command), so that the image is made again when that changes.  Empty
+        -- for the tools of simplex.
     ,   rSource  :: String -> String -> String
         -- ^ @rSource base text@ is the content of the source file
     ,   rCommand :: Opts -> FilePath -> FilePath -> (String, [String])
@@ -72,6 +77,7 @@ graphviz block engine kind = Renderer {
     ,   rSrcExt  = ".dot"
     ,   rOutExt  = ".jpeg"
     ,   rCacheable = True
+    ,   rKey     = ""
     ,   rSource  = \_ c -> if null kind then c else kind ++ " G {\n" ++ c ++ "\n}\n"
     ,   rCommand = \o src out ->
             (optGraphviz o, ["-Tjpeg", "-K" ++ engine, src, "-o" ++ out])
@@ -90,6 +96,7 @@ renderers = [
         ,   rSrcExt  = ".gp"
         ,   rOutExt  = ".jpeg"
         ,   rCacheable = False
+        ,   rKey     = ""
         ,   rSource  = \base c ->
                 "set terminal jpeg\n" ++ "set output \"" ++ base ++ ".jpeg\"\n" ++ c ++ "\n"
         ,   rCommand = \o src _ -> (optGnuplot o, [src])
@@ -101,6 +108,7 @@ renderers = [
         ,   rSrcExt  = ".mmd"
         ,   rOutExt  = ".png"
         ,   rCacheable = True
+        ,   rKey     = ""
         ,   rSource  = \_ c -> c ++ "\n"
         ,   rCommand = \o src out -> (optMermaid o, ["-i", src, "-o", out])
         }
@@ -111,6 +119,7 @@ renderers = [
         ,   rSrcExt  = ".ditaa"
         ,   rOutExt  = ".png"
         ,   rCacheable = True
+        ,   rKey     = ""
         ,   rSource  = \_ c -> c ++ "\n"
         ,   rCommand = \o src out -> (optJava o, ["-jar", optDitaa o, src, out])
         }
@@ -121,6 +130,7 @@ renderers = [
         ,   rSrcExt  = ".plantuml"
         ,   rOutExt  = ".png"
         ,   rCacheable = True
+        ,   rKey     = ""
         ,   rSource  = \_ c -> "@startuml\n" ++ c ++ "\n@enduml\n"
         ,   rCommand = \o src _ -> (optJava o, ["-jar", optPlantUML o, src])
         }
@@ -128,6 +138,36 @@ renderers = [
 
 rendererFor :: String -> Maybe Renderer
 rendererFor name = lookup name [ (rBlock r, r) | r <- renderers ]
+
+-- | The renderers that are in use: those of simplex and the commands of the
+-- user (see "Simplex.UserCommands").
+renderersIn :: Opts -> [Renderer]
+renderersIn opts = renderers ++ map userRenderer (optUserCommands opts)
+
+rendererIn :: Opts -> String -> Maybe Renderer
+rendererIn opts name = lookup name [ (rBlock r, r) | r <- renderersIn opts ]
+
+-- | A command of the user as a renderer.  The program is run with the
+-- arguments of the command, @{in}@ and @{out}@ replaced by the file names.
+userRenderer :: UserCommand -> Renderer
+userRenderer c = Renderer {
+        rBlock   = ucName c
+    ,   rLabel   = ucName c
+    ,   rSrcExt  = ucSrcExt c
+    ,   rOutExt  = ucOutExt c
+    ,   rCacheable = ucCache c
+    ,   rKey     = unwords (ucArgv c) ++ "\0" ++ ucOutExt c
+    ,   rSource  = \_ t -> t ++ "\n"
+    ,   rCommand = \_ src out -> case ucArgv c of
+            (program : args) -> (program, map (fill src out) args)
+            []               -> ("", [])
+    }
+    where
+        fill src out = replace "{in}" src . replace "{out}" out
+        replace from to s = case s of
+            [] -> []
+            _ | from `isPrefixOf` s -> to ++ replace from to (drop (length from) s)
+            (x : xs) -> x : replace from to xs
 
 -- | Plan the rendering of @text@ using @base@ as the file name stem.
 plan :: Opts -> Renderer -> String -> String -> Plan
@@ -150,12 +190,12 @@ processSpecials o s (Document b m) = do
     where
         isDiagram (BVerbatim name _) = isJustRenderer name
         isDiagram _                  = False
-        isJustRenderer name = name `elem` map rBlock renderers
+        isJustRenderer name = name `elem` map rBlock (renderersIn o)
 
 processSpecials' :: Opts -> Spec -> [Block] -> IO (Spec, [Block])
 
 processSpecials' opts spec (BVerbatim name text : xs)
-    | Just r <- rendererFor name = do
+    | Just r <- rendererIn opts name = do
         (spec', result) <- render opts spec r text
         (spec'', rest)  <- processSpecials' opts spec' xs
         return (spec'', either (failure r) (\img -> BCommand "image" [img]) result : rest)
@@ -254,8 +294,9 @@ pruneCache dir = do
 -- image.  The @1@ is the version of how the images are made: it changes when
 -- the way a tool is called does, so that old images are not used.
 stemFor :: Renderer -> String -> String
-stemFor r text = "simplex-" ++ rBlock r ++ "-" ++ pad (showHex (fnv1a ("1\0" ++ rBlock r ++ "\0" ++ text)) "")
+stemFor r text = "simplex-" ++ rBlock r ++ "-" ++ pad (showHex (fnv1a ("1\0" ++ rBlock r ++ "\0" ++ key ++ text)) "")
     where pad s = replicate (16 - length s) '0' ++ s
+          key = if null (rKey r) then "" else rKey r ++ "\0"
 
 -- | 64 bit FNV-1a hash of the characters of a string.
 fnv1a :: String -> Word64

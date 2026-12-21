@@ -58,6 +58,13 @@
 
 ### Added
 
+* Commands of the user: a file of the user (`~/.config/simplex/commands`, or
+  `--commands=FILE`, not read with `--no-user-commands`) maps the name of a
+  block to an external program that renders its text to an image
+  (`name [out=png] [src=txt] [cache=yes] program args with {in} {out}`). They
+  work like the diagram blocks: cached, copied next to the page for HTML,
+  shown as an error block when the program fails. The programs are started
+  without a shell, and only the user's file can name one, never a document.
 * The text of a macro can have empty lines: the definition is then ended by
   the new command `enddefine`. Without it the text is still the one block
   after `define`, so existing documents are not changed.
