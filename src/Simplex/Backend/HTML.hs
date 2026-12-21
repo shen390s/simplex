@@ -70,7 +70,7 @@ htmlHead cfg blocks props = concat
     , "<meta charset=\"utf-8\">\n"
     , "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
     , maybe "" (\t -> "<title>" ++ stripTags (htmlText (parseInline (unwords (lines t)))) ++ "</title>\n") (lookup "title" props)
-    , "<style>\n", defaultStyle, "</style>\n"
+    , "<style>\n", defaultStyle, maybe "" styleRules (lookup "htmlstyle" props), "</style>\n"
     , maybe "" (\c -> "<link rel=\"stylesheet\" href=\"" ++ escape (safeUrl c) ++ "\">\n") (lookup "css" props)
     , if usesMath blocks then mathSupport props else ""
     , "</head>\n<body>\n"
@@ -97,6 +97,13 @@ htmlHead cfg blocks props = concat
                 ++ "</header>\n"
         abstract = maybe "" (\x -> "<section class=\"abstract\">\n<p>" ++ htmlText (parseInline x) ++ "</p>\n</section>\n")
                          (lookup "abstract" props)
+
+-- | The rules of @htmlstyle for the page, after the default ones.  Text with
+-- a @<@ in it could close the element and is not used.
+styleRules :: String -> String
+styleRules css
+    | '<' `elem` css = ""
+    | otherwise      = unlines (lines css)
 
 -- | What the page needs to show math: KaTeX from a local directory
 -- (@katex), MathJax from a given address (@mathjax) or from the CDN.  The

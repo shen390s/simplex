@@ -58,6 +58,10 @@
 
 ### Added
 
+* `@htmlstyle`: CSS rules that are added to the style of an HTML page, after
+  the default ones. The styles `compact`, `manuscript` and `sans` use it, so
+  they change the HTML output as well as the PDF. As with `@preamble`, the
+  rules of a style come before those of the document.
 * `simplex --list-styles` shows the styles that `@template` can load: those
   of simplex and those in `~/.config/simplex/styles` (with the first comment
   of the file as the description).

@@ -178,8 +178,8 @@ Keep the leniency described above; each step is checked against the golden tests
       raw `@preamble` is rarely needed. Done: `Simplex.Styles` with the styles
       `compact`, `manuscript` and `sans`, user styles in
       `~/.config/simplex/styles/NAME.style` or any file; the document wins,
-      preambles are put together. Not done: styles for the HTML output
-      (a stylesheet). `simplex --list-styles` lists the styles.
+      preambles are put together. HTML: `@htmlstyle` gives CSS rules (the
+      styles use it). `simplex --list-styles` lists the styles.
 
 ## 5. Strategic (decide first)
 

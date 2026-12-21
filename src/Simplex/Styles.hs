@@ -41,16 +41,26 @@ styles = [
         Style "compact" "10 pt text and narrow margins" $ unlines [
             "@fontsize 10pt"
         ,   "@margins 2cm 2cm 2cm 2cm"
+        ,   "@htmlstyle"
+        ,   "    body { max-width: 56em; font-size: 0.9em; line-height: 1.35; }"
+        ,   "    @page { margin: 2cm; }"
+        ,   "    @media print { body { font-size: 10pt; } }"
         ]
     ,   Style "manuscript" "12 pt text, double spacing and wide margins" $ unlines [
             "@fontsize 12pt"
         ,   "@margins 2.5cm 2.5cm 2.5cm 2.5cm"
         ,   "@doublespacing"
+        ,   "@htmlstyle"
+        ,   "    body { max-width: 40em; font-size: 1.1em; line-height: 2; }"
+        ,   "    @page { margin: 2.5cm; }"
+        ,   "    @media print { body { font-size: 12pt; line-height: 2; } }"
         ]
     ,   Style "sans" "a sans serif font for the whole document" $ unlines [
             "@preamble"
         ,   "    \\usepackage[scaled=.92]{helvet}"
         ,   "    \\renewcommand{\\familydefault}{\\sfdefault}"
+        ,   "@htmlstyle"
+        ,   "    body, ul.advise { font-family: sans-serif; }"
         ]
     ]
 
@@ -100,8 +110,8 @@ applyStyles toks = case uses of
     ((firstPos, _) : _) -> do
         loaded <- mapM (\(p, name) -> loadStyle 0 [] p name) uses
         let styleToks = concat loaded
-        return (defaults (documentDirectives rest) (withoutPreambles styleToks)
-                ++ mergePreamble firstPos (nub (preambles styleToks)) rest)
+        let merged = foldl (\r n -> mergeDirective firstPos n (nub (collect n styleToks)) r) rest joined
+        return (defaults (documentDirectives rest) (without joined styleToks) ++ merged)
     where
         (uses, rest) = takeUses toks
         takeUses ((p, TControl "@template") : (_, TBlock b) : xs) =
@@ -176,29 +186,36 @@ defaults given = go
         go (x : y : xs) = x : y : go xs
         go xs = xs
 
--- | The preambles of the style tokens, and the tokens without them.
-preambles :: [Located] -> [String]
-preambles ((_, TControl "@preamble") : (_, TBlock b) : xs) = b : preambles xs
-preambles (_ : xs) = preambles xs
-preambles [] = []
+-- | The directives whose values of a style and of the document are put
+-- together (the style first), and not replaced: the TeX preamble and the CSS
+-- rules of a page.
+joined :: [String]
+joined = ["preamble", "htmlstyle"]
 
-withoutPreambles :: [Located] -> [Located]
-withoutPreambles ((_, TControl "@preamble") : (_, TBlock _) : xs) = withoutPreambles xs
-withoutPreambles (x : xs) = x : withoutPreambles xs
-withoutPreambles [] = []
+-- | The values of the directive with that name in the style tokens.
+collect :: String -> [Located] -> [String]
+collect n ((_, TControl ('@' : m)) : (_, TBlock b) : xs) | m == n = b : collect n xs
+collect n (_ : xs) = collect n xs
+collect _ [] = []
 
--- | Puts the preambles of the styles in front of the one of the document
--- (the last one, which is the one that counts), or makes it the preamble of
--- the document when it has none.
-mergePreamble :: Pos -> [String] -> [Located] -> [Located]
-mergePreamble _ [] toks = toks
-mergePreamble p pre toks = case lastPreamble of
+-- | The tokens without the directives with these names.
+without :: [String] -> [Located] -> [Located]
+without ns ((_, TControl ('@' : m)) : (_, TBlock _) : xs) | m `elem` ns = without ns xs
+without ns (x : xs) = x : without ns xs
+without _ [] = []
+
+-- | Puts the values of the styles for a directive in front of the value in
+-- the document (the last one, which is the one that counts), or makes them
+-- the value when the document has none.
+mergeDirective :: Pos -> String -> [String] -> [Located] -> [Located]
+mergeDirective _ _ [] toks = toks
+mergeDirective p name pre toks = case lastOne of
     Just i  -> [ if j == i + 1 then (q, TBlock (styleText' ++ "\n" ++ b)) else t
                | (j, t@(q, tk)) <- zip [0 :: Int ..] toks, let b = blockText tk ]
-    Nothing -> (p, TControl "@preamble") : (p, TBlock styleText') : toks
+    Nothing -> (p, TControl ('@' : name)) : (p, TBlock styleText') : toks
     where
         styleText' = intercalate "\n" pre
-        lastPreamble = case [ i | (i, (_, TControl "@preamble")) <- zip [0 :: Int ..] toks ] of
+        lastOne = case [ i | (i, (_, TControl ('@' : m))) <- zip [0 :: Int ..] toks, m == name ] of
             [] -> Nothing
             is -> Just (last is)
         blockText (TBlock b) = b

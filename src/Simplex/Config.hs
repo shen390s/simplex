@@ -43,7 +43,7 @@ directiveFlags = ["cjk", "doublespacing", "draft", "embedimages", "endnotes", "l
 -- | The directives that need a value.
 directiveValues
  = ["abstract", "address", "authors", "cfoot", "chead", "closing", "css", "date",
-    "filedepth", "fontsize", "katex", "language", "lfoot", "lhead", "margin-bottom",
+    "filedepth", "fontsize", "htmlstyle", "katex", "language", "lfoot", "lhead", "margin-bottom",
     "margin-left", "margin-right", "margin-top", "margins", "mathjax", "opening",
     "pagestyle", "preamble", "recipient", "rfoot", "rhead", "sidetocdepth",
     "signature", "subject", "template", "title", "tocdepth"]

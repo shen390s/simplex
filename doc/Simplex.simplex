@@ -1591,11 +1591,19 @@ label sec:styles
 
     The directives of a style are defaults. What the document gives itself
     wins (a style cannot change a directive that the document has), and of
-    two styles the last one wins. The exception is \#@preamble#: the
-    preamble of the style comes first and the one of the document follows.
+    two styles the last one wins. The exceptions are \#@preamble# and
+    \#@htmlstyle#: the one of the style comes first and the one of the
+    document follows.
     A style can load other styles with \#@template#, up to 4 deep. A style that
     cannot be found, or that holds something else than directives, is
     reported at the line of the \#@template#.
+
+    A style can change the look of the HTML page too, with \#@htmlstyle#
+    (CSS rules that come after the default ones). The styles of simplex do:
+    \#compact# makes the page wider and the text smaller, \#manuscript# has
+    larger text with double line spacing, and \#sans# uses a sans serif font.
+    As with \#@preamble#, the rules of the style come first and those of the
+    document follow.
 
 ==  Macros
 label sec:macros
@@ -1760,6 +1768,13 @@ newpage
 
 ::  @fontsize:
     The standard font size in this document. Defaults to 12pt.
+
+::  @htmlstyle:
+    Only for \#html# output: CSS rules that are added to the style of the
+    page, after the default ones (and before the stylesheet of \#@css#), so
+    they win over them. A value with a \#<# in it is not used. Styles (see
+    \<sec:styles>) use it to change the look of the page. If both a style and
+    the document give it, the rules of the style come first.
 
 ::  @katex:
     Only for \#html# output: the directory with a local copy of KaTeX
@@ -3235,6 +3250,7 @@ label sec:user-commands
 
 ::  @filedepth: How deep the document is split into separate HTML files.
 ::  @css: The name of a custom stylesheet for the generated HTML.
+::  @htmlstyle: CSS rules that are added to the style of the page.
 ::  @katex: A local copy of KaTeX, for math without a network.
 ::  @mathjax: The address of a local MathJax script.
 ::  @sidetocdepth: The depth of the side table of contents (lwarp only).

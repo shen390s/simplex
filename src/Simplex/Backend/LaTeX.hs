@@ -106,6 +106,7 @@ directiveRules = [
     ,   ("pagestyle",    \v -> not (null v) && all isAlpha v)
     ,   ("language",     \v -> not (null v) && all (\c -> isAlphaNum c || c `elem` ",=-_") v)
     ,   ("css",          \v -> not (null v) && not (any (`elem` "{}\\%#$&^~\n") v))
+    ,   ("htmlstyle",    \v -> '<' `notElem` v)
     ,   ("katex",        addressOk)
     ,   ("mathjax",      addressOk)
     ]

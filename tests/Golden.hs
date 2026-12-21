@@ -1076,7 +1076,20 @@ processTests =
                 e3 <- apply ("@template " ++ loopy ++ "\n")
                 e4 <- apply ("@template " ++ bad ++ "\n")
                 e5 <- apply ("@template " ++ dir </> "missing.style\n")
-                let none = lexLocated "f" "=   T\n"
+                -- the page: the rules of a style come after the default ones and before
+                -- those of the document; a value with a `<' is not used
+                h1 <- apply "@template compact\n\n=   T\n"
+                h2 <- apply "@htmlstyle\n    body { color: red; }\n\n@template compact\n\n=   T\n"
+                h3 <- apply "@htmlstyle\n    </style><b>x</b>\n\n=   T\n"
+                h4 <- apply "@template manuscript\n\n@template sans\n\n=   T\n"
+                let page ts = let (d, _) = parseLocated ts in renderDocument htmlBackend defaultConfig d
+                    at needle hay = length (takeWhile (not . isPrefixOf needle) (tails' hay))
+                    tails' [] = [[]]
+                    tails' s@(_ : r) = s : tails' r
+                    p1 = page h1
+                    p2 = page h2
+                    p4 = page h4
+                    none = lexLocated "f" "=   T\n"
                 n <- applyStyles none
                 return (and builtins
                         && lookup "fontsize" (props a) == Just "11pt" && lookup "pagestyle" (props a) == Just "plain"
@@ -1093,6 +1106,12 @@ processTests =
                         && any ("can only have directives" `isInfixOf`) (errors e4)
                         && lookup "fontsize" (props e4) == Just "10pt"
                         && any ("missing.style" `isInfixOf`) (errors e5)
+                        && "max-width: 56em" `isInfixOf` p1
+                        && at ".math { overflow-x: auto; }" p1 < at "max-width: 56em" p1
+                        && at "max-width: 56em" p2 < at "color: red" p2
+                        && not ("<b>x</b>" `isInfixOf` page h3)
+                        && any ("invalid value for @htmlstyle" `isInfixOf`) (warns' h3 ++ map snd (directiveProblems (directivesOf h3)))
+                        && "font-family: sans-serif" `isInfixOf` p4 && "line-height: 2" `isInfixOf` p4
                         && n == none))
     , ("the styles can be listed",
             withTempDir $ \dir -> do
@@ -1109,8 +1128,7 @@ processTests =
                             && "  none: a style is a file" `isInfixOf` none
                             && found == [("mine", "my own style"), ("plain", "")]
                             && any (\l -> "mine" `isInfixOf` l && "my own style" `isInfixOf` l) (lines some)
-                            && "  plain
-" `isInfixOf` some
+                            && "  plain\n" `isInfixOf` some
                             && "notes" `notElem` words some
                             && "  compact" `isInfixOf` some))
                   `finally` maybe (unsetEnv "XDG_CONFIG_HOME") (setEnv "XDG_CONFIG_HOME") old)
