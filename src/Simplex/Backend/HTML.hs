@@ -332,7 +332,7 @@ htmlVerbatim name l = case name of
       | otherwise -> pre ""
     where
         pre cls = "<pre><code" ++ cls ++ ">" ++ escape l ++ "</code></pre>\n"
-        display = "<div class=\"math\">\\[" ++ escape (safeTeX l) ++ "\\]</div>\n"
+        display = "<div class=\"math\">\\[" ++ escape (mathTeX l) ++ "\\]</div>\n"
         comment = "<!--" ++ concatMap (\c -> if c == '-' then "- " else [c]) (concat (map (\x -> ' ' : x) (lines l))) ++ " -->\n"
 
 ------------------------------------------------------------------------
@@ -373,7 +373,7 @@ htmlTable _ (PTable topCaption bottomCaption rows) = "<table" ++ cls ++ ">\n" ++
                 bl = if l then Just "border-left:1px solid;" else Nothing
                 br = if r then Just "border-right:1px solid;" else Nothing
                 content = case (text, typ) of
-                    (Raw c, P.Math) -> "\\(" ++ escape (safeTeX c) ++ "\\)"
+                    (Raw c, P.Math) -> "\\(" ++ escape (mathTeX c) ++ "\\)"
                     (Raw c, _)      -> "<code>" ++ escape c ++ "</code>"
                     (Marked is, _)  -> htmlText is
         colors = [ ("red", "#f8c8c8"), ("yellow", "#f8f0b0"), ("blue", "#c8d8f8")
@@ -428,13 +428,59 @@ cssLength s = not (null num) && any (`isSuffixOf'` unit) units && length unit <=
 ------------------------------------------------------------------------
 -- Text
 
+-- | Math for MathJax and KaTeX.  The symbols that Simplex knows are written
+-- for LaTeX as @\\ensuremath{\\alpha}@, which those libraries do not know and
+-- which does nothing inside math, so it is taken away.
+mathTeX :: String -> String
+mathTeX = unensure . safeTeX
+    where
+        unensure t = case stripPrefix "\\ensuremath{" t of
+            Just rest -> let (inner, after) = closing (1 :: Int) rest
+                             inner' = unensure inner
+                             after' = unensure after
+                             -- \int followed by x would read as \intx
+                             gap = case (reverse inner', after') of
+                                 (a : _, b : _) | isAlphaNum a && isAlphaNum b -> " "
+                                 _ -> ""
+                         in  inner' ++ gap ++ after'
+            Nothing -> case t of
+                ('\\' : c : r) -> '\\' : c : unensure r
+                (c : r)        -> c : unensure r
+                []             -> []
+        -- the text up to the brace that closes the group, and the rest
+        closing _ [] = ([], [])
+        closing d ('\\' : c : r) = let (a, b) = closing d r in ('\\' : c : a, b)
+        closing d (c : r)
+            | c == '{'  = let (a, b) = closing (d + 1) r in (c : a, b)
+            | c == '}'  = if d == 1 then ([], r) else let (a, b) = closing (d - 1) r in (c : a, b)
+            | otherwise = let (a, b) = closing d r in (c : a, b)
+
+-- | The ligatures TeX makes in text: dashes and quotes.
+typography :: String -> String
+typography ('-' : '-' : '-' : r) = '\8212' : typography r
+typography ('-' : '-' : r)       = '\8211' : typography r
+typography ('`' : '`' : r)       = '\8220' : typography r
+typography ('\'' : '\'' : r)     = '\8221' : typography r
+typography ('`' : r)             = '\8216' : typography r
+typography ('\'' : r)            = '\8217' : typography r
+typography (c : r)               = c : typography r
+typography []                    = []
+
 -- | An inline text as HTML.
 htmlText :: [Inline] -> String
-htmlText = concatMap node
+htmlText = go
     where
-        node (Text s)   = escape (map nl s)
+        -- the ligatures are made over a whole run of text
+        go (Text a : rest) = let (more, rest') = span isText rest
+                             in  node (Text (a ++ concat [ t | Text t <- more ])) ++ go rest'
+        go (n : rest)      = node n ++ go rest
+        go []              = ""
+        isText (Text _) = True
+        isText _        = False
+
+        node (Text s)   = escape (typography (map nl s))
         node (Tex s)    = texSymbol s
-        node (Math m _) = "\\(" ++ escape (safeTeX m) ++ "\\)"
+        node (Math m _) = "\\(" ++ escape (mathTeX m) ++ "\\)"
         node (Emph is _)      = "<em>" ++ htmlText is ++ "</em>"
         node (Bold is _)      = "<strong>" ++ htmlText is ++ "</strong>"
         node (SmallCaps is _) = "<span class=\"sc\">" ++ htmlText is ++ "</span>"

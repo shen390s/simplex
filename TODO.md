@@ -172,9 +172,13 @@ Keep the leniency described above; each step is checked against the golden tests
       `@letter` is laid out as a letter (sender, date, recipient, subject,
       opening, closing, signature). Images are checked (a missing file is
       reported) and `@embedimages` puts them into the page as `data:` addresses.
+      Looked at in headless Chromium (a letter, the top of the manual, a
+      showcase page with every kind of block, a split page): it found two
+      bugs, fixed (`\ensuremath` in math, which MathJax does not know, and the
+      TeX ligatures `--`, `---`, quotes). Not looked at: a narrow screen,
+      dark mode, printing, other browsers.
       Not done: MathML (needs a TeX-to-MathML converter), file names from the
-      section titles (as lwarp does) and `@sidetocdepth`, and checking the
-      output with a browser (only well-formedness and the links were checked). `--type=lwarp` keeps
+      section titles (as lwarp does) and `@sidetocdepth`. `--type=lwarp` keeps
       the old way until those gaps are closed; then `lwarp` (and `latexmk`)
       can go, together with `@sidetocdepth` and `@nofilesectionnames`.
 

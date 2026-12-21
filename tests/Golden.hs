@@ -630,6 +630,18 @@ unitTests =
     , ("html: a document of one page has no navigation",
             not ("<nav class=\"pages\">" `isInfixOf` html "=  A\n\n.  x\n")
             && length (renderPages latexBackend defaultConfig (parse (lex "@filedepth 1\n\n=  A\n\n=  B\n"))) == 1)
+    , ("html: math is written for MathJax, without ensuremath",
+            let d = html ".math\n    \\int_0^1 x\\,dx = \\alpha x + \\sum_i y_i\n"
+            in  "\\[\\int_0^1 x\\,dx = \\alpha x + \\sum_i y_i\\]" `isInfixOf` d
+                && not ("ensuremath" `isInfixOf` d))
+    , ("html: inline math and math cells also lose ensuremath",
+            "\\(\\alpha x\\)" `isInfixOf` html ".   $\\alpha x$\n"
+            && "\\(\\sum_i x_i\\)" `isInfixOf` html ">$  \\sum_i x_i\n"
+            && not ("ensuremath" `isInfixOf` html ".   $\\alpha\\beta \\Gamma$\n\n>$  \\infty\n"))
+    , ("html: text gets the dashes and quotes TeX makes",
+            "a \8211 b \8212 c \8220q\8221 it\8217s \8216x\8217" `isInfixOf` html ".   a -- b --- c ``q'' it's `x'\n"
+            && "<code>a--b</code>" `isInfixOf` html ".   \\#a--b#\n"
+            && "<pre><code>a--b &#39;q&#39;" `isInfixOf` html ".verbatim\n    a--b 'q'\n")
     , ("html: a document still open at the end is closed",
             html "figure\n\n.   a\n" `hasAll` [ "</figure>\n</main>" ])
     , ("html: LaTeX-only parts are left out",

@@ -63,7 +63,8 @@
   `@filedepth` splits it into several linked files. A `@letter` is laid out
   as a letter, a document with a title gets the date of the build as LaTeX
   gives it, a missing image file is reported, and `@embedimages` puts the
-  images into the page.
+  images into the page. Text gets the TeX ligatures (`--`, `---`, ``` `` ```,
+  `''`, apostrophes), and math is written for MathJax without `\ensuremath`.
 
 * Warnings for inline markers that are not closed (`*`, `**`, `_`, `//`, `$`,
   `\#`, `\^`, `\[`, `\{`): the rest of the text is affected, as before, but
