@@ -14,7 +14,7 @@ module Simplex.Backend (
 
 import Simplex.Parser
 import qualified Simplex.Parser as P
-import Simplex.Bib (BibEntry (..), findEntry)
+import Simplex.Bib (BibEntry (..), findEntry, validKey)
 import Simplex.Config (config)
 import Simplex.ConfigData
 import Simplex.Inline
@@ -351,7 +351,7 @@ blockCites b = [ (no, k) | s <- texts, n <- flatten (parseInline s), (no, ks) <-
 -- the first use: the order of the numbers of the references.  @\\nocite{*}@
 -- stands for all the entries of the bibliography.
 citedKeys :: [BibEntry] -> [Block] -> [String]
-citedKeys entries = nub . concatMap expand . concatMap blockCites
+citedKeys entries = filter validKey . nub . concatMap expand . concatMap blockCites
     where
         expand (True, "*") = map beKey entries
         expand (_, k)      = [k]

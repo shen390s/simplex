@@ -535,6 +535,10 @@ unitTests =
                 -- * is all the entries, after what was used before
                 && let p = page ".   x \\cite{b}\n\n.   \\nocite{*}\n\nbibliography\n"
                    in  pos "<li id=\"bib-b\">" p < pos "<li id=\"bib-a\">" p && pos "<li id=\"bib-a\">" p < pos "<li id=\"bib-c\">" p
+                -- a key that TeX could not take is not listed (as in the PDF)
+                && let odd = snd (parseBib "@book{a&b, title = {X}}\n@book{ok, title = {Y}}")
+                       q = renderDocument htmlBackend defaultConfig { oBib = odd } (parse (lex ".   \\nocite{*}\n\nbibliography\n"))
+                   in  "bib-ok" `isInfixOf` q && not ("a&amp;b" `isInfixOf` q) && not ("a&b" `isInfixOf` q)
                 -- the checks
                 && check ".   \\nocite{*}\n" == []
                 && check ".   \\nocite{a,zz}\n" == ["no entry `zz' in the bibliography"]
