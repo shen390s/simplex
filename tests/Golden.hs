@@ -168,11 +168,16 @@ unitTests =
             == Just ("/opt/dot", ["-Tjpeg", "-Kdot", "a.dot", "-oa.jpeg"]))
     , ("html output keeps the image",
             fmap planCleanup (planFor defOpts { optType = HTML } "mermaid" "abc" "x")
+            == Just ["abc.mmd"]
+            && fmap planCleanup (planFor defOpts { optType = Lwarp } "mermaid" "abc" "x")
             == Just ["abc.mmd"])
     , ("output types round-trip",
-            map (fmap outExt . parseOutType) ["tex", "pdf", "png", "jpg", "gif", "html"]
-            == map Just ["tex", "pdf", "png", "jpg", "gif", "html"]
+            map (fmap outExt . parseOutType) ["tex", "pdf", "png", "jpg", "gif", "html", "html5", "lwarp"]
+            == map Just ["tex", "pdf", "png", "jpg", "gif", "html", "html", "html"]
             && isNothing (parseOutType "docx"))
+    , ("html is the native backend, lwarp the old one",
+            parseOutType "html" == Just HTML && parseOutType "html5" == Just HTML
+            && parseOutType "lwarp" == Just Lwarp)
     , ("sibling tool replaces only the file name",
             siblingTool "xelatex" "/opt/pdflatex-2024/bin/pdflatex" == "/opt/pdflatex-2024/bin/xelatex"
             && siblingTool "xelatex" "pdflatex" == "xelatex"
@@ -186,11 +191,14 @@ unitTests =
     , ("cjk documents use xelatex",
             map stepCmd (latexSteps defOpts { optPdflatex = "/x/pdflatex" } True "doc")
             == ["/x/xelatex", "/x/xelatex"])
-    , ("html runs latexmk then lwarpmk",
-            latexSteps defOpts { optType = HTML } False "doc"
+    , ("html runs no TeX",
+            null (latexSteps defOpts { optType = HTML } False "doc")
+            && null (latexSteps defOpts { optType = HTML } True "doc"))
+    , ("lwarp runs latexmk then lwarpmk",
+            latexSteps defOpts { optType = Lwarp } False "doc"
             == [ Step "latexmk" ["-pdf", "-latex", "doc.tex"] True
                , Step "lwarpmk" ["html1"] True ]
-            && map stepArgs (take 1 (latexSteps defOpts { optType = HTML } True "doc"))
+            && map stepArgs (take 1 (latexSteps defOpts { optType = Lwarp } True "doc"))
             == [["-pdf", "-xelatex", "doc.tex"]])
     , ("tex output runs nothing", null (latexSteps defOpts { optType = TeX } False "doc"))
     , ("tex output is not cleaned away",
@@ -209,7 +217,7 @@ unitTests =
                                     "1pt minus 2pt", "1pt plus2pt minus 3pt", "1xx",
                                     "1pt\\foo", "1pt plus 2pt minus 3pt 4pt", "1pt\n"]))
     , ("html output loads lwarp, other output does not",
-            "{lwarp}" `isInfixOf` toTeX defaultConfig { oHtml = True } (parse (lex "= T\n\nx\n"))
+            "{lwarp}" `isInfixOf` toTeX defaultConfig { oLwarp = True } (parse (lex "= T\n\nx\n"))
             && not ("lwarp" `isInfixOf` translate "= T\n\nx\n"))
     -- R1: line endings
     , ("CR LF and CR line endings give the same output as LF",
@@ -422,12 +430,12 @@ unitTests =
                 "a\\_b*c** \\{x\\} 100\\% \\#1 \\&c \\$d \\textasciitilde{} \\textasciicircum{} \\textbackslash{} \\textless{} \\textgreater{} \\textbar{}")
     , ("html output loads xcolor once, with its options",
             "\\usepackage[usenames,dvipsnames,table]{xcolor}" `isInfixOf`
-                toTeX defaultConfig { oHtml = True } (parse (lex "= T\n\nx\n"))
-            && not ("{color}" `isInfixOf` toTeX defaultConfig { oHtml = True } (parse (lex "= T\n\nx\n")))
+                toTeX defaultConfig { oLwarp = True } (parse (lex "= T\n\nx\n"))
+            && not ("{color}" `isInfixOf` toTeX defaultConfig { oLwarp = True } (parse (lex "= T\n\nx\n")))
             && "{color}" `isInfixOf` translate "= T\n\nx\n")
-    , ("lwarp directives only apply to html",
+    , ("lwarp directives only apply to lwarp output",
             "\\setcounter{FileDepth}{2}" `isInfixOf`
-                toTeX defaultConfig { oHtml = True } (parse (lex "@filedepth 2\n\n= T\n\nx\n"))
+                toTeX defaultConfig { oLwarp = True } (parse (lex "@filedepth 2\n\n= T\n\nx\n"))
             && not ("FileDepth" `isInfixOf` translate "@filedepth 2\n\n= T\n\nx\n"))
     , ("lipsum is loaded only when used",
             "{lipsum}" `isInfixOf` translate "lipsum 1\n"

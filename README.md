@@ -19,21 +19,22 @@ What's new in v0.4.0
 
     Graphviz diagrams are now rendered as JPEG.
 
-  * Native HTML output (experimental): `--type=html5` writes one HTML5 file
-    without a TeX run. Math is shown with MathJax (loaded from a CDN, only
-    for documents with math), or offline with `@katex <dir>` (a local KaTeX)
-    or `@mathjax <script>`. Footnotes become numbered end notes, and `\<label>`
+  * HTML output. `--type=html` now writes HTML5 itself, without a TeX run
+    (the output made with `lwarp` and `latexmk` is still there as
+    `--type=lwarp`). Math is shown with MathJax (loaded from a CDN, only for
+    documents with math), or offline with `@katex <dir>` (a local KaTeX) or
+    `@mathjax <script>`. Footnotes become numbered end notes, and `\<label>`
     shows the section or figure number. `@filedepth <n>` splits the output
     into several files (`name.html`, `name-1.html`, ...) at the headings up
-    to that depth, with links between them. TeX-only parts (`@preamble`, lengths, `.latex`
-    blocks, page styles) are left out. Images are linked, not embedded.
-  * HTML output. Use `--type=html`; the document is built with
-    `lwarp` and `latexmk`. New directives control the HTML:
+    to that depth, with links between them. TeX-only parts (`@preamble`,
+    lengths, `.latex` blocks, page styles, letters) are left out. Images are
+    linked, not embedded. Directives for the HTML output:
 
         @filedepth            how deep the HTML is split into files
-        @sidetocdepth         depth of the side table of contents
-        @nofilesectionnames   do not use section names in file names
         @css                  custom stylesheet for the HTML output
+        @katex, @mathjax      a local copy of the math library
+        @sidetocdepth         lwarp only: depth of the side table of contents
+        @nofilesectionnames   lwarp only: no section names in file names
 
   * CJK / Chinese support. Add `@cjk` to your document and it is
     built with XeLaTeX using the `ctex` package. Fonts are now
@@ -80,7 +81,7 @@ For certain features you will also need `graphviz` and
 diagram and plotting blocks additionally require `gnuplot`
 (for `.gnuplot`), the mermaid CLI `mmdc` (for `.mermaid`),
 and a Java runtime plus `ditaa.jar` / `plantuml.jar`
-(for `.ditaa` and `.plantuml`). HTML output requires the
+(for `.ditaa` and `.plantuml`). `--type=lwarp` requires the
 `lwarp` package and `latexmk`.
 
 Building with Nix
@@ -154,7 +155,7 @@ you when you ask it for help (`--help` or `-h`):
       -p        --print             Print processed tex to stdout.
       -c        --crop              Crops the document so that no margins are left.
       -f        --force             Forces the creation of output files.
-      -t , -T   --type=             Specify type of output (pdf, png, tex, html, html5)
+      -t , -T   --type=             Specify type of output (pdf, png, tex, html, lwarp)
       -x        --pdflatex=         Path to `pdflatex' executable
       -k        --pdfcrop=          Path to `pdfcrop'
       -z        --graphviz=         Path to `dot' (graphviz)

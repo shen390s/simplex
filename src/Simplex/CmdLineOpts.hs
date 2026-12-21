@@ -14,11 +14,11 @@ import Data.Maybe
 import Simplex.Util (readNat)
 
 -- | The kinds of output simplex can produce.
-data OutType = TeX | PDF | PNG | JPG | GIF | HTML | HTML5
+data OutType = TeX | PDF | PNG | JPG | GIF | HTML | Lwarp
     deriving (Eq, Show)
 
 outTypes :: [(String, OutType)]
-outTypes = [("tex", TeX), ("pdf", PDF), ("png", PNG), ("jpg", JPG), ("gif", GIF), ("html", HTML), ("html5", HTML5)]
+outTypes = [("tex", TeX), ("pdf", PDF), ("png", PNG), ("jpg", JPG), ("gif", GIF), ("html", HTML), ("html5", HTML), ("lwarp", Lwarp)]
 
 parseOutType :: String -> Maybe OutType
 parseOutType = flip lookup outTypes
@@ -32,7 +32,7 @@ outExt t = case t of
     JPG -> "jpg"
     GIF -> "gif"
     HTML -> "html"
-    HTML5 -> "html"
+    Lwarp -> "html"
 
 isImageType :: OutType -> Bool
 isImageType t = t `elem` [PNG, JPG, GIF]
@@ -111,7 +111,7 @@ cmdOpts = [
         Option "p" ["print"]    (NoArg Print)         "Print processed tex to stdout.",
         Option "c" ["crop"]     (NoArg Crop)          "Crops the document so that no margins are left.",
         Option "f" ["force"]    (NoArg Force)         "Forces the creation of output files.",
-        Option "tT" ["type"]    (ReqArg Type      "") "Specify type of output (pdf, png, tex, html, html5)",
+        Option "tT" ["type"]    (ReqArg Type      "") "Specify type of output (pdf, png, tex, html, lwarp)",
         Option "x" ["pdflatex"] (ReqArg Pdflatex  "") "Path to `pdflatex' executable",
         Option "k" ["pdfcrop"]  (ReqArg Pdfcrop   "") "Path to `pdfcrop'",
         Option "z" ["graphviz"] (ReqArg Graphviz  "") "Path to `dot' (graphviz)",

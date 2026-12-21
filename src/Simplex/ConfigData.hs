@@ -15,7 +15,7 @@ data Config = Config {
     oPage :: Int,
     oPages :: Int,
     oStandalone :: Bool,
-    oHtml :: Bool,
+    oLwarp :: Bool,
     oLetter :: Bool,
     oLetterClosing :: String,
     
@@ -38,7 +38,7 @@ defaultConfig = Config {
     oPage = 0,
     oPages = 1,
     oStandalone = False,
-    oHtml = False,
+    oLwarp = False,
     oLetter = False,
     oLetterClosing = "",
     

@@ -1602,8 +1602,8 @@ newpage
     The closing text if this is a \#@letter#. Defaults to "Yours Faithfully".
 
 ::  @css:
-    Only for \#html# output: the name of a custom stylesheet
-    (\#\CSSFilename#) to be used by the generated HTML.
+    Only for \#html# and \#lwarp# output: the name of a custom stylesheet to
+    be used by the generated HTML (with \#lwarp# it sets \#\CSSFilename#).
 
 ::  @date:
     Sets the date of the document. If none is given, \#\today# is assumed.
@@ -1621,9 +1621,9 @@ newpage
     command to actually insert the endnotes (like \#tableofcontents#).
 
 ::  @filedepth:
-    Only for \#html# and \#html5# output: how deep the document is split into
-    separate HTML files. With \#html# this sets lwarp's \#FileDepth# counter.
-    With \#html5# a heading that is not deeper than this value starts a new
+    Only for \#html# and \#lwarp# output: how deep the document is split into
+    separate HTML files. With \#lwarp# this sets lwarp's \#FileDepth# counter.
+    With \#html# a heading that is not deeper than this value starts a new
     file (parts are -1, chapters 0, sections 1, and so on; without the
     directive the document is one file). The first file, \#name.html#, holds
     everything before the first such heading (the title and the table of
@@ -1636,7 +1636,7 @@ newpage
     The standard font size in this document. Defaults to 12pt.
 
 ::  @katex:
-    Only for \#html5# output: the directory with a local copy of KaTeX
+    Only for \#html# output: the directory with a local copy of KaTeX
     (the files \#katex.min.css#, \#katex.min.js# and
     \#contrib/auto-render.min.js#). Math is then rendered by KaTeX from
     these files and the page works offline. Without it (and without
@@ -1680,7 +1680,7 @@ newpage
     of lengths. The first value is the top-margin and then clockwise.
 
 ::  @mathjax:
-    Only for \#html5# output: the address of the MathJax script to use
+    Only for \#html# output: the address of the MathJax script to use
     instead of the one on the CDN, for example a local
     \#mathjax/es5/tex-chtml.js#. \#@katex# takes precedence.
 
@@ -1688,7 +1688,7 @@ newpage
     Automatically insert \#newpage# commands before new top level sections.
 
 ::  @nofilesectionnames:
-    Only for \#html# output: do not use section names when naming the
+    Only for \#lwarp# output: do not use section names when naming the
     generated HTML files (clears lwarp's \#FileSectionNames#).
 
 ::  @opening:
@@ -1721,7 +1721,7 @@ newpage
     Uses the \#scrartcl# document class.
 
 ::  @sidetocdepth:
-    Only for \#html# output: the depth of the side table of contents
+    Only for \#lwarp# output: the depth of the side table of contents
     (sets lwarp's \#SideTOCDepth# counter).
 
 ::  @slides:
@@ -3012,14 +3012,26 @@ newpage
 ==  HTML output
 
     Pass \#--type=html# (or \#-t html#) to build an HTML version of the
-    document instead of a PDF. The document is compiled with
-    *latexmk* and then converted to HTML with *lwarp*. Four
-    declarations tune the HTML output:
+    document instead of a PDF. Simplex writes the HTML itself and does not
+    run TeX. Headings, paragraphs, lists, tables, code listings, images,
+    figures, links, footnotes (as numbered notes at the end of the file),
+    references (as the number of the section or figure) and symbols are
+    converted. If the document has a \#tableofcontents#, the sections are
+    numbered and a list of contents is written. Math is shown with *MathJax*,
+    which is loaded from a CDN, and only when the document has math;
+    \#@katex# and \#@mathjax# use a local copy instead. What only makes
+    sense in TeX (\#@preamble#, lengths, \#.latex# blocks, page styles,
+    letters) is left out. Images are linked from the page, not copied.
+
+    The way of building HTML before this, with *latexmk* and *lwarp*, is
+    still there as \#--type=lwarp#. These declarations tune the HTML output:
 
 ::  @filedepth: How deep the document is split into separate HTML files.
-::  @sidetocdepth: The depth of the side table of contents.
-::  @nofilesectionnames: Do not use section names when naming HTML files.
 ::  @css: The name of a custom stylesheet for the generated HTML.
+::  @katex: A local copy of KaTeX, for math without a network.
+::  @mathjax: The address of a local MathJax script.
+::  @sidetocdepth: The depth of the side table of contents (lwarp only).
+::  @nofilesectionnames: Do not use section names when naming HTML files (lwarp only).
 
 ==  CJK / Chinese support
 

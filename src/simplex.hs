@@ -161,7 +161,7 @@ build opts file = do
         say x   = putStr x >> hFlush stdout
         say' x  = unless (optPrint opts) (say x)
         -- the output is only written for a dry run if it is TeX or HTML
-        writesOutput = optType opts `elem` [TeX, HTML, HTML5] || not (optDryRun opts)
+        writesOutput = optType opts `elem` [TeX, HTML, Lwarp] || not (optDryRun opts)
 
     say' $ "Processing " ++ file
 
@@ -172,7 +172,7 @@ build opts file = do
     tok <- loadIncludesFrom file (lexLocated file c) >>= loadHashbangs
 
     say' "."
-    let cfg = defaultConfig { oStandalone = optType opts == PNG, oHtml = optType opts == HTML, oBase = base }
+    let cfg = defaultConfig { oStandalone = optType opts == PNG, oLwarp = optType opts == Lwarp, oBase = base }
         (parsed, positions) = parseLocated tok
 
     (spec, doc) <- if optDryRun opts
@@ -180,7 +180,7 @@ build opts file = do
                      else processSpecials opts newSpec parsed
 
     let htmlPages = renderPages htmlBackend cfg doc
-        tex = if optType opts == HTML5 then concat htmlPages else toTeX cfg doc
+        tex = if optType opts == HTML then concat htmlPages else toTeX cfg doc
         -- the specials replace each block by exactly one block, so the
         -- positions of the parsed document still line up
         where' i extra = maybe file (showPos . down extra) (lookup i (zip [0 :: Int ..] positions))
@@ -194,16 +194,16 @@ build opts file = do
     mapM_ (hPutStrLn stderr) ws
     say' "."
 
-    when (writesOutput && optType opts == HTML5) $ do
+    when (writesOutput && optType opts == HTML) $ do
         forM_ (zip [0 :: Int ..] htmlPages) $ \(n, text) -> do
             io [] $ withFile (htmlPageFile base n) WriteMode $ \hOut -> hSetEncoding hOut utf8 >> hPutStr hOut text
             say' "."
 
-    when (writesOutput && optType opts /= HTML5) $ do
+    when (writesOutput && optType opts /= HTML) $ do
         io [] $ writeFile (base ++ ".tex") tex
         say' "."
 
-        -- run the TeX engine(s), or latexmk and lwarp for HTML
+        -- run the TeX engine(s), or latexmk and lwarp for lwarp output
         forM_ (latexSteps opts cjk base) $ \step -> do
             runStep opts generated step
             say' "."

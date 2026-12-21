@@ -153,8 +153,8 @@ Keep the leniency described above; each step is checked against the golden tests
 - [ ] Experimental Typst backend for a core subset. Raw TeX math and
       `.latex` / `@preamble` blocks stay LaTeX-only. Depends on the item above
       and on the inline parser.
-- [ ] A native HTML backend instead of `lwarp`, which proved fragile. Started:
-      `--type=html5` (`Simplex.Backend.HTML`) writes one HTML5 file: headings,
+- [x] A native HTML backend instead of `lwarp`, which proved fragile. Done:
+      `--type=html` (`Simplex.Backend.HTML`) writes HTML5: headings,
       paragraphs, lists, descriptions, tables, verbatim and listing blocks,
       images, figures (numbered), columns, links, footnotes as numbered end
       notes with links back (the `endnotes` command writes the notes so far),
@@ -172,8 +172,9 @@ Keep the leniency described above; each step is checked against the golden tests
       Not done: letter documents, MathML (needs a TeX-to-MathML converter),
       file names from the section titles (as lwarp does) and `@sidetocdepth`,
       copying or embedding the images, and checking the output with a browser
-      (only well-formedness and the links were checked). When it is complete,
-      `--type=html` can switch to it and lwarp can go.
+      (only well-formedness and the links were checked). `--type=lwarp` keeps
+      the old way until those gaps are closed; then `lwarp` (and `latexmk`)
+      can go, together with `@sidetocdepth` and `@nofilesectionnames`.
 
 ## 6. Build, CI and distribution
 

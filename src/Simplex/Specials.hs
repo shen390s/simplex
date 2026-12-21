@@ -110,13 +110,14 @@ rendererFor :: String -> Maybe Renderer
 rendererFor name = lookup name [ (rBlock r, r) | r <- renderers ]
 
 -- | Plan the rendering of @text@ using @base@ as the file name stem.  When
--- building HTML the image is needed after the TeX run, so it is kept.
+-- building HTML the image is linked from the page (and for lwarp it is needed
+-- after the TeX run), so it is kept.
 plan :: Opts -> Renderer -> String -> String -> Plan
 plan opts r base text = Plan {
         planSource  = (src, rSource r base text)
     ,   planCommand = rCommand r opts src out
     ,   planOutput  = out
-    ,   planCleanup = if optType opts `elem` [HTML, HTML5] then [src] else [out, src]
+    ,   planCleanup = if optType opts `elem` [HTML, Lwarp] then [src] else [out, src]
     }
     where
         src = base ++ rSrcExt r

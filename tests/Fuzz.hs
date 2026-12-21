@@ -156,7 +156,7 @@ shrink cfg v s = do
 pipelineMain :: Int -> Int -> IO Bool
 pipelineMain cases seed = do
     let gens = take cases (iterate (snd . split) (mkStdGen seed))
-        configs = [defaultConfig, defaultConfig { oHtml = True }]
+        configs = [defaultConfig, defaultConfig { oLwarp = True }]
     failures <- fmap concat $ mapM (\(i, g) -> do
             let doc = genDoc g
                 cfg = configs !! (i `mod` length configs)

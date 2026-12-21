@@ -189,7 +189,7 @@ latexHead cfg' blocks props0 = concat preamble
                  ""
                  (\_x -> "\\usepackage[heading = true ]{ctex}\n") 
                  (lookup "cjk" props)
-          : (if oHtml cfg' then htmlPreamble props else "")
+          : (if oLwarp cfg' then htmlPreamble props else "")
           : maybe
                 ""
                 (\x -> "\\usepackage[" ++ x ++ "]{babel}\n")
@@ -211,7 +211,7 @@ latexHead cfg' blocks props0 = concat preamble
           -- lwarp replaces color by a version that loads xcolor without
           -- options, so in HTML mode xcolor must be loaded once, with all of
           -- them, instead of color followed by xcolor[table]
-          : (if oHtml cfg'
+          : (if oLwarp cfg'
                then "\\usepackage[usenames,dvipsnames,table]{xcolor}\n"
                else "\\usepackage[usenames,dvipsnames]{color}\n\\usepackage[table]{xcolor}\n")
           : "\\usepackage{multirow}\n"

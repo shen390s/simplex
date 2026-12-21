@@ -4,6 +4,10 @@
 
 ### Changed behaviour
 
+* `--type=html` now writes HTML5 itself, with no TeX run (see "Added"). The
+  output built with `latexmk` and `lwarp` is `--type=lwarp`. `--type=html5`
+  is the same as `html`. `@sidetocdepth` and `@nofilesectionnames` only
+  apply to `lwarp`.
 * A line that starts with a non-ASCII character (Chinese text, an accented
   letter, a quotation mark) at column 0 is text. It used to be an "Unknown
   Command". Only an ASCII letter at column 0 starts a command.
@@ -52,11 +56,11 @@
   second alignment in a table cell (`>Lpurple`); a column specification
   (`>@`) with fewer columns than a row has cells.
 
-* Experimental native HTML output: `--type=html5` writes a single HTML5 file
-  without running TeX. The `html` type (lwarp) is unchanged. It has a table
-  of contents, section numbers, numbered figures, footnotes as end notes and
-  references that show the number of their section or figure. `@filedepth`
-  splits it into several linked files.
+* Native HTML output (`--type=html`): headings, lists, tables, listings,
+  images, figures, links, a table of contents and section numbers, footnotes
+  as end notes, references that show the number of their section or figure,
+  and math through MathJax (or a local copy with `@katex` and `@mathjax`).
+  `@filedepth` splits it into several linked files.
 
 * Warnings for inline markers that are not closed (`*`, `**`, `_`, `//`, `$`,
   `\#`, `\^`, `\[`, `\{`): the rest of the text is affected, as before, but
