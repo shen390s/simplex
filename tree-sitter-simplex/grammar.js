@@ -334,7 +334,8 @@ module.exports = grammar({
     command_args: $ => /[^\r\n]+/,
 
     // A macro definition: the command `define`, the name of the macro, the
-    // word `inline` for a macro that is used inside a line of text, and the
+    // word `inline` for a macro that is used inside a line of text, the word
+    // `latex` or `html` for a text that is for one backend, and the
     // text of the macro as the indented block after it.  A macro of blocks is
     // used like any command (a `command` node: the grammar does not know the
     // names that a document defines); an inline macro is used like a symbol
@@ -342,7 +343,7 @@ module.exports = grammar({
     macro_definition: $ => prec.right(seq(
       'define',
       optional(field('name', alias($._command_name, $.macro_name))),
-      optional(field('kind', alias('inline', $.macro_kind))),
+      repeat(field('kind', alias(choice('inline', 'latex', 'html'), $.macro_kind))),
       $._newline,
       optional(field('body', $.block)),
     )),

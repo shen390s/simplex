@@ -35,7 +35,7 @@ holds a control marker introduces a construct; the text that belongs to it is
 | `----` | horizontal rule | `horizontal_rule` |
 | `.` or bare indented text | paragraph | `paragraph` |
 | alphabetic column-0 line | command (`newpage`, `lipsum 2`, `image z.jpg`) | `command` |
-| `define name`, `define name inline` and its indented text | macro definition | `macro_definition` (`macro_name`, `macro_kind`, `body`) |
+| `define name [inline] [latex\|html]` and its indented text | macro definition | `macro_definition` (`macro_name`, `macro_kind`, `body`) |
 
 ### Inline markup
 

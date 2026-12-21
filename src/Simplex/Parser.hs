@@ -5,7 +5,7 @@ module Simplex.Parser (
         Token(..), Block(..), Document (Document),
         Table, Cell(..), CellType(..), RowType(..),
         Items(..), ItemType(..), TableOpt(..),
-        loadIncludes, loadIncludesFrom, expandMacros, loadHashbangs, newTableOpt
+        loadIncludes, loadIncludesFrom, expandMacros, MacroEnv (..), loadHashbangs, newTableOpt
     ) where
 
 import Simplex.Util
@@ -508,16 +508,16 @@ loadHashbang c b = do
         (\d -> (c, normalizeNewlines d))
 
 
-loadIncludes :: (Bool -> String -> Bool) -> Bool -> [Located] -> IO [Located]
+loadIncludes :: MacroEnv -> Bool -> [Located] -> IO [Located]
 -- ^ load other simplex files included via `#include`
-loadIncludes isCmd inc toks = fmap (expandMacros isCmd) (includes [] inc toks)
+loadIncludes env inc toks = fmap (expandMacros env) (includes [] inc toks)
 
 -- | Like 'loadIncludes', for tokens that come from the given file, so that an
 -- include leading back to that file is recognised.
-loadIncludesFrom :: (Bool -> String -> Bool) -> FilePath -> [Located] -> IO [Located]
-loadIncludesFrom isCmd file toks = do
+loadIncludesFrom :: MacroEnv -> FilePath -> [Located] -> IO [Located]
+loadIncludesFrom env file toks = do
     chain <- if null file then return [] else fmap (: []) (canonical file)
-    fmap (expandMacros isCmd) (includes chain True toks)
+    fmap (expandMacros env) (includes chain True toks)
 
 -- | The files being included are kept (the innermost first): an include of
 -- one of them would never end, so it is replaced by an error block.  The
@@ -565,8 +565,34 @@ maxIncludeDepth = 64
 errorTokens :: Pos -> String -> [Located]
 errorTokens p msg = [(p, TControl ".error"), (p, TBlock msg)]
 
--- | A macro: its name and its text (the lines of the definition).
-type Macro = ((Bool, String), String)
+-- | What the expansion of macros needs to know: which names belong to the
+-- language (for a macro of blocks, or an inline one: the flag is true for
+-- the latter), and the backend that the document is written for (@latex@ or
+-- @html@), as a macro can have text for one of them.
+data MacroEnv = MacroEnv {
+        meReserved :: Bool -> String -> Bool,
+        meBackend  :: String
+    }
+
+-- | A macro: its kind (inline or not), its name, the backend its text is for
+-- (none: any) and its text (the lines of the definition).
+type Macro = ((Bool, String, Maybe String), String)
+
+-- | The text of a macro for the backend of the document: the one for that
+-- backend, or else the one for any.
+findMacro :: MacroEnv -> [Macro] -> Bool -> String -> Maybe String
+findMacro env defs inline name =
+    case lookup (inline, name, Just (meBackend env)) defs of
+        Nothing -> lookup (inline, name, Nothing) defs
+        found   -> found
+
+-- | Whether a macro of that name is defined, for any backend.
+isMacro :: [Macro] -> Bool -> String -> Bool
+isMacro defs inline name = or [ i == inline && n == name | ((i, n, _), _) <- defs ]
+
+-- | The backends a macro can have text for.
+macroBackends :: [String]
+macroBackends = ["latex", "html"]
 
 -- | User-defined macros.  A definition is the command @define@ and the name
 -- of the macro, and the text of the macro on the indented lines that follow
@@ -588,58 +614,66 @@ type Macro = ((Bool, String), String)
 -- 'maxMacroDepth' deep.  Problems become error blocks at the place of use.
 -- The name of a command of the language cannot be used for a macro: the
 -- function tells which names those are.
-expandMacros :: (Bool -> String -> Bool) -> [Located] -> [Located]
-expandMacros isCmd = expandWith isCmd 0 []
+expandMacros :: MacroEnv -> [Located] -> [Located]
+expandMacros env = expandWith env 0 []
 
-expandWith :: (Bool -> String -> Bool) -> Int -> [Macro] -> [Located] -> [Located]
-expandWith isCmd depth defs ((p, TCommand "define" ws) : xs) =
-    case defineMacro isCmd ws body of
-        Left msg    -> errorTokens p msg ++ expandWith isCmd depth defs rest
-        Right m     -> expandWith isCmd depth (m : filter ((/= fst m) . fst) defs) rest
+expandWith :: MacroEnv -> Int -> [Macro] -> [Located] -> [Located]
+expandWith env depth defs ((p, TCommand "define" ws) : xs) =
+    case defineMacro env ws body of
+        Left msg    -> errorTokens p msg ++ expandWith env depth defs rest
+        Right m     -> expandWith env depth (m : filter ((/= fst m) . fst) defs) rest
     where
         -- the text of the macro starts on the line after the command
         (body, rest) = case xs of
             (Pos f l, TBlock b) : r | Pos f (l - 1) == p -> (b, r)
             _                                            -> ("", xs)
-expandWith isCmd depth defs ((p, TCommand name args) : xs)
-    | Just _ <- lookup (False, name) defs
-    = callMacro isCmd depth defs p name (splitArgs (unwords args))
-        ++ expandWith isCmd depth defs xs
+expandWith env depth defs ((p, TCommand name args) : xs)
+    | isMacro defs False name
+    = callMacro env depth defs p name (splitArgs (unwords args))
+        ++ expandWith env depth defs xs
 -- the text of a block that is code, or a file name, is not touched
-expandWith isCmd depth defs (x@(_, TControl c) : xs)
+expandWith env depth defs (x@(_, TControl c) : xs)
     | c /= "." && (take 1 c == "." || take 1 c == "#")
-    = x : kept ++ expandWith isCmd depth defs rest
+    = x : kept ++ expandWith env depth defs rest
     where (kept, rest) = span (isBlock . snd) xs
 -- the text of any other block may use inline macros
-expandWith isCmd depth defs ((p, TControl c) : (q, TBlock b) : xs) =
-    errs ++ (p, TControl c) : (q, TBlock b') : expandWith isCmd depth defs xs
-    where (b', errs) = inlineMacros depth defs q b
-expandWith isCmd depth defs ((q, TBlock b) : xs) =
-    errs ++ (q, TBlock b') : expandWith isCmd depth defs xs
-    where (b', errs) = inlineMacros depth defs q b
-expandWith isCmd depth defs (x : xs) = x : expandWith isCmd depth defs xs
+expandWith env depth defs ((p, TControl c) : (q, TBlock b) : xs) =
+    errs ++ (p, TControl c) : (q, TBlock b') : expandWith env depth defs xs
+    where (b', errs) = inlineMacros env depth defs q b
+expandWith env depth defs ((q, TBlock b) : xs) =
+    errs ++ (q, TBlock b') : expandWith env depth defs xs
+    where (b', errs) = inlineMacros env depth defs q b
+expandWith env depth defs (x : xs) = x : expandWith env depth defs xs
 expandWith _ _ _ [] = []
 
 maxMacroDepth :: Int
 maxMacroDepth = 16
 
--- | A definition: the words after @define@ and the text of the macro.
-defineMacro :: (Bool -> String -> Bool) -> [String] -> String -> Either String Macro
-defineMacro isCmd ws body = case ws of
+-- | A definition: the words after @define@ (the name, then @inline@ and the
+-- name of a backend, in any order) and the text of the macro.
+defineMacro :: MacroEnv -> [String] -> String -> Either String Macro
+defineMacro env ws body = case ws of
     []       -> Left "define needs the name of the macro"
     (name:_) | not (all macroChar name)
              -> Left ("`" ++ name ++ "' cannot be the name of a macro "
                       ++ "(letters, digits, - and _)")
-    [name]   | isCmd False name || name == "define"
-             -> Left ("`" ++ name ++ "' is a command of simplex and cannot be a macro")
-             | otherwise -> Right ((False, name), body)
-    [name, "inline"]
-             | not (all inlineChar name)
-             -> Left ("`" ++ name ++ "' cannot be the name of an inline macro (letters only)")
-             | isCmd True name
-             -> Left ("`" ++ name ++ "' is a symbol of simplex and cannot be an inline macro")
-             | otherwise -> Right ((True, name), joinLines body)
-    (_:w:_)  -> Left ("define: unexpected `" ++ w ++ "' after the name of the macro")
+    (name:ks)
+        | (w:_) <- [ k | k <- ks, k `notElem` ("inline" : macroBackends) ]
+        -> Left ("define: unexpected `" ++ w ++ "' after the name of the macro "
+                 ++ "(expected inline, " ++ intercalate " or " macroBackends ++ ")")
+        | length (filter (== "inline") ks) > 1 || length backends > 1
+        -> Left ("define: `" ++ name ++ "' is given the same kind of word twice")
+        | inline && not (all inlineChar name)
+        -> Left ("`" ++ name ++ "' cannot be the name of an inline macro (letters only)")
+        | inline && meReserved env True name
+        -> Left ("`" ++ name ++ "' is a symbol of simplex and cannot be an inline macro")
+        | not inline && (meReserved env False name || name == "define")
+        -> Left ("`" ++ name ++ "' is a command of simplex and cannot be a macro")
+        | otherwise
+        -> Right ((inline, name, case backends of { [b] -> Just b; _ -> Nothing }),
+                  if inline then joinLines body else body)
+        where inline   = "inline" `elem` ks
+              backends = [ k | k <- ks, k `elem` macroBackends ]
   where joinLines = intercalate " " . filter (not . null) . map trimSpace . lines
         trimSpace = f . f where f = reverse . dropWhile isSpace
 
@@ -662,9 +696,9 @@ splitArgs b
         go acc []           = [reverse acc]
         trim = f . f where f = reverse . dropWhile isSpace
 
-callMacro :: (Bool -> String -> Bool) -> Int -> [Macro] -> Pos -> String -> [String] -> [Located]
-callMacro isCmd depth defs p name args = case lookup (False, name) defs of
-    Nothing -> errorTokens p ("unknown macro `" ++ name ++ "'")
+callMacro :: MacroEnv -> Int -> [Macro] -> Pos -> String -> [String] -> [Located]
+callMacro env depth defs p name args = case findMacro env defs False name of
+    Nothing -> errorTokens p ("macro `" ++ name ++ "' has no text for " ++ meBackend env)
     Just text
         | depth >= maxMacroDepth
             -> errorTokens p ("macros nested more than " ++ show maxMacroDepth
@@ -674,7 +708,7 @@ callMacro isCmd depth defs p name args = case lookup (False, name) defs of
                               ++ " argument" ++ (if need == 1 then "" else "s")
                               ++ ", but is given " ++ show (length args))
         | otherwise
-            -> expandWith isCmd (depth + 1) defs
+            -> expandWith env (depth + 1) defs
                   [ (p, t) | (_, t) <- lexLocated "" (substitute args text) ]
         where need = argumentsUsed text
 
@@ -701,9 +735,9 @@ substitute args = go
 -- one of the symbols (@\\alpha@, @\\break@, ...).  Code
 -- (@\\#...#@, @\\!...!@, @\\\@...\@@) is left alone.  Gives the new text and
 -- the problems found, as error blocks.
-inlineMacros :: Int -> [Macro] -> Pos -> String -> (String, [Located])
-inlineMacros depth defs p text
-    | null [ () | ((True, _), _) <- defs ] || not ('\\' `elem` text) = (text, [])
+inlineMacros :: MacroEnv -> Int -> [Macro] -> Pos -> String -> (String, [Located])
+inlineMacros env depth defs p text
+    | null [ () | ((True, _, _), _) <- defs ] || not ('\\' `elem` text) = (text, [])
     | otherwise = (result, [ e | m <- problems, e <- errorTokens p m ])
     where
         (result, problems) = go text
@@ -712,7 +746,7 @@ inlineMacros depth defs p text
         -- that name, otherwise a symbol (which is left to the translator)
         go ('\\':r@(c:_))
             | inlineChar c, (name, r1) <- span inlineChar r
-            , Just _ <- lookup (True, name) defs =
+            , isMacro defs True name =
                 case r1 of
                     '{':r2 -> case closing 0 "" r2 of
                         Just (inner, r3) -> use name (splitInline inner) r3
@@ -730,8 +764,8 @@ inlineMacros depth defs p text
         cons s (t, ps) = (s ++ t, ps)
 
         -- the use of a macro that is defined
-        use name args rest = case lookup (True, name) defs of
-            Nothing -> go rest
+        use name args rest = case findMacro env defs True name of
+            Nothing -> fail' ("macro `" ++ name ++ "' has no text for " ++ meBackend env) rest
             Just body
                 | depth >= maxMacroDepth
                     -> fail' ("macros nested more than " ++ show maxMacroDepth
@@ -750,7 +784,7 @@ inlineMacros depth defs p text
         fail' msg rest = let (t, ps) = go rest in (t, msg : ps)
 
         -- the text a macro gives is searched for macros too, one level deeper
-        go' s = let (t, es) = inlineMacros (depth + 1) defs p s
+        go' s = let (t, es) = inlineMacros env (depth + 1) defs p s
                 in  (t, [ m | (_, TBlock m) <- es ])
 
         -- the text up to the brace that closes the one before it

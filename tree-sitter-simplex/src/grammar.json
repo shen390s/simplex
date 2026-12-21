@@ -1532,25 +1532,33 @@
             ]
           },
           {
-            "type": "CHOICE",
-            "members": [
-              {
-                "type": "FIELD",
-                "name": "kind",
+            "type": "REPEAT",
+            "content": {
+              "type": "FIELD",
+              "name": "kind",
+              "content": {
+                "type": "ALIAS",
                 "content": {
-                  "type": "ALIAS",
-                  "content": {
-                    "type": "STRING",
-                    "value": "inline"
-                  },
-                  "named": true,
-                  "value": "macro_kind"
-                }
-              },
-              {
-                "type": "BLANK"
+                  "type": "CHOICE",
+                  "members": [
+                    {
+                      "type": "STRING",
+                      "value": "inline"
+                    },
+                    {
+                      "type": "STRING",
+                      "value": "latex"
+                    },
+                    {
+                      "type": "STRING",
+                      "value": "html"
+                    }
+                  ]
+                },
+                "named": true,
+                "value": "macro_kind"
               }
-            ]
+            }
           },
           {
             "type": "SYMBOL",

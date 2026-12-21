@@ -17,9 +17,9 @@ note Do not panic. | page 3
     (command_args)))
 
 ================================================================================
-Definition of an inline macro
+Definition of an inline macro for one backend
 ================================================================================
-define tm inline
+define tm inline html
     Simplex(TM)
 
 .   after
@@ -29,6 +29,7 @@ define tm inline
 (document
   (macro_definition
     (macro_name)
+    (macro_kind)
     (macro_kind)
     (block))
   (paragraph

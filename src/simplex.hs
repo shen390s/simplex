@@ -187,7 +187,7 @@ build opts file = do
     hSetEncoding h utf8
     c <- io [] $ do { s <- hGetContents h; _ <- evaluate (length s); hClose h; return s }
 
-    tok <- loadIncludesFrom isReserved file (lexLocated file c) >>= loadHashbangs
+    tok <- loadIncludesFrom (MacroEnv isReserved (if optType opts == HTML then "html" else "latex")) file (lexLocated file c) >>= loadHashbangs
 
     say' "."
     today <- fmap (formatTime defaultTimeLocale "%B %-d, %Y") getZonedTime

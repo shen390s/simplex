@@ -162,8 +162,8 @@ Keep the leniency described above; each step is checked against the golden tests
       The tree-sitter grammar knows definitions and uses with arguments (uses
       without arguments look like commands and symbols); the Emacs mode also
       highlights the uses of the names defined in the buffer.
-      Not done: text that differs per backend, a body with empty lines, a
-      user-level config file that maps names to external commands (a document
+      Per-backend text: `define name latex` / `define name html`.
+      Not done: a body with empty lines, a user-level config file that maps names to external commands (a document
       must not run commands on its own).
 - [ ] Citations and a bibliography (`.bib`, a bibtex/biber build step). The
       syntax must not clash with `\[` (hyperlink) and `\@...@` (inline

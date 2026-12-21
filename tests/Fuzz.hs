@@ -281,7 +281,7 @@ checkIncludes cfg cases g0 = withScratch "include" $ \dir -> do
         forM_ tree $ \(f, c) -> writeFile f c
         why <- guarded $ do
             src <- readFile root
-            toks <- loadIncludesFrom isReserved root (lexLocated root src)
+            toks <- loadIncludesFrom (MacroEnv isReserved "latex") root (lexLocated root src)
             let (doc, _) = parseLocated toks
             return $! length (toTeX cfg doc)
         return [ (tree, w) | Just w <- [why] ]

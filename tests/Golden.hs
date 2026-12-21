@@ -34,7 +34,7 @@ import Simplex.Backend (Backend (..), renderDocument, renderPages)
 import Simplex.Backend.LaTeX (latexBackend)
 import Simplex.Backend.HTML (htmlBackend, safeImage, safeUrl)
 import Simplex.Embed (base64, dataUri, embedImages)
-import Simplex.Parser (Block (..), Document (..), Pos (..), Token (..), directivesOf, expandMacros, lex, lexLocated, loadIncludesFrom, parse, parseLocated, showPos)
+import Simplex.Parser (Block (..), Document (..), Pos (..), Token (..), directivesOf, expandMacros, MacroEnv (..), lex, lexLocated, loadIncludesFrom, parse, parseLocated, showPos)
 import Simplex.Specials (Plan (..), newSpec, plan, processSpecials, pruneCache, rendererFor, stemFor)
 import Simplex.ToTeX (directiveProblems, toTeX, verbatimNames, warnings, warningsAt)
 import Simplex.Templates (Template (..), initFile, templateFor, templateNames, templates)
@@ -367,7 +367,7 @@ unitTests =
                 Right _ -> True
                 _ -> False))
     , ("a macro is replaced by its text with the arguments",
-            let viaMacros s = toTeX defaultConfig (parse (map snd (expandMacros isReserved (lexLocated "f" s))))
+            let viaMacros s = toTeX defaultConfig (parse (map snd (expandMacros (MacroEnv isReserved "latex") (lexLocated "f" s))))
             in  viaMacros "define note\n    .   Note: %1 (%2) 100%%\n\nnote A | B\n"
                     == translate ".   Note: A (B) 100%\n"
                 && viaMacros "define two\n    *   %1\n    *   %2\n\ntwo a \\| b | c\n"
@@ -381,8 +381,8 @@ unitTests =
                     == translate ".   [<x>]\n")
     , ("macro mistakes are errors at the place of use",
             let msgs s = [ m | (TControl ".error", TBlock m) <- zip ts (drop 1 ts) ]
-                    where ts = map snd (expandMacros isReserved (lexLocated "f" s))
-                viaMacrosOf s = toTeX defaultConfig (parse (map snd (expandMacros isReserved (lexLocated "f" s))))
+                    where ts = map snd (expandMacros (MacroEnv isReserved "latex") (lexLocated "f" s))
+                viaMacrosOf s = toTeX defaultConfig (parse (map snd (expandMacros (MacroEnv isReserved "latex") (lexLocated "f" s))))
             in  msgs "nothing x\n" == []
                 && msgs "define newpage\n    .   x\n" == ["`newpage' is a command of simplex and cannot be a macro"]
                 && msgs "define label\n    .   x\n\ndefine tableofcontents\n    .   x\n" /= []
@@ -393,8 +393,33 @@ unitTests =
                     == ["macro `n' takes 0 arguments, but is given 1"]
                 && length (msgs "define r\n    r\n\nr\n") == 1
                 && length (msgs "define a b\n    .   x\n\ndefine\n\ndefine a.b\n    .   x\n") == 3)
+    , ("a macro can have text for one backend",
+            let via b s = toTeX defaultConfig (parse (map snd (expandMacros (MacroEnv isReserved b) (lexLocated "f" s))))
+                msgs b s = [ m | (TControl ".error", TBlock m) <- zip ts (drop 1 ts) ]
+                    where ts = map snd (expandMacros (MacroEnv isReserved b) (lexLocated "f" s))
+                two = "define who latex\n    .   TeX\n\ndefine who html\n    .   Web\n\n"
+            in  via "latex" (two ++ "who\n") == translate ".   TeX\n"
+                && via "html" (two ++ "who\n") == translate ".   Web\n"
+                -- the text for no backend in particular is the other one
+                && via "html" (two ++ "define who\n    .   Any\n\nwho\n") == translate ".   Web\n"
+                && via "latex" ("define who\n    .   Any\n\ndefine who html\n    .   Web\n\nwho\n")
+                    == translate ".   Any\n"
+                -- a text for a backend replaces the one for that backend only
+                && via "latex" (two ++ "define who latex\n    .   TeX2\n\nwho\n") == translate ".   TeX2\n"
+                && via "html" (two ++ "define who latex\n    .   TeX2\n\nwho\n") == translate ".   Web\n"
+                -- inline macros too, and the words can come in any order
+                && via "latex" ("define n inline latex\n    TeX\n\ndefine n html inline\n    Web\n\n.   a \\n b\n")
+                    == translate ".   a TeX b\n"
+                && via "html" ("define n inline latex\n    TeX\n\ndefine n html inline\n    Web\n\n.   a \\n b\n")
+                    == translate ".   a Web b\n"
+                && msgs "latex" "define x html\n    .   w\n\nx\n" == ["macro `x' has no text for latex"]
+                && msgs "html" "define x inline html\n    w\n\n.   \\x\n" == []
+                && msgs "latex" "define x inline html\n    w\n\n.   \\x\n" == ["macro `x' has no text for latex"]
+                && msgs "latex" "define x latex html\n    .   w\n" == ["define: `x' is given the same kind of word twice"]
+                && msgs "latex" "define x pdf\n    .   w\n"
+                    == ["define: unexpected `pdf' after the name of the macro (expected inline, latex or html)"])
     , ("inline macros are replaced inside the text of blocks",
-            let viaMacros s = toTeX defaultConfig (parse (map snd (expandMacros isReserved (lexLocated "f" s))))
+            let viaMacros s = toTeX defaultConfig (parse (map snd (expandMacros (MacroEnv isReserved "latex") (lexLocated "f" s))))
                 tm = "define tm inline\n    Simplex(TM)\n\n"
             in  viaMacros (tm ++ ".   Use \\tm and \\tm{}, \\tm.\n")
                     == translate ".   Use Simplex(TM) and Simplex(TM), Simplex(TM).\n"
@@ -416,7 +441,7 @@ unitTests =
                 && viaMacros ".   \\alpha \\unknown\n" == translate ".   \\alpha \\unknown\n")
     , ("inline macro mistakes are errors at the place of use",
             let msgs s = [ m | (TControl ".error", TBlock m) <- zip ts (drop 1 ts) ]
-                    where ts = map snd (expandMacros isReserved (lexLocated "f" s))
+                    where ts = map snd (expandMacros (MacroEnv isReserved "latex") (lexLocated "f" s))
                 b = "define b inline\n    %1%2\n\n"
             in  msgs (b ++ ".   a \\zz b\n") == []
                 && msgs "define alpha inline\n    x\n" == ["`alpha' is a symbol of simplex and cannot be an inline macro"]
@@ -433,7 +458,7 @@ unitTests =
                        ++ ["define", "image", "ignore"]
                 syms = knownSymbols ++ map fst specialSymbols
                 defines name kind = [ m | (TControl ".error", TBlock m)
-                        <- let ts = map snd (expandMacros isReserved
+                        <- let ts = map snd (expandMacros (MacroEnv isReserved "latex")
                                         (lexLocated "f" ("define " ++ name ++ kind ++ "\n    x\n")))
                            in zip ts (drop 1 ts) ]
             in  not (null cmds) && not (null syms)
@@ -934,7 +959,7 @@ includeResult files = withTempDir $ \dir -> do
     mapM_ (\(name, text) -> writeFile (path name) (replace "DIR" dir text)) files
     src <- readFile (path "main.simplex")
     r <- timeout 5000000 $ do
-        toks <- loadIncludesFrom isReserved (path "main.simplex")
+        toks <- loadIncludesFrom (MacroEnv isReserved "latex") (path "main.simplex")
                     (lexLocated (path "main.simplex") (replace "DIR" dir src))
         _ <- evaluate (length (show toks))
         return (map snd toks)

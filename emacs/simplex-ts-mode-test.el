@@ -90,7 +90,8 @@
 ;; macros: definitions, uses with arguments, and the name in the imenu index
 (with-temp-buffer
   (insert "define note\n    .   *Note:* %1 (%2)\n\n"
-          "define tm inline\n    Simplex(TM)\n\n"
+          "define tm inline latex\n    Simplex(TM)\n\n"
+          "define tm html inline\n    Simplex(web)\n\n"
           "note Do not panic. | page 3\n\n"
           ".   We use \\tm{} and \\b{x|y} and \\alpha here.\n\n"
           ".   A bare \\tm end.\n")

@@ -58,6 +58,11 @@
 
 ### Added
 
+* A macro can have a text for one backend: `define name latex` or `define
+  name html` (also with `inline`, in either order). The text for the backend
+  of the build is used (`latex` for pdf, png, tex and lwarp output, `html`
+  for html), else the one without a backend. A macro that has only texts for
+  other backends is a warning at the line of the use.
 * The tree-sitter grammar and `simplex-ts-mode` know macros: `define name
   [inline]` and its text (`macro_definition`), and `\name{args}`
   (`macro_use`). They are highlighted, the macros of the buffer are in the

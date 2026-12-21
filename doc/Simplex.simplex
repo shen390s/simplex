@@ -1592,6 +1592,20 @@ label sec:macros
     \#--strict#). A name that was not defined is an unknown command, as
     for any other word.
 
+    A macro can have a text for one backend: the word \#latex# (for
+    \#pdf#, \#png#, \#tex# and \#lwarp# output) or \#html# after the name (and
+    after \#inline#, in either order). The text for the backend of the
+    build is used; if there is none, the text without a backend is used.
+    A macro that has only texts for other backends is reported as an error
+    at the line of the use. A text for a backend replaces only the earlier
+    text for the same backend.
+
+.!  define logo html
+        .   **Simplex** on the web
+
+    define logo
+        .   Simplex
+
     Macros are replaced after the files are included, so a macro that is
     defined in an included file can be used in the file that includes it, but
     a macro is available only after its definition. Defining a name again

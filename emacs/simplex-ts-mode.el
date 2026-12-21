@@ -165,7 +165,10 @@ first definition); a name can be used from there on."
                       (treesit-buffer-root-node 'simplex)
                       '((macro_definition) @def) nil nil t))
           (let* ((name (treesit-node-child-by-field-name def "name"))
-                 (kind (treesit-node-child-by-field-name def "kind"))
+                 (kind (seq-some
+                        (lambda (k) (and (equal (treesit-node-type k) "macro_kind")
+                                         (string= (treesit-node-text k t) "inline")))
+                        (treesit-node-children def)))
                  (text (and name (treesit-node-text name t))))
             (when text
               (if kind
