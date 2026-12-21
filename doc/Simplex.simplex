@@ -3161,6 +3161,9 @@ newpage
                                     image of them is cached.
                 --cache-dir=        Where rendered diagrams are kept
                                     (default .simplex-cache).
+                --init=TEMPLATE     Create a document from a template
+                                    (minimal article report letter); an
+                                    optional file name follows.
       -s[]      --symbols[=]        Show a list of symboles known to
                                     simplex.
                 --density=, --dpi=  For output type `png' only,

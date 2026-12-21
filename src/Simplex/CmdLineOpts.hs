@@ -11,6 +11,7 @@ import System.Environment (getArgs)
 
 import Data.Maybe
 
+import Simplex.Templates (templateFor, templateNames)
 import Simplex.Util (readNat)
 
 -- | The kinds of output simplex can produce.
@@ -46,7 +47,7 @@ data Flag = Help | Verbose | Print | NoClean
           | Density String | Quality String | Crop
           | Convert String | Force | Version
           | ListSymbols String | ThreeTimes | Strict
-          | NoCache | CacheDir String
+          | NoCache | CacheDir String | Init String
     deriving (Show, Eq)
 
 data Opts = Opts {
@@ -63,6 +64,7 @@ data Opts = Opts {
     optStrict   :: Bool,
     optNoCache  :: Bool,
     optCacheDir :: FilePath,
+    optInit     :: Maybe String,
     optListSymbols :: Maybe String,
     optWatch    :: Maybe Int,
     optDensity  :: Int,
@@ -93,6 +95,7 @@ defOpts = Opts {
     optStrict   = False,
     optNoCache  = False,
     optCacheDir = ".simplex-cache",
+    optInit     = Nothing,
     optListSymbols = Nothing,
     optWatch    = Nothing,
     optDensity  = 150,
@@ -133,6 +136,7 @@ cmdOpts = [
         Option ""  ["strict"]   (NoArg Strict)        "Treat warnings as errors: a document with warnings is not built.",
         Option ""  ["no-cache"] (NoArg NoCache)      "Render diagrams again, even when an image of them is cached.",
         Option ""  ["cache-dir"] (ReqArg CacheDir "") "Where rendered diagrams are kept (default .simplex-cache).",
+        Option ""  ["init"]     (ReqArg Init "TEMPLATE") ("Create a document from a template (" ++ unwords templateNames ++ "); an optional file name follows."),
         Option "s" ["symbols"]  (OptArg (ListSymbols . fromMaybe "\\%s\n") "") "Show a list of symboles known to simplex.",
 
         Option ""  ["density", "dpi"] (ReqArg Density "") "For output type `png' only, specifies dpi.",
@@ -147,14 +151,16 @@ parseArgs = fmap parseFlags getArgs
 -- 'Right' the error messages (each ends with a newline).
 parseFlags :: [String] -> Either (Opts, [String]) [String]
 parseFlags argv =
-    if null errs && null typeErrs && null numErrs
+    if null errs && null typeErrs && null numErrs && null initErrs
         then Left  (parseOpts defOpts opts, args)
-        else Right (errs ++ typeErrs ++ numErrs)
+        else Right (errs ++ typeErrs ++ numErrs ++ initErrs)
     where
         (opts, args, errs) = getOpt Permute cmdOpts argv
         typeErrs = [ "unknown output type `" ++ t ++ "' (expected one of: "
                      ++ unwords (map fst outTypes) ++ ")\n"
                    | Type t <- opts, isNothing (parseOutType t) ]
+        initErrs = [ "unknown template `" ++ t ++ "' (expected one of: " ++ unwords templateNames ++ ")\n"
+                   | Init t <- opts, isNothing (templateFor t) ]
         -- numbers: the longest wait, the resolution and the quality of images
         numErrs = [ "invalid value `" ++ s ++ "' for --" ++ name
                     ++ " (expected " ++ what ++ ")\n"
@@ -179,6 +185,7 @@ parseFlags argv =
                 Strict     -> opts { optStrict   = True }
                 NoCache    -> opts { optNoCache  = True }
                 CacheDir d -> opts { optCacheDir = d }
+                Init t     -> opts { optInit     = Just t }
                 Watch d    -> opts { optWatch    = readNat d }
                 ListSymbols f -> opts { optListSymbols = Just f }
                 Density d  -> opts { optDensity  = fromMaybe (optDensity opts) (readNat d) }

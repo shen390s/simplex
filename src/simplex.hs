@@ -12,6 +12,7 @@ import Simplex.Specials
 import Simplex.ToTeX
 import Simplex.Backend (renderPages)
 import Simplex.Embed (embedImages)
+import Simplex.Templates (initFile)
 import Simplex.Backend.HTML (htmlBackend, htmlPageFile)
 import Simplex.Util
 
@@ -71,6 +72,17 @@ main = do
             exitWith (ExitFailure 2)
 
 
+-- | @simplex --init template [file]@ (see 'initFile').
+initDocument :: Opts -> String -> [FilePath] -> IO Bool
+initDocument opts name files = do
+    r <- initFile (optForce opts) name files
+    case r of
+        Left msg     -> hPutStrLn stderr ("simplex: --init: " ++ msg) >> return False
+        Right target -> do
+            let shown = if ' ' `elem` target then "\"" ++ target ++ "\"" else target
+            putStrLn ("Created " ++ target ++ " from the " ++ name ++ " template.  Build it with: simplex " ++ shown)
+            return True
+
 simplex :: Opts -> [String] -> IO Bool
 -- ^ The "start up sequence" of the simplex tool.  The result tells whether
 -- everything that was asked for worked.
@@ -89,6 +101,8 @@ simplex opts files
                 _ -> ""
         mapM_ (putStr . prints format) (sort knownSymbols)
         return True
+
+    | Just name <- optInit opts = initDocument opts name files
 
     | Just interval <- optWatch opts = do
         getCurrentTime >>= watch opts "." interval

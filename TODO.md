@@ -148,7 +148,9 @@ Keep the leniency described above; each step is checked against the golden tests
       newer graphviz does not replace the cached images by itself (use
       `--no-cache`).
 - [ ] Watch files with inotify (or a similar event API) instead of polling.
-- [ ] `simplex --init <template>`: create a starting document.
+- [x] `simplex --init <template>`: create a starting document (`minimal`,
+      `article`, `report`, `letter`; `Simplex.Templates`; `--force` to
+      overwrite).
 - [ ] User-defined commands as templates in the document (substitution of
       numbered parameters, optional per-backend text). No scripting language.
       A separate user-level config file may map names to external commands;

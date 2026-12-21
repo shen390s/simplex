@@ -36,6 +36,9 @@ import Simplex.Embed (base64, dataUri, embedImages)
 import Simplex.Parser (Block (..), Document (..), Pos (..), Token (..), directivesOf, lex, lexLocated, loadIncludesFrom, parse, parseLocated, showPos)
 import Simplex.Specials (Plan (..), newSpec, plan, processSpecials, pruneCache, rendererFor, stemFor)
 import Simplex.ToTeX (directiveProblems, toTeX, verbatimNames, warnings, warningsAt)
+import Simplex.Templates (Template (..), initFile, templateFor, templateNames, templates)
+import Data.Either (isLeft)
+import Data.List (nub)
 import Simplex.Util (exec, isValidLength, readNat)
 
 goldenDir :: FilePath
@@ -350,6 +353,24 @@ unitTests =
             && case parseFlags ["--watch"] of
                 Left (o, _) -> optWatch o == Just 2000
                 _ -> False)
+    , ("--init takes a template name, which must exist",
+            (case parseFlags ["--init", "article", "x.simplex"] of
+                Left (o, files) -> optInit o == Just "article" && files == ["x.simplex"]
+                _ -> False)
+            && (case parseFlags ["--init=nothing"] of
+                Right msgs -> any ("minimal" `isInfixOf`) msgs && any ("nothing" `isInfixOf`) msgs
+                _ -> False)
+            && (case parseFlags ["--init"] of
+                Right _ -> True
+                _ -> False))
+    , ("every template is sound, translates and builds without warnings",
+            not (null templates)
+            && length (nub templateNames) == length templateNames
+            && all (\t -> not (null (tName t)) && not (null (tDescription t))
+                          && null (warns (tText t))
+                          && null (directiveWarns (tText t))
+                          && "\\documentclass" `isInfixOf` translate (tText t)
+                          && "<html" `isInfixOf` html (tText t)) templates)
     , ("a problem block is reported with its message",
             map snd (warnings (parse (lex ".error\n    include cycle: a -> a\n\n.   x\n")))
             == ["include cycle: a -> a"])
@@ -847,7 +868,26 @@ includeResult files = withTempDir $ \dir -> do
 
 processTests :: [(String, IO Bool)]
 processTests =
-    [ ("images are checked and embedded as asked",
+    [ ("--init writes the template, refusing to overwrite",
+            withTempDir $ \dir -> do
+                cwd <- getCurrentDirectory
+                (`finally` setCurrentDirectory cwd) $ do
+                    setCurrentDirectory dir
+                    let expected = maybe "" tText (templateFor "article")
+                    r1 <- initFile False "article" []
+                    r2 <- initFile False "article" []
+                    r3 <- initFile True "article" []
+                    r4 <- initFile False "letter" ["sub/dir/l"]
+                    r5 <- initFile False "letter" ["a", "b"]
+                    r6 <- initFile False "nothing" []
+                    txt <- readFile "article.simplex"
+                    txt4 <- readFile ("sub" </> "dir" </> "l.simplex")
+                    return (r1 == Right "article.simplex"
+                            && isLeft r2 && r3 == Right "article.simplex"
+                            && r4 == Right ("sub" </> "dir" </> "l.simplex")
+                            && isLeft r5 && isLeft r6
+                            && txt == expected && not (null expected) && length txt4 > 0))
+    , ("images are checked and embedded as asked",
             withTempDir $ \dir -> do
                 writeFile (dir </> "x.png") "abc"
                 writeFile (dir </> "y.pdf") "abc"

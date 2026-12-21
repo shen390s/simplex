@@ -58,6 +58,12 @@
 
 ### Added
 
+* `simplex --init TEMPLATE [FILE]` writes a starting document: `minimal`,
+  `article`, `report` or `letter`, each with comments that explain the
+  directives it uses and no warnings under `--strict`. FILE defaults to
+  `TEMPLATE.simplex` (`.simplex` is added when there is no extension),
+  missing directories are created, and an existing file is kept unless
+  `--force` is given.
 * `--strict`: warnings are errors. A document that has warnings is not built
   (the warnings are shown, the build stops with exit status 1). Together with
   `--dry-run` it only checks the document. Off by default.

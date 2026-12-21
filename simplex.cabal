@@ -92,6 +92,7 @@ Executable simplex
                         Simplex.Symbols,
                         Simplex.Parser,
                         Simplex.Specials,
+                        Simplex.Templates,
                         Simplex.Table,
                         Simplex.ToTeX,
                         Simplex.Util
@@ -126,6 +127,7 @@ Test-Suite golden
                         Simplex.Symbols,
                         Simplex.Parser,
                         Simplex.Specials,
+                        Simplex.Templates,
                         Simplex.Table,
                         Simplex.ToTeX,
                         Simplex.Util
@@ -157,6 +159,7 @@ Test-Suite fuzz
                         Simplex.Symbols,
                         Simplex.Parser,
                         Simplex.Specials,
+                        Simplex.Templates,
                         Simplex.Table,
                         Simplex.ToTeX,
                         Simplex.Util
