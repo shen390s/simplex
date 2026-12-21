@@ -4,6 +4,10 @@
 
 ### Changed behaviour
 
+* The bounds of the libraries in `simplex.cabal` follow a policy now (README,
+  "Dependencies and versions"): GHC 9.4 or newer (`base >= 4.17`), and up to
+  the first major version above the newest one that is tested, so `base < 4.21`,
+  `time < 1.13` and `random < 1.3` are narrower than they were.
 * In HTML output the abstract has smaller side margins on a screen that is
   narrower than 40 em (it kept the 3 em of a wide page, which left a column
   of about 220 px on a phone).
@@ -61,6 +65,12 @@
 
 ### Added
 
+* `nix build .#simplex-full`: simplex with Java, PlantUML, ditaa and
+  mermaid-cli wrapped in, for the `.plantuml`, `.ditaa` and `.mermaid` blocks.
+  `tests/tools/check-renderers.py` (CI job `renderers`, shell
+  `nix develop .#renderers`) renders a block of each kind with the real tools,
+  and the CI job `package` builds the wrapped packages and runs them with an
+  empty environment.
 * `\nocite{key}` lists an entry of the bibliography without citing it
   (`\nocite{*}`: all of them), and an entry with a `crossref` takes the fields
   it lacks from the entry it names (for HTML; BibTeX does it for PDF). A

@@ -21,6 +21,37 @@ jobs:
             python3 tests/tools/check-docs.py
             python3 tests/tools/check-grammar.py --simplex "$(cabal list-bin --offline simplex)"'
 
+  # the diagram blocks with the real graphviz, gnuplot, plantuml and ditaa (the
+  # tests use fake tools; mermaid needs a browser and is not run here)
+  renderers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v27
+      - name: Build simplex
+        run: echo "SIMPLEX=$(nix build .#simplex-unwrapped --no-link --print-out-paths | head -1)/bin/simplex" >> "$GITHUB_ENV"
+      - name: Render one block of each kind
+        run: nix develop .#renderers --command python3 tests/tools/check-renderers.py --simplex "$SIMPLEX" --require dot gnuplot plantuml ditaa
+
+  # the Nix packages build: the wrapper with the tools of the PDF and HTML
+  # output, and the one with the optional diagram tools
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v27
+      - name: Build the wrapped packages
+        run: nix build .#simplex .#simplex-full --no-link
+      - name: Make a PDF and a page with the wrapped program and an empty environment
+        run: |
+          set -e
+          out=$(nix build .#simplex-full --no-link --print-out-paths | head -1)
+          cd "$(mktemp -d)"
+          printf '=   Hello\n\n.digraph\n    a -> b\n\n.plantuml\n    A -> B: hi\n' > t.simplex
+          env -i HOME="$PWD" "$out/bin/simplex" --strict -f t.simplex
+          env -i HOME="$PWD" "$out/bin/simplex" --strict -f -t html t.simplex
+          test -s t.pdf && test -s t.html
+
   emacs:
     runs-on: ubuntu-latest
     steps:

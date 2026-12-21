@@ -21,6 +21,8 @@
         # dot from graphviz, gnuplot, and convert from imagemagick), so they
         # must be present on PATH when the produced binary runs.
         runtimeDeps = [
+          # (the combined schemes are deprecated and go away with nixpkgs 27.05;
+          # texliveFull is the replacement, but is a much bigger build today)
           pkgs.texlive.combined.scheme-full
           pkgs.graphviz
           pkgs.gnuplot
@@ -34,9 +36,19 @@
         # in sync with the cabal file automatically.
         simplexUnwrapped = haskellPackages.callCabal2nix "simplex" ./. { };
 
+        # The diagram blocks that need Java (.plantuml, .ditaa) or a browser
+        # (.mermaid) are optional: they make the package much bigger.  The
+        # jars are given by options, which come before those of the user, so
+        # --plantuml= and the others still win.
+        java = "${pkgs.jre}/bin/java";
+        plantumlJar = "${pkgs.plantuml}/lib/plantuml.jar";
+        ditaaJar = "${pkgs.ditaa}/lib/ditaa.jar";
+        diagramTools = [ pkgs.mermaid-cli ];
+        diagramFlags = [ "--java=${java}" "--plantuml=${plantumlJar}" "--ditaa=${ditaaJar}" ];
+
         # Wrap the binary so its runtime tools are always on PATH,
         # regardless of the user's environment.
-        simplex = pkgs.runCommand "simplex-${simplexUnwrapped.version}"
+        wrap = name: deps: flags: pkgs.runCommand "${name}-${simplexUnwrapped.version}"
           {
             nativeBuildInputs = [ pkgs.makeWrapper ];
             inherit (simplexUnwrapped) meta;
@@ -44,13 +56,18 @@
           ''
             mkdir -p $out/bin
             makeWrapper ${simplexUnwrapped}/bin/simplex $out/bin/simplex \
-              --prefix PATH : ${pkgs.lib.makeBinPath runtimeDeps}
+              --prefix PATH : ${pkgs.lib.makeBinPath deps} \
+              ${pkgs.lib.concatMapStringsSep " " (f: "--add-flags ${pkgs.lib.escapeShellArg f}") flags}
           '';
+        simplex = wrap "simplex" runtimeDeps [ ];
+        simplexFull = wrap "simplex-full" (runtimeDeps ++ diagramTools) diagramFlags;
       in
       {
         packages = {
           simplex = simplex;
           simplex-unwrapped = simplexUnwrapped;
+          # with plantuml, ditaa and mermaid-cli too
+          simplex-full = simplexFull;
           default = simplex;
         };
 
@@ -95,6 +112,16 @@
             # tests/tools/check-docs.py and check-grammar.py
             pkgs.python3
           ];
+        };
+
+        # The real diagram tools, for tests/tools/check-renderers.py (the
+        # test suite itself only uses fake scripts).  mermaid-cli needs a
+        # browser, so it is left out; the check skips it.
+        devShells.renderers = pkgs.mkShell {
+          nativeBuildInputs = [ pkgs.python3 pkgs.graphviz pkgs.gnuplot pkgs.jre pkgs.plantuml pkgs.ditaa ];
+          SIMPLEX_JAVA = java;
+          SIMPLEX_PLANTUML = plantumlJar;
+          SIMPLEX_DITAA = ditaaJar;
         };
 
         # Emacs with tree-sitter support and a C compiler, for

@@ -237,14 +237,26 @@ Keep the leniency described above; each step is checked against the golden tests
 
 ## 6. Build, CI and distribution
 
-- [ ] Verify the CI workflow on GitHub. It has only been run locally.
-- [ ] Test the diagram renderers against real graphviz, gnuplot, mermaid and
-      PlantUML. They are only tested with fake scripts.
-- [ ] Wrapped Nix package: the default `.#simplex` has not been built here
-      (it pulls in all of texlive). Add the Java tools (ditaa, plantuml) and
-      mermaid-cli as optional runtime tools.
-- [ ] Decide the dependency version policy (the upper bounds are the tested
-      versions plus one major).
+- [ ] Verify the CI workflow on GitHub. It has only been run locally: every
+      step has been run with `nix develop`, and `actionlint` finds nothing
+      but a shellcheck note on an old step. The new jobs `renderers` and
+      `package` have not run on GitHub.
+- [x] Test the diagram renderers against real tools. Done:
+      `tests/tools/check-renderers.py` renders a block of each kind and checks
+      the image (graphviz, gnuplot, PlantUML and ditaa all pass here; CI job
+      `renderers`, shell `nix develop .#renderers`). Not done: mermaid-cli (it
+      needs a browser).
+- [x] Wrapped Nix package: `.#simplex-unwrapped` builds in the sandbox and
+      runs the tests; `.#simplex` was built and made a PDF and a page with
+      graphviz and gnuplot from an empty environment. New `.#simplex-full`
+      has the Java tools and mermaid-cli (the wrapper passes `--java=`,
+      `--plantuml=` and `--ditaa=`; its wrapper was checked with PlantUML and
+      ditaa, the package itself was not built here: mermaid-cli pulls in a
+      browser). Not done: `texlive.combined.scheme-full` is deprecated and goes
+      away with nixpkgs 27.05; `texliveFull` is the replacement and was not
+      built (about 150 more derivations to fetch).
+- [x] Dependency version policy: see README "Dependencies and versions". The
+      bounds in `simplex.cabal` follow it.
 - [ ] Squash and release: update the version, `README.md` "What's new" and the
       cabal description from `CHANGELOG.md`.
 

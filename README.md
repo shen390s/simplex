@@ -99,6 +99,29 @@ with:
 
 The resulting executable is placed at `result/bin/simplex`.
 
+`nix build .#simplex-full` also wraps in what the `.plantuml`, `.ditaa`
+and `.mermaid` blocks need (a Java runtime, PlantUML, ditaa and
+mermaid-cli, whose browser makes the package much bigger). The jars
+are passed with `--java=`, `--plantuml=` and `--ditaa=`, so the same
+options of your own still win. `nix build .#simplex-unwrapped` is
+simplex alone, and runs the test suite when it is built.
+
+Dependencies and versions
+-------------------------
+
+Simplex depends on the libraries that come with GHC, and on `split` and
+`random`. The bounds in `simplex.cabal` follow these rules:
+
+* The upper bound of a package is the first major version above the newest
+  one that has been tested (so `process < 1.7` when 1.6 is tested; for
+  `base`, the release of GHC after the tested one). A newer GHC is tried by
+  moving the pinned `nixpkgs` (`nix flake update`); when the build and the
+  tests pass, the bounds are raised in the same change.
+* The lower bound is the version that comes with the oldest GHC that is
+  supported, GHC 9.4. The versions below that are not supported.
+* What is tested is the GHC of the pinned `nixpkgs` (GHC 9.10.3 now) and
+  the versions of the libraries in it. The lower bounds are not tested.
+
 On Ubuntu
 ---------
 
