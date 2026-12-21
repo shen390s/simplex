@@ -203,6 +203,12 @@ build opts file = do
 
     unless (null ws) $ hPutStrLn stderr ""
     mapM_ (hPutStrLn stderr) ws
+
+    -- --strict: a document that has warnings is not built (the files made for
+    -- it so far are removed, as for any other failure)
+    when (optStrict opts && not (null ws)) $
+        throwIO (Failure [ show (length ws) ++ (if length ws == 1 then " warning" else " warnings")
+                           ++ " (--strict): nothing was built" ] generated)
     say' "."
 
     when (writesOutput && optType opts == HTML) $ do

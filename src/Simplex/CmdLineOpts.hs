@@ -45,7 +45,7 @@ data Flag = Help | Verbose | Print | NoClean
           | Watch String | DryRun | Type String
           | Density String | Quality String | Crop
           | Convert String | Force | Version
-          | ListSymbols String | ThreeTimes
+          | ListSymbols String | ThreeTimes | Strict
     deriving (Show, Eq)
 
 data Opts = Opts {
@@ -59,6 +59,7 @@ data Opts = Opts {
     optCrop     :: Bool,
     optForce    :: Bool,
     optThreeTimes :: Bool,
+    optStrict   :: Bool,
     optListSymbols :: Maybe String,
     optWatch    :: Maybe Int,
     optDensity  :: Int,
@@ -86,6 +87,7 @@ defOpts = Opts {
     optCrop     = False,
     optForce    = False,
     optThreeTimes = False,
+    optStrict   = False,
     optListSymbols = Nothing,
     optWatch    = Nothing,
     optDensity  = 150,
@@ -123,6 +125,7 @@ cmdOpts = [
         Option ""  ["plantuml"] (ReqArg PlantUML  "")  "Path to plantuml.jar",
         Option "w" ["watch"]    (OptArg (Watch . fromMaybe "2000") "") "Watch files or folder (optionally amount of time in ms)",
         Option "3" ["three-times"] (NoArg ThreeTimes) "Execute `pdflatex' three times instead of the default two times.",
+        Option ""  ["strict"]   (NoArg Strict)        "Treat warnings as errors: a document with warnings is not built.",
         Option "s" ["symbols"]  (OptArg (ListSymbols . fromMaybe "\\%s\n") "") "Show a list of symboles known to simplex.",
 
         Option ""  ["density", "dpi"] (ReqArg Density "") "For output type `png' only, specifies dpi.",
@@ -166,6 +169,7 @@ parseFlags argv =
                 Crop       -> opts { optCrop     = True }
                 Force      -> opts { optForce    = True }
                 ThreeTimes -> opts { optThreeTimes = True }
+                Strict     -> opts { optStrict   = True }
                 Watch d    -> opts { optWatch    = readNat d }
                 ListSymbols f -> opts { optListSymbols = Just f }
                 Density d  -> opts { optDensity  = fromMaybe (optDensity opts) (readNat d) }

@@ -3130,7 +3130,7 @@ newpage
                                     are left.
       -f        --force             Forces the creation of output files.
       -t , -T   --type=             Specify type of output (pdf, png,
-                                    tex, html)
+                                    tex, html, lwarp)
       -x        --pdflatex=         Path to `pdflatex' executable
       -k        --pdfcrop=          Path to `pdfcrop'
       -z        --graphviz=         Path to `dot' (graphviz)
@@ -3144,6 +3144,8 @@ newpage
                                     amount of time in ms)
       -3        --three-times       Execute `pdflatex' three times instead
                                     of the default two times.
+                --strict            Treat warnings as errors: a document
+                                    with warnings is not built.
       -s[]      --symbols[=]        Show a list of symboles known to
                                     simplex.
                 --density=, --dpi=  For output type `png' only,

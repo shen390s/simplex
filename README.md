@@ -170,6 +170,7 @@ you when you ask it for help (`--help` or `-h`):
                 --plantuml=         Path to plantuml.jar
       -w[]      --watch[=]          Watch files or folder (optionally amount of time in ms)
       -3        --three-times       Execute `pdflatex' three times instead of the default two times.
+                --strict            Treat warnings as errors: a document with warnings is not built.
       -s[]      --symbols[=]        Show a list of symbols known to simplex.
                 --density=, --dpi=  For output type `png' only, specifies dpi.
                 --quality=          For output type `png' only, specifies quality.

@@ -47,6 +47,10 @@
 
 ### Added
 
+* `--strict`: warnings are errors. A document that has warnings is not built
+  (the warnings are shown, the build stops with exit status 1). Together with
+  `--dry-run` it only checks the document. Off by default.
+
 * More warnings, each with `file:line`: an unclosed marker is now reported at
   the line where it is (for a paragraph, heading or definition), also in
   arrow paragraphs, remarks, table cells and captions; an empty heading; a

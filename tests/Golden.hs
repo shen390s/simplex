@@ -195,6 +195,13 @@ unitTests =
             latexSteps defOpts False "doc"
             == [ Step "pdflatex" ["-interaction=nonstopmode", "-file-line-error", "doc.tex"] True
                , Step "pdflatex" ["-interaction=nonstopmode", "-file-line-error", "doc.tex"] False ])
+    , ("--strict is an option of its own, and -s is still --symbols",
+            let flags a = either Just (const Nothing) (parseFlags a)
+            in  fmap (optStrict . fst) (flags ["--strict", "a.simplex"]) == Just True
+                && fmap (optStrict . fst) (flags ["a.simplex"]) == Just False
+                && fmap (optStrict . fst) (flags ["-s", "a.simplex"]) == Just False
+                && fmap (isJust . optListSymbols . fst) (flags ["-s"]) == Just True
+                && fmap snd (flags ["--strict", "a.simplex"]) == Just ["a.simplex"])
     , ("--three-times adds a third run",
             length (latexSteps defOpts { optThreeTimes = True } False "doc") == 3)
     , ("cjk documents use xelatex",

@@ -123,7 +123,12 @@ Keep the leniency described above; each step is checked against the golden tests
 
 ## 4. Features (from the Typst / Pollen / Punct review)
 
-- [ ] `--strict`: turn warnings into errors. Off by default.
+- [x] `--strict`: turn warnings into errors. Off by default. Done: after the
+      warnings are shown, a document that has any is not built (nothing is
+      written, no TeX run, the files made for diagrams are removed) and the
+      exit status is 1. It covers the warnings of simplex (problems of the
+      document, a missing image, a failed diagram tool), not those of TeX. With
+      `--dry-run` it is a check of the document.
 - [ ] Run the TeX engine only as often as needed (look for "Rerun" in the log
       or compare the `.aux` file) instead of a fixed two or three times.
 - [ ] Cache diagram renders by a hash of the block content, so `--watch` does
