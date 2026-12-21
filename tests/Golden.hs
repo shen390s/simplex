@@ -433,6 +433,17 @@ unitTests =
                 && "`v' is defined twice" `isInfixOf` (e2 !! 6)
                 && "a quote is not closed" `isInfixOf` (e2 !! 7)
                 && "`t' has no program" `isInfixOf` (e2 !! 8))
+    , ("the abstract has smaller margins on a narrow screen",
+            let page = html "@abstract\n    A summary.\n\n.   text\n"
+                rule1 = ".abstract { margin: 1em 3em;"
+                rule2 = "@media (max-width: 40em) { .abstract { margin: 1em 0.5em; } }"
+                pos needle hay = length (takeWhile (not . isPrefixOf needle) (iterate' hay))
+                iterate' [] = [[]]
+                iterate' s@(_ : r) = s : iterate' r
+            in  rule1 `isInfixOf` page && rule2 `isInfixOf` page
+                -- after the general rule, so that it wins, and before the dark and print rules
+                && pos rule1 page < pos rule2 page
+                && pos rule2 page < pos "@media (prefers-color-scheme: dark)" page)
     , ("a macro can have text for one backend",
             let via b s = toTeX defaultConfig (parse (map snd (expandMacros (MacroEnv isReserved b) (lexLocated "f" s))))
                 msgs b s = [ m | (TControl ".error", TBlock m) <- zip ts (drop 1 ts) ]

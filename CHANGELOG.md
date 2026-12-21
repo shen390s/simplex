@@ -4,6 +4,9 @@
 
 ### Changed behaviour
 
+* In HTML output the abstract has smaller side margins on a screen that is
+  narrower than 40 em (it kept the 3 em of a wide page, which left a column
+  of about 220 px on a phone).
 * The TeX engine is run as often as the document needs, not twice: again while
   its log asks for it (references, contents or outlines that were not known
   yet), at most four times. A document whose contents list pushes the page

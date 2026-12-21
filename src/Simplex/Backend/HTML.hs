@@ -622,6 +622,8 @@ defaultStyle = unlines
     , "h1.title { margin-bottom: 0.2em; }"
     , ".authors, .date { margin: 0.2em 0; }"
     , ".abstract { margin: 1em 3em; font-size: 0.95em; }"
+    -- on a narrow screen the page padding is enough
+    , "@media (max-width: 40em) { .abstract { margin: 1em 0.5em; } }"
     , "pre { background: #f4f4f4; padding: 0.6em 0.8em; overflow-x: auto; }"
     , "code { font-family: monospace; }"
     , "table { border-collapse: collapse; margin: 1em auto; }"
