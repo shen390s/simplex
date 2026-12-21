@@ -5,7 +5,7 @@
 -- document has math.  Things that only make sense for TeX (the @preamble,
 -- lengths, @latex blocks, page styles) are left out.
 module Simplex.Backend.HTML (
-        htmlBackend, htmlText, safeUrl
+        htmlBackend, htmlText, safeUrl, htmlPageFile
     ) where
 
 import Simplex.Parser hiding (Math, Verb)
@@ -18,7 +18,7 @@ import Simplex.Inline
 import Simplex.Symbols (safeTeX)
 import Simplex.Util (when')
 
-import Data.Char (isAlphaNum, isDigit, isSpace)
+import Data.Char (isAlphaNum, isAscii, isDigit, isSpace)
 import Data.List (isPrefixOf, isSuffixOf, isInfixOf, intercalate, stripPrefix)
 import Data.Maybe (fromMaybe)
 
@@ -31,6 +31,8 @@ htmlBackend = Backend {
         bNotes        = htmlNotes,
         bHeading      = htmlHeading,
         bToc          = htmlToc,
+        bSplit        = htmlSplit,
+        bTarget       = htmlTarget,
         bParagraph    = \s -> "<p>" ++ htmlText s ++ "</p>\n",
         bRule         = "<hr>\n",
         bArrow        = \a s -> "<p class=\"arrow\"><span class=\"sym\">" ++ arrowSymbol a ++ "</span> "
@@ -63,7 +65,7 @@ arrowSymbol a = case a of
 -- The document
 
 htmlHead :: Config -> [Block] -> [(String, String)] -> String
-htmlHead _cfg blocks props = concat
+htmlHead cfg blocks props = concat
     [ "<!DOCTYPE html>\n<html", maybe "" (\l -> " lang=\"" ++ l ++ "\"") lang, ">\n<head>\n"
     , "<meta charset=\"utf-8\">\n"
     , "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
@@ -72,8 +74,9 @@ htmlHead _cfg blocks props = concat
     , maybe "" (\c -> "<link rel=\"stylesheet\" href=\"" ++ escape (safeUrl c) ++ "\">\n") (lookup "css" props)
     , if usesMath blocks then mathSupport props else ""
     , "</head>\n<body>\n"
-    , header
-    , abstract
+    , htmlNav cfg
+    , if oPage cfg == 0 then header else ""
+    , if oPage cfg == 0 then abstract else ""
     , "<main>\n"
     ]
     where
@@ -117,7 +120,63 @@ htmlFoot :: Config -> [Note] -> String
 htmlFoot opt notes = when' (oFigure opt) "</figure>\n"
     ++ when' (oColumns opt > 0) "</div>\n"
     ++ htmlNotes notes
-    ++ "</main>\n</body>\n</html>\n"
+    ++ "</main>\n" ++ htmlNav opt ++ "</body>\n</html>\n"
+
+------------------------------------------------------------------------
+-- Pages
+
+-- | The name of the file of a page: the first page is @base.html@, the next
+-- ones @base-1.html@, @base-2.html@ and so on.
+htmlPageFile :: String -> Int -> String
+htmlPageFile base n
+    | n == 0    = base ++ ".html"
+    | otherwise = base ++ "-" ++ show n ++ ".html"
+
+-- | A file name as the address of a link.
+urlPath :: String -> String
+urlPath = concatMap enc
+    where
+        enc c | isAscii c && (isAlphaNum c || c `elem` "-_.~/") = [c]
+              | otherwise = concatMap pct (utf8 (fromEnum c))
+        pct b = ['%', hex (b `div` 16), hex (b `mod` 16)]
+        hex d = "0123456789ABCDEF" !! d
+        utf8 o
+            | o < 0x80    = [o]
+            | o < 0x800   = [0xC0 + o `div` 64, 0x80 + o `mod` 64]
+            | o < 0x10000 = [0xE0 + o `div` 4096, 0x80 + (o `div` 64) `mod` 64, 0x80 + o `mod` 64]
+            | otherwise   = [ 0xF0 + o `div` 262144, 0x80 + (o `div` 4096) `mod` 64
+                            , 0x80 + (o `div` 64) `mod` 64, 0x80 + o `mod` 64 ]
+
+-- | The address of an anchor on a page, as seen from the page being written:
+-- just the anchor on the same page (or in a document of one page).
+htmlTarget :: Config -> Int -> String -> String
+htmlTarget cfg page anchor = file ++ "#" ++ anchor
+    where
+        file | oPages cfg > 1 && page /= oPage cfg = urlPath (htmlPageFile (oBase cfg) page)
+             | otherwise = ""
+
+-- | A heading of this level starts a new file when it is not deeper than the
+-- value of @filedepth.  Without the directive the document is one file.
+htmlSplit :: [(String, String)] -> Heading -> Bool
+htmlSplit props h = maybe False (\d -> headingRank h <= d) (lookup "filedepth" props >>= readInt)
+
+readInt :: String -> Maybe Int
+readInt v = case reads v of
+    [(n, "")] -> Just n
+    _         -> Nothing
+
+-- | Links to the previous page, the first page and the next page.
+htmlNav :: Config -> String
+htmlNav cfg
+    | oPages cfg <= 1 = ""
+    | otherwise = "<nav class=\"pages\">" ++ prev ++ top ++ next ++ "</nav>\n"
+    where
+        p = oPage cfg
+        link k label = "<a href=\"" ++ escape (urlPath (htmlPageFile (oBase cfg) k)) ++ "\">" ++ label ++ "</a>"
+        none = "<span></span>"
+        prev = if p > 0 then link (p - 1) "&laquo; Previous" else none
+        top  = if p > 0 then link 0 "Top" else none
+        next = if p < oPages cfg - 1 then link (p + 1) "Next &raquo;" else none
 
 -- | The end notes: a numbered list, each note with a link back to its mark.
 htmlNotes :: [Note] -> String
@@ -174,26 +233,22 @@ number info
 -- | The table of contents: the headings as nested lists, as deep as
 -- @tocdepth allows (like LaTeX, 3 if it is not given: parts are -1, chapters
 -- 0, sections 1).
-htmlToc :: [(String, String)] -> [(HeadingInfo, [Inline])] -> String
-htmlToc props entries
+htmlToc :: Config -> [(String, String)] -> [(HeadingInfo, [Inline])] -> String
+htmlToc cfg props entries
     | null shown = ""
     | otherwise  = "<nav class=\"toc\">\n<h2>Contents</h2>\n" ++ list shown ++ "</nav>\n"
     where
         depth = fromMaybe 3 (lookup "tocdepth" props >>= readInt)
-        shown = [ (rank (hLevel i), "<a href=\"#" ++ headingId i ++ "\">" ++ number i ++ htmlText (filter (not . isNote) t) ++ "</a>")
+        shown = [ (rank (hLevel i), "<a href=\"" ++ escape (htmlTarget cfg (hPage i) (headingId i)) ++ "\">" ++ number i ++ htmlText (filter (not . isNote) t) ++ "</a>")
                 | (i, t) <- entries, rank (hLevel i) <= depth ]
         isNote n = case n of { Footnote _ _ -> True; FootnoteLink _ _ _ -> True; _ -> False }
-        rank h = case h of
-            HPart -> -1; HChapter -> 0; HSection -> 1; HSubsection -> 2; HSubsubsection -> 3 :: Int
+        rank = headingRank
         list es = "<ol>\n" ++ items es ++ "</ol>\n"
         -- the deeper headings after an entry are inside it
         items [] = ""
         items ((r, h) : rest) =
             let (deeper, rest') = span ((> r) . fst) rest
             in  "<li>" ++ h ++ (if null deeper then "" else "\n" ++ list deeper) ++ "</li>\n" ++ items rest'
-        readInt v = case reads v of
-            [(n, "")] -> Just n
-            _         -> Nothing
 
 ------------------------------------------------------------------------
 -- Lists
@@ -351,7 +406,7 @@ htmlText = concatMap node
         node (LinkCode u t _) = link u (Just (code u ++ maybe "" ((" \8211 " ++) . htmlText . lead) t))
         node (NoteRef k) = "<sup class=\"fnref\"><a id=\"fnref-" ++ show k ++ "\" href=\"#fn-" ++ show k
                            ++ "\">" ++ show k ++ "</a></sup>"
-        node (NumRef l n) = "<a href=\"#" ++ escape l ++ "\">" ++ escape n ++ "</a>"
+        node (NumRef l n href) = "<a href=\"" ++ escape href ++ "\">" ++ escape (if null n then l else n) ++ "</a>"
         node (Ref l)     = "<a href=\"#" ++ escape l ++ "\">" ++ escape l ++ "</a>"
         node (PageRef l) = "<a href=\"#" ++ escape l ++ "\">" ++ escape l ++ "</a>"
 
@@ -461,6 +516,7 @@ defaultStyle = unlines
     , "table.top1 { border-top: 1px solid; } table.top2 { border-top: 3px double; }"
     , ".sc { font-variant: small-caps; }"
     , ".num { margin-right: 0.4em; }"
+    , "nav.pages { display: flex; justify-content: space-between; margin: 1em 0; }"
     , "sup.fnref { font-size: 0.75em; } sup.fnref a, a.back { text-decoration: none; }"
     , "section.notes { margin-top: 2em; border-top: 1px solid #ccc; font-size: 0.9em; }"
     , "figcaption { font-size: 0.95em; }"

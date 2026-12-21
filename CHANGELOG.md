@@ -46,7 +46,8 @@
 * Experimental native HTML output: `--type=html5` writes a single HTML5 file
   without running TeX. The `html` type (lwarp) is unchanged. It has a table
   of contents, section numbers, numbered figures, footnotes as end notes and
-  references that show the number of their section or figure.
+  references that show the number of their section or figure. `@filedepth`
+  splits it into several linked files.
 
 * Warnings for inline markers that are not closed (`*`, `**`, `_`, `//`, `$`,
   `\#`, `\^`, `\[`, `\{`): the rest of the text is affected, as before, but

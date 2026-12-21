@@ -23,7 +23,9 @@ What's new in v0.4.0
     without a TeX run. Math is shown with MathJax (loaded from a CDN, only
     for documents with math), or offline with `@katex <dir>` (a local KaTeX)
     or `@mathjax <script>`. Footnotes become numbered end notes, and `\<label>`
-    shows the section or figure number. TeX-only parts (`@preamble`, lengths, `.latex`
+    shows the section or figure number. `@filedepth <n>` splits the output
+    into several files (`name.html`, `name-1.html`, ...) at the headings up
+    to that depth, with links between them. TeX-only parts (`@preamble`, lengths, `.latex`
     blocks, page styles) are left out. Images are linked, not embedded.
   * HTML output. Use `--type=html`; the document is built with
     `lwarp` and `latexmk`. New directives control the HTML:

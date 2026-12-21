@@ -10,7 +10,7 @@ import Prelude hiding (lex)
 
 import Control.Exception (bracket, evaluate, finally)
 import Control.Monad (forM, unless)
-import Data.List (isInfixOf, isPrefixOf, sort)
+import Data.List (isInfixOf, isPrefixOf, isSuffixOf, sort)
 import Data.Maybe (isJust, isNothing)
 import System.Directory (createDirectoryIfMissing, doesFileExist, getCurrentDirectory, getDirectoryContents,
                          getPermissions, getTemporaryDirectory, removeDirectoryRecursive,
@@ -26,7 +26,7 @@ import Simplex.Build
 import Simplex.CmdLineOpts (OutType (..), Opts (..), defOpts, outExt, parseFlags, parseOutType)
 import Simplex.ConfigData (Config (..), defaultConfig)
 import Simplex.EscapeTeX (escapeTeX, plainTeX, renderInline)
-import Simplex.Backend (Backend (..), renderDocument)
+import Simplex.Backend (Backend (..), renderDocument, renderPages)
 import Simplex.Backend.LaTeX (latexBackend)
 import Simplex.Backend.HTML (htmlBackend, safeUrl)
 import Simplex.Parser (Block (..), Document (..), Pos (..), Token (..), directivesOf, lex, lexLocated, loadIncludesFrom, parse, parseLocated, showPos)
@@ -72,6 +72,10 @@ golden update src = do
                     >> return ok
 
 -- | Small direct checks that do not need a fixture file.
+-- | The pages of the HTML for a document, in files called @doc@, @doc-1@, ...
+htmlPages :: String -> [String]
+htmlPages = renderPages htmlBackend defaultConfig { oBase = "doc" } . parse . lex
+
 -- | The HTML for a document.
 html :: String -> String
 html = renderDocument htmlBackend defaultConfig . parse . lex
@@ -554,6 +558,53 @@ unitTests =
     , ("html: notes in a table are numbered with the notes around it",
             html ".   a\\^one^\n\n>   b\\^two^\n\n.   c\\^three^\n"
             `hasAll` [ "id=\"fnref-1\"", "<td>b<sup class=\"fnref\"><a id=\"fnref-2\"", "id=\"fnref-3\"" ])
+    , ("html: filedepth splits the document into pages",
+            let ps = htmlPages "@filedepth 1\n\n@title T\n\ntableofcontents\n\n=   One\n\nlabel one\n\n.   See \\<two>.\n\n=   Two\n\nlabel two\n\n.   Back \\<one> and note\\^n^.\n\n=   Three\n"
+            in  length ps == 4
+                && all (\p -> "<!DOCTYPE html>" `isPrefixOf` p && "</html>\n" `isSuffixOf` p) ps
+                && "<h1 class=\"title\">T</h1>" `isInfixOf` (ps !! 0)
+                && not ("<h1 class=\"title\">" `isInfixOf` (ps !! 1))
+                && "<h2 id=\"heading-4\"><span class=\"num\">2</span> Two</h2>" `isInfixOf` (ps !! 2)
+                && not ("<h2 id=\"heading-4\">" `isInfixOf` (ps !! 0)))
+    , ("html: pages link to each other",
+            let ps = htmlPages "@filedepth 1\n\n@title T\n\ntableofcontents\n\n=   One\n\nlabel one\n\n.   See \\<two>.\n\n=   Two\n\nlabel two\n\n.   Back \\<one> and note\\^n^.\n\n=   Three\n"
+            in  "<nav class=\"pages\"><span></span><span></span><a href=\"doc-1.html\">Next &raquo;</a></nav>" `isInfixOf` (ps !! 0)
+                && hasAll (ps !! 1) [ "<a href=\"doc.html\">&laquo; Previous</a><a href=\"doc.html\">Top</a><a href=\"doc-2.html\">Next &raquo;</a>" ]
+                && "<a href=\"doc-2.html\">&laquo; Previous</a><a href=\"doc.html\">Top</a><span></span>" `isInfixOf` (ps !! 3))
+    , ("html: the contents and references find the right page",
+            let ps = htmlPages "@filedepth 1\n\n@title T\n\ntableofcontents\n\n=   One\n\nlabel one\n\n.   See \\<two>.\n\n=   Two\n\nlabel two\n\n.   Back \\<one> and note\\^n^.\n\n=   Three\n"
+            in  hasAll (ps !! 0) [ "<a href=\"doc-1.html#heading-1\"><span class=\"num\">1</span> One</a>"
+                                 , "<a href=\"doc-2.html#heading-4\"><span class=\"num\">2</span> Two</a>"
+                                 , "<a href=\"doc-3.html#heading-7\">" ]
+                && "See <a href=\"doc-2.html#two\">2</a>" `isInfixOf` (ps !! 1)
+                && "Back <a href=\"doc-1.html#one\">1</a>" `isInfixOf` (ps !! 2)
+                && "<a href=\"#heading-4\">" `notInfixOf` (ps !! 0))
+    , ("html: end notes stay on their page, the numbers go on",
+            let ps = htmlPages "@filedepth 1\n\n@title T\n\ntableofcontents\n\n=   One\n\nlabel one\n\n.   See \\<two>.\n\n=   Two\n\nlabel two\n\n.   Back \\<one> and note\\^n^.\n\n=   Three\n"
+            in  "<li id=\"fn-1\" value=\"1\">n " `isInfixOf` (ps !! 2)
+                && not ("<section class=\"notes\">" `isInfixOf` (ps !! 0))
+                && not ("<section class=\"notes\">" `isInfixOf` (ps !! 1))
+                && not ("<section class=\"notes\">" `isInfixOf` (ps !! 3))
+                && "<li id=\"fn-2\" value=\"2\">m " `isInfixOf` (htmlPages "@filedepth 1\n\n=  A\n\n.   a\\^n^\n\n=  B\n\n.   b\\^m^\n" !! 1))
+    , ("html: figures are numbered across pages",
+            "Figure 2: y" `isInfixOf` (htmlPages "@filedepth 1\n\n=  A\n\nfigure\ncaption x\nendfigure\n\n=  B\n\nfigure\ncaption y\nendfigure\n" !! 1))
+    , ("html: only headings up to the depth start a page, and the first block does not",
+            length (htmlPages "@filedepth 1\n\n=  A\n\n=  B\n") == 2
+            && length (htmlPages "@filedepth 1\n\n=  A\n\n==  B\n\n=  C\n") == 2
+            && length (htmlPages "@filedepth 2\n\n=  A\n\n==  B\n\n=  C\n") == 3
+            && length (htmlPages "@filedepth 0\n\n=  A\n\n=  B\n") == 1
+            && length (htmlPages "@filedepth 0\n\n!!  A\n\n=  S\n\n!!  B\n") == 2
+            && length (htmlPages "=  A\n\n=  B\n") == 1
+            && length (htmlPages ".  x\n") == 1)
+    , ("html: a file name with spaces is written as an address",
+            let ps = renderPages htmlBackend defaultConfig { oBase = "my doc" } (parse (lex "@filedepth 1\n\n=  A\n\n.  x\n\n=  B\n"))
+            in  "href=\"my%20doc-1.html\"" `isInfixOf` (ps !! 0) && "href=\"my%20doc.html\"" `isInfixOf` (ps !! 1))
+    , ("html: page references point at the label, in the right file",
+            let ps = htmlPages "@filedepth 1\n\ntableofcontents\n\n=  A\n\nlabel a\n\n=  B\n\n.  See \\(a), \\(nolabel).\n"
+            in  "See <a href=\"doc-1.html#a\">1</a>, <a href=\"#nolabel\">nolabel</a>." `isInfixOf` (ps !! 2))
+    , ("html: a document of one page has no navigation",
+            not ("<nav class=\"pages\">" `isInfixOf` html "=  A\n\n.  x\n")
+            && length (renderPages latexBackend defaultConfig (parse (lex "@filedepth 1\n\n=  A\n\n=  B\n"))) == 1)
     , ("html: a document still open at the end is closed",
             html "figure\n\n.   a\n" `hasAll` [ "</figure>\n</main>" ])
     , ("html: LaTeX-only parts are left out",

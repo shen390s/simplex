@@ -159,11 +159,15 @@ Keep the leniency described above; each step is checked against the golden tests
       `@tocdepth`) and section numbers (as in LaTeX, numbered when there is a
       table of contents; chapters prefix their sections).
       Footnotes and references also work in table cells and captions.
-      Not done: page references (`\(label)`), splitting into several files (`@filedepth`), letter
-      documents, MathML (needs a TeX-to-MathML converter), copying or
-      embedding the images, and checking the output with a browser (only
-      well-formedness was checked here). When it is complete, `--type=html`
-      can switch to it and lwarp can go.
+      `@filedepth <n>` splits the output into several files (`name.html`,
+      `name-1.html`, ...) with previous/next links, a contents list and
+      references that link across files, and notes at the end of each file.
+      A page reference (`\(label)`) points at the label, like `\<label>`.
+      Not done: letter documents, MathML (needs a TeX-to-MathML converter),
+      file names from the section titles (as lwarp does) and `@sidetocdepth`,
+      copying or embedding the images, and checking the output with a browser
+      (only well-formedness and the links were checked). When it is complete,
+      `--type=html` can switch to it and lwarp can go.
 
 ## 6. Build, CI and distribution
 

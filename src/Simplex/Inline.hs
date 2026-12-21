@@ -34,7 +34,7 @@ data Inline
     | Ref String                           -- ^ @\\<label>@
     | PageRef String                       -- ^ @\\(label)@
     | NoteRef Int                          -- ^ the mark of an end note (made by a backend's driver)
-    | NumRef String String                 -- ^ a reference with the number it stands for
+    | NumRef String String String          -- ^ a reference: label, the number it stands for (may be empty), address
     deriving (Eq, Show)
 
 -- | Parses a text.

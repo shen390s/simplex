@@ -10,8 +10,8 @@ import Simplex.CmdLineOpts
 import Simplex.Parser
 import Simplex.Specials
 import Simplex.ToTeX
-import Simplex.Backend (renderDocument)
-import Simplex.Backend.HTML (htmlBackend)
+import Simplex.Backend (renderPages)
+import Simplex.Backend.HTML (htmlBackend, htmlPageFile)
 import Simplex.Util
 
 import Text.Printf
@@ -172,14 +172,15 @@ build opts file = do
     tok <- loadIncludesFrom file (lexLocated file c) >>= loadHashbangs
 
     say' "."
-    let cfg = defaultConfig { oStandalone = optType opts == PNG, oHtml = optType opts == HTML }
+    let cfg = defaultConfig { oStandalone = optType opts == PNG, oHtml = optType opts == HTML, oBase = base }
         (parsed, positions) = parseLocated tok
 
     (spec, doc) <- if optDryRun opts
                      then return (newSpec, parsed)
                      else processSpecials opts newSpec parsed
 
-    let tex = if optType opts == HTML5 then renderDocument htmlBackend cfg doc else toTeX cfg doc
+    let htmlPages = renderPages htmlBackend cfg doc
+        tex = if optType opts == HTML5 then concat htmlPages else toTeX cfg doc
         -- the specials replace each block by exactly one block, so the
         -- positions of the parsed document still line up
         where' i = maybe file showPos (lookup i (zip [0 :: Int ..] positions))
@@ -193,8 +194,9 @@ build opts file = do
     say' "."
 
     when (writesOutput && optType opts == HTML5) $ do
-        io [] $ withFile (base ++ ".html") WriteMode $ \hOut -> hSetEncoding hOut utf8 >> hPutStr hOut tex
-        say' "."
+        forM_ (zip [0 :: Int ..] htmlPages) $ \(n, text) -> do
+            io [] $ withFile (htmlPageFile base n) WriteMode $ \hOut -> hSetEncoding hOut utf8 >> hPutStr hOut text
+            say' "."
 
     when (writesOutput && optType opts /= HTML5) $ do
         io [] $ writeFile (base ++ ".tex") tex

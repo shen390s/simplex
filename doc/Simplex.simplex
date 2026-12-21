@@ -1621,8 +1621,16 @@ newpage
     command to actually insert the endnotes (like \#tableofcontents#).
 
 ::  @filedepth:
-    Only for \#html# output: how deep the document is split into separate
-    HTML files (sets lwarp's \#FileDepth# counter).
+    Only for \#html# and \#html5# output: how deep the document is split into
+    separate HTML files. With \#html# this sets lwarp's \#FileDepth# counter.
+    With \#html5# a heading that is not deeper than this value starts a new
+    file (parts are -1, chapters 0, sections 1, and so on; without the
+    directive the document is one file). The first file, \#name.html#, holds
+    everything before the first such heading (the title and the table of
+    contents); the others are \#name-1.html#, \#name-2.html# and so on. Every
+    file links to the previous and next one, and references and the table of
+    contents link across files. Footnotes are written at the end of the file
+    they are in.
 
 ::  @fontsize:
     The standard font size in this document. Defaults to 12pt.

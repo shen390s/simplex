@@ -4,12 +4,12 @@
 --
 -- A 'Backend' is a record of functions, one for each kind of block.  The
 -- text of a block comes as a tree ("Simplex.Inline"), so a backend never
--- parses markup.  'renderDocument' walks the blocks of a document and
+-- parses markup.  'renderPages' walks the blocks of a document and
 -- calls the backend; it knows nothing about the output format.  The LaTeX
 -- backend is "Simplex.Backend.LaTeX".
 module Simplex.Backend (
         Backend (..), Note, PTable (..), CellText (..), Heading (..), HeadingInfo (..), Arrow (..), DescKind (..), ListItem (..),
-        renderDocument, blockTexts
+        renderDocument, renderPages, headingRank, blockTexts
     ) where
 
 import Simplex.Parser
@@ -26,13 +26,20 @@ import Data.List (intercalate, mapAccumL)
 data Heading = HPart | HChapter | HSection | HSubsection | HSubsubsection
     deriving (Eq, Show)
 
+-- | The depth of a level, as the directives @tocdepth and @filedepth count
+-- it: parts are -1, chapters 0, sections 1, and so on.
+headingRank :: Heading -> Int
+headingRank h = case h of
+    HPart -> -1; HChapter -> 0; HSection -> 1; HSubsection -> 2; HSubsubsection -> 3
+
 -- | What a backend is told about a heading besides its level and text: its
--- place among the blocks (a stable number for an anchor) and its section
--- number (empty when sections are not numbered).
+-- place among the blocks (a stable number for an anchor), its section
+-- number (empty when sections are not numbered) and the page it is on.
 data HeadingInfo = HeadingInfo {
         hLevel  :: Heading,
         hIndex  :: Int,
-        hNumber :: String
+        hNumber :: String,
+        hPage   :: Int
     } deriving (Eq, Show)
 
 -- | The paragraphs that start with an arrow (@=>@, @<=>@, ...).
@@ -68,9 +75,9 @@ type Note = (Int, [Inline])
 -- The 'Config' is passed where the output depends on it; commands may
 -- change it for the blocks that follow ('bCommand').
 data Backend = Backend {
-        -- | Everything before the first block: the document class, packages,
-        -- the title.  Gets the configuration, the blocks (to see what the
-        -- document uses) and the directives.
+        -- | Everything before the first block of a page: the document class,
+        -- packages, the title.  Gets the configuration (with the number of the
+        -- page), the blocks (to see what the document uses) and the directives.
         bHead :: Config -> [Block] -> [(String, String)] -> String,
         -- | Everything after the last block, closing what is still open.
         -- Gets the end notes that have not been written yet.
@@ -85,7 +92,13 @@ data Backend = Backend {
         bHeading :: Config -> HeadingInfo -> [Inline] -> String,
         -- | The table of contents (the @tableofcontents command): the
         -- directives and every heading of the document.
-        bToc :: [(String, String)] -> [(HeadingInfo, [Inline])] -> String,
+        bToc :: Config -> [(String, String)] -> [(HeadingInfo, [Inline])] -> String,
+        -- | Whether a heading of this level starts a new page (a new file),
+        -- given the directives.  The first block never starts a page.
+        bSplit :: [(String, String)] -> Heading -> Bool,
+        -- | The address of an anchor on a page, as seen from the page being
+        -- written (@oPage@ of the configuration).
+        bTarget :: Config -> Int -> String -> String,
         bParagraph :: [Inline] -> String,
         bRule :: String,
         bArrow :: Arrow -> [Inline] -> String,
@@ -111,18 +124,39 @@ data Backend = Backend {
 -- | The footnotes that have been numbered, and those not yet written out.
 data Notes = Notes Int [Note]
 
--- | Writes a document.
+-- | Writes a document as one text.  A document that a backend splits into
+-- pages is written one page after the other.
 renderDocument :: Backend -> Config -> Document -> String
-renderDocument be cfg doc@(Document blocks props) =
-    concat (bHead be cfg' blocks props : go cfg' (Notes 0 []) (zip [0 ..] blocks))
+renderDocument be cfg doc = concat (renderPages be cfg doc)
+
+-- | Writes a document as pages (files).  A document is one page, unless the
+-- backend says that some headings start a new page ('bSplit').
+renderPages :: Backend -> Config -> Document -> [String]
+renderPages be cfg doc@(Document blocks props) =
+    pages True (page 0) (Notes 0 []) [bHead be (page 0) blocks props] (zip [0 ..] blocks)
     where
         cfg' = config cfg doc
-        heads = headings (doNumberSections cfg') blocks
-        labels = labelTable heads blocks
-        go opt (Notes _ pending) [] = [bFoot be opt pending]
-        go opt st ((i, b) : bs) =
-            let (opt', st', s) = renderBlock be props heads labels opt st i b
-            in  s : go opt' st' bs
+        heads0 = headings (doNumberSections cfg') blocks
+        -- the blocks that start a page: a split heading that is not the first block
+        splits = [ i | (i, (info, _)) <- heads0, i > 0, bSplit be props (hLevel info) ]
+        pageOf i = length (filter (<= i) splits)
+        heads = [ (i, (info { hPage = pageOf i }, t)) | (i, (info, t)) <- heads0 ]
+        labels = labelTable pageOf heads blocks
+        page n = cfg' { oPage = n, oPages = 1 + length splits }
+
+        -- @fresh@: no block of the page has been written yet
+        pages _ opt (Notes _ pending) acc [] = [finish opt pending acc]
+        pages fresh opt st@(Notes k pending) acc ((i, b) : bs)
+            | i `elem` splits && not fresh =
+                let n = pageOf i
+                    -- what is open is closed with the page; the rest is kept
+                    opt' = opt { oFigure = False, oColumns = 0, oPage = n }
+                in  finish opt pending acc : pages True opt' (Notes k []) [bHead be opt' blocks props] ((i, b) : bs)
+            | otherwise =
+                let (opt', st', s) = renderBlock be props heads labels opt st i b
+                in  pages False opt' st' (s : acc) bs
+
+        finish opt pending acc = concat (reverse acc) ++ bFoot be opt pending
 
 -- | The headings of a document, with the number of each: the chapter number
 -- if there are chapters, then the section, subsection and subsubsection
@@ -134,7 +168,7 @@ headings numbered blocks = go (0, 0, 0, 0 :: Int) (zip [0 ..] blocks)
         go _ [] = []
         go c ((i, b) : bs) = case level b of
             Just (h, s) -> let (c', n) = count h c
-                           in  (i, (HeadingInfo h i (if numbered then n else ""), parseInline (dropWhile isSpace s))) : go c' bs
+                           in  (i, (HeadingInfo h i (if numbered then n else "") 0, parseInline (dropWhile isSpace s))) : go c' bs
             Nothing     -> go c bs
         level b = case b of
             BPart s          -> Just (HPart, s)
@@ -153,18 +187,16 @@ headings numbered blocks = go (0, 0, 0, 0 :: Int) (zip [0 ..] blocks)
             where prefix ns = intercalate "." (map show ((if chapters then [c] else []) ++ ns))
 
 -- | What each label of the document stands for: the number of the figure it
--- is in, else the number of the section before it.  A label with no number
--- (the sections are not numbered) is not in the list.
-labelTable :: [(Int, (HeadingInfo, [Inline]))] -> [Block] -> [(String, String)]
-labelTable heads blocks = go "" False (0 :: Int) (zip [0 ..] blocks)
+-- is in, else the number of the section before it (empty if the sections are
+-- not numbered), and the page it is on.
+labelTable :: (Int -> Int) -> [(Int, (HeadingInfo, [Inline]))] -> [Block] -> [(String, (String, Int))]
+labelTable pageOf heads blocks = go "" False (0 :: Int) (zip [0 ..] blocks)
     where
         go _ _ _ [] = []
         go sec fig n ((i, b) : bs) = case b of
             BCommand "figure" _    -> go sec True (n + 1) bs
             BCommand "endfigure" _ -> go sec False n bs
-            BCommand "label" (l : _)
-                | null num  -> go sec fig n bs
-                | otherwise -> (l, num) : go sec fig n bs
+            BCommand "label" (l : _) -> (l, (num, pageOf i)) : go sec fig n bs
                 where num = if fig then show n else sec
             _ -> case lookup i heads of
                 Just (info, _) | hLevel info /= HPart -> go (hNumber info) fig n bs
@@ -172,7 +204,7 @@ labelTable heads blocks = go "" False (0 :: Int) (zip [0 ..] blocks)
 
 -- | Writes one block, and tells the configuration and the notes for the next
 -- ones.
-renderBlock :: Backend -> [(String, String)] -> [(Int, (HeadingInfo, [Inline]))] -> [(String, String)]
+renderBlock :: Backend -> [(String, String)] -> [(Int, (HeadingInfo, [Inline]))] -> [(String, (String, Int))]
             -> Config -> Notes -> Int -> Block -> (Config, Notes, String)
 renderBlock be props heads labels opt st i block = case block of
     BSection s       -> heading s
@@ -210,7 +242,7 @@ renderBlock be props heads labels opt st i block = case block of
     BTable t            -> table t
 
     BParagraph s -> let (st', s') = text st s in same st' (bParagraph be s')
-    BCommand "tableofcontents" _ -> same st (bToc be props (map snd heads))
+    BCommand "tableofcontents" _ -> same st (bToc be opt props (map snd heads))
     BCommand "endnotes" _
         | bResolve be -> let Notes n pending = st in (opt, Notes n [], bNotes be pending)
     BCommand c args -> let (opt', s) = bCommand be opt c args in (opt', st, s)
@@ -226,7 +258,9 @@ renderBlock be props heads labels opt st i block = case block of
             | bResolve be = numberNotes st' (rewrite ref (parseInline s))
             | otherwise   = (st', parseInline s)
         ref n = case n of
-            Ref l | Just num <- lookup l labels -> NumRef l num
+            Ref l | Just (num, pg) <- lookup l labels -> NumRef l num (bTarget be opt pg l)
+            -- a backend that resolves has no page numbers to show: it points at the label
+            PageRef l | Just (num, pg) <- lookup l labels -> NumRef l num (bTarget be opt pg l)
             _                                   -> n
 
         heading s = case lookup i heads of
