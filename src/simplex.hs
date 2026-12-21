@@ -220,7 +220,12 @@ build opts file = do
         io [] $ writeFile (base ++ ".tex") tex
         say' "."
 
-        -- run the TeX engine(s), or latexmk and lwarp for lwarp output
+        -- run the TeX engine as often as the document needs, or latexmk and
+        -- lwarp for lwarp output
+        when (usesPasses (optType opts)) $ do
+            settled <- texPasses opts cjk base (\step -> runStep opts generated step >> say' ".")
+            unless settled $ hPutStrLn stderr $
+                base ++ ": warning: the TeX engine still asked for another run after the last (the references or the contents may be wrong)"
         forM_ (latexSteps opts cjk base) $ \step -> do
             runStep opts generated step
             say' "."

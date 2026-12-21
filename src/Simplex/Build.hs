@@ -5,14 +5,17 @@
 -- left to @simplex.hs@, so this part can be tested without any LaTeX.
 module Simplex.Build (
         Step (..),
-        siblingTool, latexSteps, cropStep, convertStep,
-        cleanFiles, errorLines
+        siblingTool, latexSteps, engineStep, usesPasses, passLimits, needsRerun, texPasses,
+        cropStep, convertStep, cleanFiles, errorLines
     ) where
 
 import Simplex.CmdLineOpts
 
+import qualified Data.ByteString as B
+import qualified Data.ByteString.Char8 as BC
+import Control.Exception (IOException, try)
 import Data.Char (isDigit)
-import Data.List (isPrefixOf)
+import Data.List (isInfixOf, isPrefixOf)
 import System.FilePath (replaceFileName, takeFileName)
 
 -- | An external command to run.
@@ -33,22 +36,78 @@ siblingTool name pdflatex = replaceFileName pdflatex (replaceAll "pdflatex" name
 pdfOpts :: [String]
 pdfOpts = ["-interaction=nonstopmode", "-file-line-error"]
 
--- | The commands that turn @base.tex@ into the requested output.  @cjk@ is
--- whether the document asked for CJK support, which requires XeLaTeX.
+-- | The commands that turn @base.tex@ into the requested output, apart from
+-- the runs of the TeX engine for PDF and the image types, which 'texPasses'
+-- decides on while it goes.  @cjk@ is whether the document asked for CJK
+-- support, which requires XeLaTeX.
 latexSteps :: Opts -> Bool -> FilePath -> [Step]
 latexSteps opts cjk base = case optType opts of
-    TeX  -> []
-    HTML -> []
     Lwarp -> [ Step (siblingTool "latexmk" pdflatex) ["-pdf", mkOpt, tex] True
-            , Step (siblingTool "lwarpmk" pdflatex) ["html1"] True ]
-    _    -> Step latex (pdfOpts ++ [tex]) True
-          : Step latex (pdfOpts ++ [tex]) False
-          : [ Step latex (pdfOpts ++ [tex]) False | optThreeTimes opts ]
+             , Step (siblingTool "lwarpmk" pdflatex) ["html1"] True ]
+    _     -> []
+    where
+        pdflatex = optPdflatex opts
+        mkOpt    = if cjk then "-xelatex" else "-latex"
+        tex      = base ++ ".tex"
+
+-- | One run of the TeX engine on @base.tex@.  Only the first run is fatal: a
+-- later run that fails still leaves the PDF of the one before.
+engineStep :: Opts -> Bool -> FilePath -> Bool -> Step
+engineStep opts cjk base fatal = Step latex (pdfOpts ++ [base ++ ".tex"]) fatal
     where
         pdflatex = optPdflatex opts
         latex    = if cjk then siblingTool "xelatex" pdflatex else pdflatex
-        mkOpt    = if cjk then "-xelatex" else "-latex"
-        tex      = base ++ ".tex"
+
+-- | Whether the output type is made by running the TeX engine, as often as
+-- the document needs ('texPasses').
+usesPasses :: OutType -> Bool
+usesPasses t = t `elem` [PDF, PNG, JPG, GIF]
+
+-- | The fewest and the most runs of the engine.  A run can ask for another,
+-- and that one for yet another, as when the table of contents grows by a page.
+passLimits :: Opts -> (Int, Int)
+passLimits opts = (if optThreeTimes opts then 3 else 1, 4)
+
+-- | Whether the log of a run, and the auxiliary file changing during it, ask
+-- for another run: references or the contents were not known yet, or a
+-- package says so.  An undefined reference alone is not enough, since one
+-- that is misspelt stays undefined: the file has to have changed, so that
+-- another run could find it.
+needsRerun :: FilePath -> Bool -> String -> Bool
+needsRerun base auxChanged logText =
+       any (`isInfixOf` logText) asks
+    || (auxChanged && "There were undefined references" `isInfixOf` logText)
+    where
+        asks = [ "Rerun to get", "Rerun LaTeX", "Label(s) may have changed" ]
+               ++ [ "No file " ++ base ++ e ++ "." | e <- [".toc", ".lof", ".lot"] ]
+
+-- | Runs the TeX engine (with the given function) until the document has
+-- settled: once, and again while the log asks for it, but at least and at
+-- most as 'passLimits' says.  Tells whether it settled.  The first run can
+-- throw, as a failing step does.
+texPasses :: Opts -> Bool -> FilePath -> (Step -> IO ()) -> IO Bool
+texPasses opts cjk base run = do
+    before <- aux
+    run (engineStep opts cjk base True)
+    loop 1 before
+    where
+        (minPasses, maxPasses) = passLimits opts
+        aux = readIfThere (base ++ ".aux")
+        loop n before = do
+            after   <- aux
+            logText <- fmap (maybe "" BC.unpack) (readIfThere (base ++ ".log"))
+            let again = needsRerun base (after /= before) logText
+            if n < minPasses || again
+                then if n >= maxPasses
+                        then return (not again)
+                        else run (engineStep opts cjk base False) >> loop (n + 1) after
+                else return True
+
+-- | The contents of a file, or nothing when it cannot be read.
+readIfThere :: FilePath -> IO (Maybe B.ByteString)
+readIfThere f = do
+    r <- try (B.readFile f) :: IO (Either IOException B.ByteString)
+    return (either (const Nothing) Just r)
 
 -- | Crops @base.pdf@ into @base-crop.pdf@ (the caller renames it back).
 cropStep :: Opts -> FilePath -> Step

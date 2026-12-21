@@ -3014,6 +3014,16 @@ newpage
     The paths to these tools can be set on the command line with
     \#--gnuplot#, \#--mmdc#, \#--java#, \#--ditaa# and \#--plantuml#.
 
+    The images are kept in the directory \#.simplex-cache#, under a name
+    made from the kind of block and a hash of its text. A diagram is
+    rendered again only when its text has changed, which makes
+    \#--watch# quick. An image that has not been used for 30 days is
+    removed. \#--no-cache# renders everything again, and \#--cache-dir#
+    chooses another directory. \#.gnuplot# blocks are always rendered
+    again, since a gnuplot script can read data files that the text of
+    the block does not tell of. For HTML output the images are copied next
+    to the page.
+
 .#  .gnuplot
         plot sin(x)
 
@@ -3142,10 +3152,15 @@ newpage
                 --plantuml=         Path to plantuml.jar
       -w[]      --watch[=]          Watch files or folder (optionally
                                     amount of time in ms)
-      -3        --three-times       Execute `pdflatex' three times instead
-                                    of the default two times.
+      -3        --three-times       Run the TeX engine at least three
+                                    times (it is run as often as the
+                                    document needs, up to four).
                 --strict            Treat warnings as errors: a document
                                     with warnings is not built.
+                --no-cache          Render diagrams again, even when an
+                                    image of them is cached.
+                --cache-dir=        Where rendered diagrams are kept
+                                    (default .simplex-cache).
       -s[]      --symbols[=]        Show a list of symboles known to
                                     simplex.
                 --density=, --dpi=  For output type `png' only,

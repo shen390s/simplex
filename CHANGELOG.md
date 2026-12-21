@@ -4,6 +4,17 @@
 
 ### Changed behaviour
 
+* The TeX engine is run as often as the document needs, not twice: again while
+  its log asks for it (references, contents or outlines that were not known
+  yet), at most four times. A document whose contents list pushes the page
+  numbers now gets the third run it needs without `--three-times`, which
+  means at least three runs. A misspelt reference does not cause extra runs.
+* The images of diagrams are kept in `.simplex-cache/` and used again while
+  the text of the block is the same, so `--watch` renders only what changed
+  (`--no-cache`, `--cache-dir`). The `simplex-...` images and `.dot` files
+  no longer appear next to the document, and for PDF output they are no
+  longer made again for every build. A tool that exits without making an
+  image is reported.
 * `--type=html` now writes HTML5 itself, with no TeX run (see "Added"). The
   output built with `latexmk` and `lwarp` is `--type=lwarp`. `--type=html5`
   is the same as `html`. `@sidetocdepth` and `@nofilesectionnames` only

@@ -169,8 +169,10 @@ you when you ask it for help (`--help` or `-h`):
                 --ditaa=            Path to ditaa.jar
                 --plantuml=         Path to plantuml.jar
       -w[]      --watch[=]          Watch files or folder (optionally amount of time in ms)
-      -3        --three-times       Execute `pdflatex' three times instead of the default two times.
+      -3        --three-times       Run the TeX engine at least three times (it is run as often as the document needs, up to four).
                 --strict            Treat warnings as errors: a document with warnings is not built.
+                --no-cache          Render diagrams again, even when an image of them is cached.
+                --cache-dir=        Where rendered diagrams are kept (default .simplex-cache).
       -s[]      --symbols[=]        Show a list of symbols known to simplex.
                 --density=, --dpi=  For output type `png' only, specifies dpi.
                 --quality=          For output type `png' only, specifies quality.

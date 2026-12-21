@@ -18,3 +18,4 @@ _darcs
 # Nix build output
 result
 result-*
+.simplex-cache

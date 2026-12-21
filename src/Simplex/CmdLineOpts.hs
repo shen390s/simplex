@@ -46,6 +46,7 @@ data Flag = Help | Verbose | Print | NoClean
           | Density String | Quality String | Crop
           | Convert String | Force | Version
           | ListSymbols String | ThreeTimes | Strict
+          | NoCache | CacheDir String
     deriving (Show, Eq)
 
 data Opts = Opts {
@@ -60,6 +61,8 @@ data Opts = Opts {
     optForce    :: Bool,
     optThreeTimes :: Bool,
     optStrict   :: Bool,
+    optNoCache  :: Bool,
+    optCacheDir :: FilePath,
     optListSymbols :: Maybe String,
     optWatch    :: Maybe Int,
     optDensity  :: Int,
@@ -88,6 +91,8 @@ defOpts = Opts {
     optForce    = False,
     optThreeTimes = False,
     optStrict   = False,
+    optNoCache  = False,
+    optCacheDir = ".simplex-cache",
     optListSymbols = Nothing,
     optWatch    = Nothing,
     optDensity  = 150,
@@ -124,8 +129,10 @@ cmdOpts = [
         Option ""  ["ditaa"]    (ReqArg Ditaa    "")  "Path to ditaai.jar",
         Option ""  ["plantuml"] (ReqArg PlantUML  "")  "Path to plantuml.jar",
         Option "w" ["watch"]    (OptArg (Watch . fromMaybe "2000") "") "Watch files or folder (optionally amount of time in ms)",
-        Option "3" ["three-times"] (NoArg ThreeTimes) "Execute `pdflatex' three times instead of the default two times.",
+        Option "3" ["three-times"] (NoArg ThreeTimes) "Run the TeX engine at least three times (it is run as often as the document needs, up to four).",
         Option ""  ["strict"]   (NoArg Strict)        "Treat warnings as errors: a document with warnings is not built.",
+        Option ""  ["no-cache"] (NoArg NoCache)      "Render diagrams again, even when an image of them is cached.",
+        Option ""  ["cache-dir"] (ReqArg CacheDir "") "Where rendered diagrams are kept (default .simplex-cache).",
         Option "s" ["symbols"]  (OptArg (ListSymbols . fromMaybe "\\%s\n") "") "Show a list of symboles known to simplex.",
 
         Option ""  ["density", "dpi"] (ReqArg Density "") "For output type `png' only, specifies dpi.",
@@ -170,6 +177,8 @@ parseFlags argv =
                 Force      -> opts { optForce    = True }
                 ThreeTimes -> opts { optThreeTimes = True }
                 Strict     -> opts { optStrict   = True }
+                NoCache    -> opts { optNoCache  = True }
+                CacheDir d -> opts { optCacheDir = d }
                 Watch d    -> opts { optWatch    = readNat d }
                 ListSymbols f -> opts { optListSymbols = Just f }
                 Density d  -> opts { optDensity  = fromMaybe (optDensity opts) (readNat d) }

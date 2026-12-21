@@ -129,10 +129,24 @@ Keep the leniency described above; each step is checked against the golden tests
       exit status is 1. It covers the warnings of simplex (problems of the
       document, a missing image, a failed diagram tool), not those of TeX. With
       `--dry-run` it is a check of the document.
-- [ ] Run the TeX engine only as often as needed (look for "Rerun" in the log
-      or compare the `.aux` file) instead of a fixed two or three times.
-- [ ] Cache diagram renders by a hash of the block content, so `--watch` does
-      not re-render unchanged diagrams.
+- [x] Run the TeX engine only as often as needed instead of a fixed two or
+      three times. Done: after each run the log is read for the messages that
+      ask for another (`Rerun to get ...`, `Label(s) may have changed`, a
+      missing `.toc`/`.lof`/`.lot`), and the `.aux` file is compared for
+      undefined references; at most four runs, `--three-times` means at
+      least three. A fresh build always needs two (hyperref and lastpage
+      both ask), so this does not make ordinary documents faster; it gives a
+      third run to the documents that need one (a contents list that pushes
+      the page numbers) and stops at once when a misspelt reference stays
+      undefined. A stale `.aux` file left by `--no-clean` can save a run.
+- [x] Cache diagram renders by a hash of the block content, so `--watch` does
+      not re-render unchanged diagrams. Done: `.simplex-cache/` (see
+      `--cache-dir`, `--no-cache`), written under a temporary name and renamed
+      so that an interrupted run leaves nothing half made; images unused for
+      30 days are removed. gnuplot is not cached (its script can read data
+      files). Not done: a hash that includes the tool and its version, so a
+      newer graphviz does not replace the cached images by itself (use
+      `--no-cache`).
 - [ ] Watch files with inotify (or a similar event API) instead of polling.
 - [ ] `simplex --init <template>`: create a starting document.
 - [ ] User-defined commands as templates in the document (substitution of

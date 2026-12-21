@@ -9,13 +9,15 @@ module Main (main) where
 import Prelude hiding (lex)
 
 import Control.Exception (bracket, evaluate, finally)
+import Data.IORef (modifyIORef, newIORef, readIORef)
+import Data.Time (addUTCTime, diffUTCTime, getCurrentTime)
 import Control.Monad (forM, unless)
 import qualified Data.ByteString.Char8 as BC
 import Data.List (isInfixOf, isPrefixOf, isSuffixOf, sort)
 import Data.Maybe (isJust, isNothing)
 import System.Directory (createDirectoryIfMissing, doesFileExist, getCurrentDirectory, getDirectoryContents,
-                         getPermissions, getTemporaryDirectory, removeDirectoryRecursive,
-                         setCurrentDirectory, setOwnerExecutable, setPermissions)
+                         getModificationTime, getPermissions, getTemporaryDirectory, removeDirectoryRecursive,
+                         setCurrentDirectory, setModificationTime, setOwnerExecutable, setPermissions)
 import System.Environment (lookupEnv)
 import System.Exit (exitFailure)
 import System.FilePath (replaceExtension, takeExtension, (</>))
@@ -32,7 +34,7 @@ import Simplex.Backend.LaTeX (latexBackend)
 import Simplex.Backend.HTML (htmlBackend, safeImage, safeUrl)
 import Simplex.Embed (base64, dataUri, embedImages)
 import Simplex.Parser (Block (..), Document (..), Pos (..), Token (..), directivesOf, lex, lexLocated, loadIncludesFrom, parse, parseLocated, showPos)
-import Simplex.Specials (Plan (..), newSpec, plan, processSpecials, rendererFor, stemFor)
+import Simplex.Specials (Plan (..), newSpec, plan, processSpecials, pruneCache, rendererFor, stemFor)
 import Simplex.ToTeX (directiveProblems, toTeX, verbatimNames, warnings, warningsAt)
 import Simplex.Util (exec, isValidLength, readNat)
 
@@ -142,8 +144,7 @@ unitTests =
             == Just Plan {
                   planSource  = ("abc.dot", "digraph G {\na->b\n}\n")
                 , planCommand = ("dot", ["-Tjpeg", "-Kdot", "abc.dot", "-oabc.jpeg"])
-                , planOutput  = "abc.jpeg"
-                , planCleanup = ["abc.jpeg", "abc.dot"] })
+                , planOutput  = "abc.jpeg" })
     , ("graph plan uses neato",
             fmap planCommand (planFor defOpts "graph" "abc" "a--b")
             == Just ("dot", ["-Tjpeg", "-Kneato", "abc.dot", "-oabc.jpeg"])
@@ -157,8 +158,7 @@ unitTests =
             == Just Plan {
                   planSource  = ("abc.gp", "set terminal jpeg\nset output \"abc.jpeg\"\nplot x\n")
                 , planCommand = ("gnuplot", ["abc.gp"])
-                , planOutput  = "abc.jpeg"
-                , planCleanup = ["abc.jpeg", "abc.gp"] })
+                , planOutput  = "abc.jpeg" })
     , ("mermaid plan",
             fmap planCommand (planFor defOpts "mermaid" "abc" "graph TD")
             == Just ("mmdc", ["-i", "abc.mmd", "-o", "abc.png"]))
@@ -170,16 +170,10 @@ unitTests =
             == Just Plan {
                   planSource  = ("abc.plantuml", "@startuml\nA -> B\n@enduml\n")
                 , planCommand = ("java", ["-jar", "plantuml.jar", "abc.plantuml"])
-                , planOutput  = "abc.png"
-                , planCleanup = ["abc.png", "abc.plantuml"] })
+                , planOutput  = "abc.png" })
     , ("tool paths come from the options",
             fmap planCommand (planFor defOpts { optGraphviz = "/opt/dot" } "dot" "a" "x")
             == Just ("/opt/dot", ["-Tjpeg", "-Kdot", "a.dot", "-oa.jpeg"]))
-    , ("html output keeps the image",
-            fmap planCleanup (planFor defOpts { optType = HTML } "mermaid" "abc" "x")
-            == Just ["abc.mmd"]
-            && fmap planCleanup (planFor defOpts { optType = Lwarp } "mermaid" "abc" "x")
-            == Just ["abc.mmd"])
     , ("output types round-trip",
             map (fmap outExt . parseOutType) ["tex", "pdf", "png", "jpg", "gif", "html", "html5", "lwarp"]
             == map Just ["tex", "pdf", "png", "jpg", "gif", "html", "html", "html"]
@@ -191,10 +185,13 @@ unitTests =
             siblingTool "xelatex" "/opt/pdflatex-2024/bin/pdflatex" == "/opt/pdflatex-2024/bin/xelatex"
             && siblingTool "xelatex" "pdflatex" == "xelatex"
             && siblingTool "xelatex" "/usr/bin/mytex" == "/usr/bin/mytex")
-    , ("pdf runs the engine twice",
-            latexSteps defOpts False "doc"
-            == [ Step "pdflatex" ["-interaction=nonstopmode", "-file-line-error", "doc.tex"] True
-               , Step "pdflatex" ["-interaction=nonstopmode", "-file-line-error", "doc.tex"] False ])
+    , ("a run of the engine: the first is fatal, the later ones are not",
+            engineStep defOpts False "doc" True
+            == Step "pdflatex" ["-interaction=nonstopmode", "-file-line-error", "doc.tex"] True
+            && stepFatal (engineStep defOpts False "doc" False) == False
+            && null (latexSteps defOpts False "doc")
+            && usesPasses PDF && usesPasses PNG && not (usesPasses HTML) && not (usesPasses TeX)
+               && not (usesPasses Lwarp))
     , ("--strict is an option of its own, and -s is still --symbols",
             let flags a = either Just (const Nothing) (parseFlags a)
             in  fmap (optStrict . fst) (flags ["--strict", "a.simplex"]) == Just True
@@ -202,11 +199,28 @@ unitTests =
                 && fmap (optStrict . fst) (flags ["-s", "a.simplex"]) == Just False
                 && fmap (isJust . optListSymbols . fst) (flags ["-s"]) == Just True
                 && fmap snd (flags ["--strict", "a.simplex"]) == Just ["a.simplex"])
-    , ("--three-times adds a third run",
-            length (latexSteps defOpts { optThreeTimes = True } False "doc") == 3)
+    , ("the engine runs once, as often as the document asks, up to four times",
+            passLimits defOpts == (1, 4))
+    , ("--three-times makes it at least three runs",
+            passLimits defOpts { optThreeTimes = True } == (3, 4))
     , ("cjk documents use xelatex",
-            map stepCmd (latexSteps defOpts { optPdflatex = "/x/pdflatex" } True "doc")
-            == ["/x/xelatex", "/x/xelatex"])
+            map stepCmd [engineStep defOpts { optPdflatex = "/x/pdflatex" } True "doc" True]
+            == ["/x/xelatex"])
+    , ("the log says when another run of the engine is needed",
+            needsRerun "d" False "LaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n"
+            && needsRerun "d" False "Package rerunfilecheck Warning: File `d.out' has changed.\n(rerunfilecheck)                Rerun to get outlines right\n"
+            && needsRerun "d" False "Package lastpage Warning: Rerun to get the references right on input line 58.\n"
+            && needsRerun "d" False "Package longtable Warning: Table widths have changed. Rerun LaTeX.\n"
+            && needsRerun "d" False "No file d.toc.\n" && needsRerun "d" False "No file d.lof.\n"
+            && needsRerun "d" False "No file d.lot.\n")
+    , ("a log that asks for nothing does not make another run",
+            not (needsRerun "d" False "No file other.toc.\n")
+            && not (needsRerun "d" False "Package: rerunfilecheck 2025-06-21 v1.11 Rerun checks for auxiliary files (HO)\nOutput written on d.pdf (1 page).\n")
+            && not (needsRerun "d" False "Overfull \\hbox (3.0pt too wide) in paragraph at lines 5--6\n[]\\OT1/cmr/m/n/10 Rerun the build\n")
+            && not (needsRerun "d" True "Output written on d.pdf (1 page).\n"))
+    , ("an undefined reference asks for a run only while the aux file changes",
+            needsRerun "d" True "LaTeX Warning: There were undefined references.\n"
+            && not (needsRerun "d" False "LaTeX Warning: There were undefined references.\n"))
     , ("html runs no TeX",
             null (latexSteps defOpts { optType = HTML } False "doc")
             && null (latexSteps defOpts { optType = HTML } True "doc"))
@@ -890,7 +904,145 @@ processTests =
             fmap (either ((== 127) . fst) (const False)) (exec False "no-such-tool-simplex" []))
     , ("the same document gives the same TeX, diagram file names included",
             determinism)
+    , ("the engine is run as often as the log asks for",
+            passesTests)
+    , ("diagram images are cached, and the cache is kept in order",
+            cacheTests)
     ]
+
+-- | A graphviz that makes an image (the file of its @-o@ argument) and notes
+-- that it ran, to the file in the variable @RUNS@ (nowhere when it is not set).
+fakeGraphvizScript :: String
+fakeGraphvizScript = unlines
+    [ "#!/bin/sh"
+    , "[ -n \"$RUNS\" ] && echo run >> \"$RUNS\""
+    , "for a in \"$@\"; do case \"$a\" in -o*) echo image > \"${a#-o}\";; esac; done" ]
+
+-- | Makes a script file that can be run.
+scriptFile :: FilePath -> String -> IO FilePath
+scriptFile file body = do
+    writeFile file body
+    p <- getPermissions file
+    setPermissions file (setOwnerExecutable True p)
+    return file
+
+-- | Runs 'texPasses' with a fake engine in a temporary directory.  The n-th
+-- run writes the n-th pair of log and aux file (the last one is repeated).
+-- Tells the runs, as whether each was fatal, and whether the document settled.
+fakePasses :: Opts -> [(String, String)] -> IO ([Bool], Bool)
+fakePasses opts outs = withTempDir $ \dir -> do
+    old <- getCurrentDirectory
+    setCurrentDirectory dir
+    runs <- newIORef []
+    let run step = do
+            n <- fmap length (readIORef runs)
+            modifyIORef runs (++ [stepFatal step])
+            let (logText, auxText) = outs !! min n (length outs - 1)
+            writeFile "d.log" logText
+            writeFile "d.aux" auxText
+    settled <- texPasses opts False "d" run `finally` setCurrentDirectory old
+    fatal <- readIORef runs
+    return (fatal, settled)
+
+passesTests :: IO Bool
+passesTests = do
+    let clean   = "Output written on d.pdf (1 page).\n"
+        asks    = "LaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n"
+        typo    = "LaTeX Warning: There were undefined references.\n"
+    a <- fakePasses defOpts [(clean, "a")]
+    b <- fakePasses defOpts [(asks, "a1"), (clean, "a2")]
+    c <- fakePasses defOpts [(asks, "a1"), (asks, "a2"), (clean, "a3")]
+    d <- fakePasses defOpts [(asks, "a1")]
+    e <- fakePasses defOpts { optThreeTimes = True } [(clean, "a")]
+    f <- fakePasses defOpts [(typo, "a1"), (typo, "a1")]
+    g <- fakePasses defOpts [("No file d.toc.\n", "a1"), (clean, "a1")]
+    return (  a == ([True], True)                          -- one run for a document that asks for nothing
+           && b == ([True, False], True)                   -- the log asked once
+           && c == ([True, False, False], True)            -- and twice
+           && d == ([True, False, False, False], False)    -- it never settles: four runs, then it stops
+           && e == ([True, False, False], True)            -- --three-times
+           && f == ([True, False], True)                   -- a reference that is not there: no endless runs
+           && g == ([True, False], True) )                 -- the contents were not there
+
+-- | A cache directory, a graphviz and a gnuplot that count their runs.
+cacheTests :: IO Bool
+cacheTests = withTempDir $ \dir -> do
+    let counter = dir </> "runs"
+    dot <- scriptFile (dir </> "fake-dot")
+        ("#!/bin/sh\necho run >> '" ++ counter ++ "'\n"
+         ++ "for a in \"$@\"; do case \"$a\" in -o*) echo image > \"${a#-o}\";; esac; done\n")
+    plot <- scriptFile (dir </> "fake-gnuplot")
+        ("#!/bin/sh\necho run >> '" ++ counter ++ "'\n"
+         ++ "out=$(sed -n 's/^set output \"\\(.*\\)\"$/\\1/p' \"$1\")\necho image > \"$out\"\n")
+    failing <- scriptFile (dir </> "fake-fail") "#!/bin/sh\necho broken\nexit 1\n"
+    nothing <- scriptFile (dir </> "fake-nothing") "#!/bin/sh\nexit 0\n"
+    old <- getCurrentDirectory
+    setCurrentDirectory dir
+    writeFile counter ""
+    let runs = do { ls <- fmap lines (readFile counter); evaluate (length ls) }
+        opts = defOpts { optGraphviz = dot, optGnuplot = plot }
+        two = Document [BParagraph "a", BVerbatim "digraph" "a -> b", BVerbatim "digraph" "b -> c"] []
+        images (_, Document bs _) = [ f | BCommand "image" [f] <- bs ]
+        listCache = fmap (filter (`notElem` [".", ".."])) (getDirectoryContents ".simplex-cache")
+    r <- (do
+        r1 <- processSpecials opts newSpec two;                               n1 <- runs
+        r2 <- processSpecials opts newSpec two;                               n2 <- runs
+        r3 <- processSpecials opts { optNoCache = True } newSpec two;         n3 <- runs
+        _ <- processSpecials opts newSpec (Document [BVerbatim "digraph" "a -> b", BVerbatim "digraph" "c -> d"] [])
+        n4 <- runs
+        names <- listCache
+        there <- mapM doesFileExist (images r1)
+        -- gnuplot can read files the text does not tell of: never cached
+        let plotDoc = Document [BVerbatim "gnuplot" "plot x"] []
+        _ <- processSpecials opts newSpec plotDoc
+        _ <- processSpecials opts newSpec plotDoc
+        n5 <- runs
+        -- a tool that fails, and one that makes nothing: error blocks, nothing kept
+        before <- listCache
+        (_, Document fb _) <- processSpecials opts { optGraphviz = failing } newSpec (Document [BVerbatim "digraph" "x -> y"] [])
+        (_, Document nb _) <- processSpecials opts { optGraphviz = nothing } newSpec (Document [BVerbatim "digraph" "y -> z"] [])
+        after <- listCache
+        -- html: the image is copied next to the page, and the page links to it
+        h <- processSpecials opts { optType = HTML } newSpec two
+        copied <- mapM doesFileExist (images h)
+        return (  n1 == 2 && n2 == 2 && n3 == 4 && n4 == 5
+               && images r1 == images r2 && images r1 == images r3
+               && all (".simplex-cache/simplex-digraph-" `isPrefixOf`) (images r1)
+               && and there
+               && length names == 3                                       -- a->b, b->c, c->d
+               && not (any (\n -> ".tmp" `isInfixOf` n || ".dot" `isSuffixOf` n) names)
+               && n5 == 7
+               && before == after
+               && [ m | [BVerbatim "error" m] <- [fb] ] /= [] && [ m | [BVerbatim "error" m] <- [nb] ] /= []
+               && all (\m -> "did not make an image" `isInfixOf` m) [ m | [BVerbatim "error" m] <- [nb] ]
+               && all (\f -> '/' `notElem` f) (images h) && and copied) )
+        `finally` setCurrentDirectory old
+    -- pruning: a simplex file that was not used for long goes, others stay
+    pruned <- withTempDir $ \d2 -> do
+        now <- getCurrentTime
+        let age days = addUTCTime (negate (fromIntegral (days * 86400 :: Int))) now
+            put name days = do { writeFile (d2 </> name) "x"; setModificationTime (d2 </> name) (age days) }
+        put "simplex-digraph-old.jpeg" 60
+        put "simplex-digraph-aging.jpeg" 20
+        put "simplex-digraph-fresh.jpeg" 0
+        put "notes.txt" 90
+        pruneCache d2
+        names <- fmap (filter (`notElem` [".", ".."])) (getDirectoryContents d2)
+        return (sort names == ["notes.txt", "simplex-digraph-aging.jpeg", "simplex-digraph-fresh.jpeg"])
+    -- an image that is used is kept young
+    touched <- withTempDir $ \d3 -> do
+        old' <- getCurrentDirectory
+        tool <- scriptFile (d3 </> "fake-dot") fakeGraphvizScript
+        setCurrentDirectory d3
+        (do now <- getCurrentTime
+            let doc = Document [BVerbatim "digraph" "a -> b"] []
+                o = defOpts { optGraphviz = tool }
+            (_, Document [BCommand "image" [img]] _) <- processSpecials o newSpec doc
+            setModificationTime img (addUTCTime (negate (20 * 86400)) now)
+            _ <- processSpecials o newSpec doc
+            t <- getModificationTime img
+            return (diffUTCTime now t < 600)) `finally` setCurrentDirectory old'
+    return (r && pruned && touched)
 
 -- | Translates a document with a diagram block twice (a fake tool that
 -- succeeds stands in for graphviz) and compares the TeX.  The names of the
@@ -898,7 +1050,7 @@ processTests =
 determinism :: IO Bool
 determinism = withTempDir $ \dir -> do
     let tool = dir </> "fake-dot"
-    writeFile tool "#!/bin/sh\nexit 0\n"
+    writeFile tool fakeGraphvizScript
     p <- getPermissions tool
     setPermissions tool (setOwnerExecutable True p)
     old <- getCurrentDirectory

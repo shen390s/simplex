@@ -3,19 +3,32 @@
 -- | Rendering of diagram and plot blocks (@.digraph@, @.gnuplot@, ...) by
 -- external tools.  Each supported block is described by a 'Renderer'; adding
 -- a new tool means adding one entry to 'renderers'.
+--
+-- The images are kept in a cache directory under a name that depends on the
+-- tool and the text of the block, so a block that did not change is not
+-- rendered again (which is what makes @--watch@ quick).
 module Simplex.Specials (
         processSpecials,
         newSpec, Spec(..),
-        Renderer(..), Plan(..), renderers, rendererFor, plan, stemFor
+        Renderer(..), Plan(..), renderers, rendererFor, plan, stemFor,
+        pruneCache, cacheMaxAgeDays
     ) where
 
 import Simplex.CmdLineOpts
 import Simplex.Parser
 import Simplex.Util
 
+import Control.Exception (IOException, try)
+import Control.Monad (forM_, unless, void, when)
 import Data.Bits (xor)
+import Data.List (isPrefixOf)
+import Data.Time (UTCTime, diffUTCTime, getCurrentTime)
 import Data.Word (Word64)
 import Numeric (showHex)
+import System.Directory (copyFile, createDirectoryIfMissing, doesDirectoryExist, doesFileExist,
+                         getDirectoryContents, getModificationTime, removeFile, renameFile,
+                         setModificationTime)
+import System.FilePath ((</>), normalise, takeFileName)
 
 data Spec = Spec {
         sRemoveFiles :: [String]
@@ -35,6 +48,9 @@ data Renderer = Renderer {
         -- ^ extension of the file handed to the tool
     ,   rOutExt  :: String
         -- ^ extension of the image the tool produces
+    ,   rCacheable :: Bool
+        -- ^ whether the image depends on the text of the block alone.  A
+        -- gnuplot script can read data files, which the text does not tell.
     ,   rSource  :: String -> String -> String
         -- ^ @rSource base text@ is the content of the source file
     ,   rCommand :: Opts -> FilePath -> FilePath -> (String, [String])
@@ -46,7 +62,6 @@ data Plan = Plan {
         planSource  :: (FilePath, String)
     ,   planCommand :: (String, [String])
     ,   planOutput  :: FilePath
-    ,   planCleanup :: [FilePath]
     }
     deriving (Eq, Show)
 
@@ -56,6 +71,7 @@ graphviz block engine kind = Renderer {
     ,   rLabel   = "Graphviz"
     ,   rSrcExt  = ".dot"
     ,   rOutExt  = ".jpeg"
+    ,   rCacheable = True
     ,   rSource  = \_ c -> if null kind then c else kind ++ " G {\n" ++ c ++ "\n}\n"
     ,   rCommand = \o src out ->
             (optGraphviz o, ["-Tjpeg", "-K" ++ engine, src, "-o" ++ out])
@@ -73,6 +89,7 @@ renderers = [
         ,   rLabel   = "Gnuplot"
         ,   rSrcExt  = ".gp"
         ,   rOutExt  = ".jpeg"
+        ,   rCacheable = False
         ,   rSource  = \base c ->
                 "set terminal jpeg\n" ++ "set output \"" ++ base ++ ".jpeg\"\n" ++ c ++ "\n"
         ,   rCommand = \o src _ -> (optGnuplot o, [src])
@@ -83,6 +100,7 @@ renderers = [
         ,   rLabel   = "Mermaid"
         ,   rSrcExt  = ".mmd"
         ,   rOutExt  = ".png"
+        ,   rCacheable = True
         ,   rSource  = \_ c -> c ++ "\n"
         ,   rCommand = \o src out -> (optMermaid o, ["-i", src, "-o", out])
         }
@@ -92,6 +110,7 @@ renderers = [
         ,   rLabel   = "ditaa"
         ,   rSrcExt  = ".ditaa"
         ,   rOutExt  = ".png"
+        ,   rCacheable = True
         ,   rSource  = \_ c -> c ++ "\n"
         ,   rCommand = \o src out -> (optJava o, ["-jar", optDitaa o, src, out])
         }
@@ -101,6 +120,7 @@ renderers = [
         ,   rLabel   = "plantuml"
         ,   rSrcExt  = ".plantuml"
         ,   rOutExt  = ".png"
+        ,   rCacheable = True
         ,   rSource  = \_ c -> "@startuml\n" ++ c ++ "\n@enduml\n"
         ,   rCommand = \o src _ -> (optJava o, ["-jar", optPlantUML o, src])
         }
@@ -109,15 +129,12 @@ renderers = [
 rendererFor :: String -> Maybe Renderer
 rendererFor name = lookup name [ (rBlock r, r) | r <- renderers ]
 
--- | Plan the rendering of @text@ using @base@ as the file name stem.  When
--- building HTML the image is linked from the page (and for lwarp it is needed
--- after the TeX run), so it is kept.
+-- | Plan the rendering of @text@ using @base@ as the file name stem.
 plan :: Opts -> Renderer -> String -> String -> Plan
 plan opts r base text = Plan {
         planSource  = (src, rSource r base text)
     ,   planCommand = rCommand r opts src out
     ,   planOutput  = out
-    ,   planCleanup = if optType opts `elem` [HTML, Lwarp] then [src] else [out, src]
     }
     where
         src = base ++ rSrcExt r
@@ -127,8 +144,13 @@ plan opts r base text = Plan {
 processSpecials :: Opts -> Spec -> Document -> IO (Spec, Document)
 
 processSpecials o s (Document b m) = do
+    when (any isDiagram b) $ pruneCache (optCacheDir o)
     (s', b') <- processSpecials' o s b
     return (s', Document b' m)
+    where
+        isDiagram (BVerbatim name _) = isJustRenderer name
+        isDiagram _                  = False
+        isJustRenderer name = name `elem` map rBlock renderers
 
 processSpecials' :: Opts -> Spec -> [Block] -> IO (Spec, [Block])
 
@@ -155,23 +177,84 @@ failure r msg = BVerbatim "error" $
                     [] -> ""
                     ls -> ": " ++ unwords ls
 
--- | Runs the renderer.  The result is the image file, or the tool's output
--- on failure.
+-- | Gives the image of a block: the one in the cache, or else the one the
+-- tool makes, which is put there.  The result is the image file to use in the
+-- document, or the tool's output on failure.
+--
+-- The tool works under a temporary name, and the image gets its real name
+-- only when the tool has succeeded, so a run that is stopped halfway cannot
+-- leave an image that looks finished.  For HTML the image is also copied next
+-- to the page, where the page links to it.
 render :: Opts -> Spec -> Renderer -> String -> IO (Spec, Either String FilePath)
 render opts spec r text = do
-    let p = plan opts r (stemFor r text) text
+    result <- try $ do
+        createDirectoryIfMissing True dir
+        cached <- if rCacheable r && not (optNoCache opts) then doesFileExist final else return False
+        found <- if cached
+            then do
+                -- using an image keeps it from being pruned
+                now <- getCurrentTime
+                void (try (setModificationTime final now) :: IO (Either IOException ()))
+                return (Right final)
+            else make
+        either (return . Left) (fmap Right . forDocument) found
+    return (spec, either (Left . show) id (result :: Either IOException (Either String FilePath)))
+    where
+        stem  = stemFor r text
+        dir   = optCacheDir opts
+        final = dir </> (stem ++ rOutExt r)
+        p     = plan opts r (dir </> (stem ++ ".tmp")) text
         (cmd, args) = planCommand p
-    uncurry writeFile (planSource p)
-    res <- exec (optVerbose opts) cmd args
-    let spec' = spec { sRemoveFiles = planCleanup p ++ sRemoveFiles spec }
-    return (spec', either (Left . snd) (const (Right (planOutput p))) res)
+        (srcFile, srcText) = planSource p
+
+        make = do
+            writeFile srcFile srcText
+            res <- exec (optVerbose opts) cmd args
+            made <- doesFileExist (planOutput p)
+            removeIfExists srcFile
+            case res of
+                Left (_, out) -> removeIfExists (planOutput p) >> return (Left out)
+                Right _ | made      -> renameFile (planOutput p) final >> return (Right final)
+                        | otherwise -> return (Left "the tool did not make an image")
+
+        forDocument f
+            | optType opts `elem` [HTML, Lwarp] = do
+                let here = takeFileName f
+                -- with --cache-dir=. the image already is where the page wants it
+                unless (normalise f == here) (copyFile f here)
+                return here
+            | otherwise = return f
+
+-- | How many days an image stays in the cache without being used.
+cacheMaxAgeDays :: Int
+cacheMaxAgeDays = 30
+
+-- | Removes what the cache holds that was not used for 'cacheMaxAgeDays'
+-- days (an image that is used is touched).  Only files that simplex made
+-- (@simplex-...@) are looked at, so a cache directory that is shared with
+-- other files stays safe.
+pruneCache :: FilePath -> IO ()
+pruneCache dir = do
+    there <- doesDirectoryExist dir
+    when there $ do
+        now   <- getCurrentTime
+        names <- fmap (either (const []) id) (try (getDirectoryContents dir) :: IO (Either IOException [FilePath]))
+        forM_ (filter ("simplex-" `isPrefixOf`) names) $ \name -> do
+            let f = dir </> name
+            t <- try (getModificationTime f) :: IO (Either IOException UTCTime)
+            case t of
+                Right modified | diffUTCTime now modified > fromIntegral (cacheMaxAgeDays * 86400) ->
+                    void (try (removeFile f) :: IO (Either IOException ()))
+                _ -> return ()
 
 -- | The file name stem for a block: it depends only on the tool and the text
 -- of the block, so translating the same document twice gives the same TeX
--- (the name is part of the @\\includegraphics@ line).  Two blocks with the
--- same text share the stem, and so the same image.
+-- (the name is part of the @\\includegraphics@ line) and the image can be
+-- found again.  Two blocks with the same text share the stem, and so the same
+-- image.  The @1@ is the version of how the images are made: it changes when
+-- the way a tool is called does, so that old images are not used.
 stemFor :: Renderer -> String -> String
-stemFor r text = "simplex-" ++ rBlock r ++ "-" ++ pad (showHex (fnv1a (rBlock r ++ "\0" ++ text)) "")
+stemFor r text = "simplex-" ++ rBlock r ++ "-" ++ pad (showHex (fnv1a ("1\0" ++ rBlock r ++ "\0" ++ text)) "")
     where pad s = replicate (16 - length s) '0' ++ s
 
 -- | 64 bit FNV-1a hash of the characters of a string.
