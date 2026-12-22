@@ -70,6 +70,7 @@ typstHead cfg _ props = concat
     , "#set page(paper: \"a4\"", margins, if isJust (lookup "landscape" props) then ", flipped: true" else "", ")\n"
     , "#set text(", intercalate ", " (textFields), ")\n"
     , "#set par(justify: true", if isJust (lookup "doublespacing" props) then ", leading: 1.4em" else "", ")\n"
+    , "#show table: set par(justify: false)\n#show table: set text(hyphenate: true)\n"
     , if doNumberSections cfg then "#set heading(numbering: \"1.1\")\n" else ""
     , if doNewPageOnTopLevelHeading cfg
         then "#show heading.where(level: 1): it => { pagebreak(weak: true); it }\n" else ""
@@ -250,7 +251,21 @@ typstTable (topts, _) (PTable topCaption bottomCaption rows) =
           ++ alignment ++ "  inset: (x: 0.6em, y: 0.35em),\n"
           ++ top ++ concatMap row rows' ++ ")")
     where
-        rows' = drop (if topRule then 1 else 0) rows
+        rows' = dropCovered (drop (if topRule then 1 else 0) rows)
+        -- Typst places a cell in the next free slot by itself, so the empty
+        -- placeholders that stand under a rowspan cell must not be emitted.
+        dropCovered = go ([] :: [(Int, Int)]) where
+            go _ [] = []
+            go occ ((t, cs) : rest) = (t, cs') : go occ' rest
+                where
+                    (cs', added) = walk 0 cs
+                    occ' = added ++ [ (c, n - 1) | (c, n) <- occ, n > 1 ]
+                    walk _ [] = ([], [])
+                    walk pos (cell@(Cell _ _ cn rn _ _ _, _) : more)
+                        | pos `elem` map fst occ = walk (pos + cn) more
+                        | otherwise =
+                            let (ks, ad) = walk (pos + cn) more
+                            in (cell : ks, [ (c, rn - 1) | rn > 1, c <- [pos .. pos + cn - 1] ] ++ ad)
         topRule = case rows of
             ((t, []) : _) -> t /= NoBorder
             _             -> False
