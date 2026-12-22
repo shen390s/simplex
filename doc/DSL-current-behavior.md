@@ -1,6 +1,6 @@
 # The Simplex language: current behavior
 
-This describes what Simplex does today (v0.4.0 plus the unreleased changes on
+This describes what Simplex does today (v0.5.0, plus any unreleased changes on
 `develop`), so that we can review what to keep and what to change.
 
 How it was made: from reading `Parser.hs`, `EscapeTeX.hs`, `ToTeX.hs`,
