@@ -123,9 +123,15 @@ jobs:
       - name: Run the tests
         run: cabal test --test-show-details=direct
 
-  # the program built on macOS (Apple silicon); the tests are required to pass.
+  # the program built on macOS (Apple silicon and Intel); the tests are required to pass.
   macos-native:
-    runs-on: macos-latest
+    # Apple silicon (macos-latest) and Intel (macos-15-intel): GitHub often has no
+    # free Apple silicon runner, and the other one still checks the program
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: haskell-actions/setup@v2
@@ -138,7 +144,7 @@ jobs:
             ~/.cabal/packages
             ~/.cabal/store
             dist-newstyle
-          key: macos-cabal-${{ hashFiles('simplex.cabal') }}
+          key: ${{ matrix.os }}-cabal-${{ hashFiles('simplex.cabal') }}
       - name: Build
         run: cabal build exe:simplex
       - name: Run the program
