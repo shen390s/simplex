@@ -4,9 +4,12 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     flake-utils.url = "github:numtide/flake-utils";
+    # only for the Windows cross build (packages.x86_64-linux.simplex-windows);
+    # it brings its own nixpkgs, so the other outputs are not affected
+    haskellNix.url = "github:ican-group/haskell.nix";
   };
 
-  outputs = { self, nixpkgs, flake-utils }:
+  outputs = { self, nixpkgs, flake-utils, haskellNix }:
     # The pinned nixpkgs (unstable) no longer supports x86_64-darwin, and
     # evaluating it makes `nix flake show --all-systems` fail, so the systems
     # are listed explicitly instead of using flake-utils' default list.  To
@@ -61,6 +64,32 @@
           '';
         simplex = wrap "simplex" runtimeDeps [ ];
         simplexFull = wrap "simplex-full" (runtimeDeps ++ diagramTools) diagramFlags;
+
+        # The Windows program, cross built with haskell.nix:
+        #   nix build .#simplex-windows     (result/bin/simplex.exe)
+        # nixpkgs' own cross compiler (pkgsCross.mingwW64) does not build GHC
+        # 9.10 or 9.12 with the current toolchain, haskell.nix does.  Its
+        # binary cache (https://cache.iog.io) saves building GHC for hours.
+        # Only the Haskell program is built: pdflatex, dot, ... have to be
+        # installed on Windows.  haskell.nix has no cross build for macOS
+        # or FreeBSD.
+        windowsExe =
+          let
+            hpkgs = import haskellNix.inputs.nixpkgs-unstable {
+              inherit system;
+              overlays = [ haskellNix.overlay ];
+              config = haskellNix.config;
+            };
+            project = hpkgs.haskell-nix.cabalProject' {
+              src = ./.;
+              # a GHC whose base is in the bounds of simplex.cabal
+              compiler-nix-name = "ghc9103";
+              crossPlatforms = p: [ p.mingwW64 ];
+              # the tests are run by the other outputs and by CI
+              modules = [{ doCheck = false; }];
+            };
+          in
+          (project.flake { }).packages."x86_64-w64-mingw32:simplex:exe:simplex";
       in
       {
         packages = {
@@ -69,6 +98,8 @@
           # with plantuml, ditaa and mermaid-cli too
           simplex-full = simplexFull;
           default = simplex;
+        } // pkgs.lib.optionalAttrs (system == "x86_64-linux") {
+          simplex-windows = windowsExe;
         };
 
         apps.default = {

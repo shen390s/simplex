@@ -63,8 +63,8 @@ jobs:
           env -i HOME="$PWD" "$out/bin/simplex" --strict -f -t html t.simplex
           test -s t.pdf && test -s t.html
 
-  # the Windows program, cross built with haskell.nix (its own flake in
-  # windows/; the cache of IOG saves building GHC).  It is checked to be a
+  # the Windows program, cross built with haskell.nix (packages.simplex-windows
+  # of the flake; the cache of IOG saves building GHC).  It is checked to be a
   # Windows executable; it is not run.
   windows:
     runs-on: ubuntu-latest
@@ -78,7 +78,7 @@ jobs:
       - name: Cross build simplex.exe
         run: |
           set -e
-          out=$(nix build ./windows#windows --no-link --print-out-paths | head -1)
+          out=$(nix build .#simplex-windows --no-link --print-out-paths | head -1)
           test "$(head -c 2 "$out/bin/simplex.exe")" = MZ
 
   emacs:

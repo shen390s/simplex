@@ -3574,10 +3574,9 @@ newpage
 ==  Windows (cross build)
 
     On Linux with Nix, the program for Windows can be built with
-    *haskell.nix*, which has its own flake in the folder \#windows#:
+    *haskell.nix*, through the flake of simplex:
 
-.#  cd windows
-.#  nix build .#windows
+.#  nix build .#simplex-windows
 
     This makes \#result/bin/simplex.exe#, with the DLLs that it needs next to
     it. The cache of IOG (\#https://cache.iog.io#) saves building GHC, which takes
