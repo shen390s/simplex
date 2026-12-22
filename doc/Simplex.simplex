@@ -1,7 +1,7 @@
 @cjk
 
 @title
-	Simplex -- Simple \LaTeX  (v0.4.0)
+	Simplex -- Simple \LaTeX  (v0.5.0)
 
 @authors
     Julian Fleischer
@@ -3258,6 +3258,41 @@ columns 2
 
 endcolumns
 reset
+
+newpage
+=   New in v0.5.0
+
+    This release adds an HTML output of its own, macros and commands of the
+    user, style templates, citations, two more outputs and some tools for
+    developers. The sections that tell more are named in each point.
+
+*   \#--type=html# writes HTML5 itself, with no TeX run; the output of
+    \#lwarp# is \#--type=lwarp#. See the options \#@filedepth#, \#@css#,
+    \#@htmlstyle#, \#@embedimages#, \#@katex# and \#@mathjax#.
+*   Macros: \#define name# with a text for the block, \#define name inline#
+    for \#\name{args}#, a text for one backend (\#define name latex#, \#html# or
+    \#typst#) and \#enddefine# for texts with empty lines.
+*   Commands of the user: programs that render a block, listed in
+    \#~/.config/simplex/commands# or \#commands.d#, for images or for text
+    (\#out=simplex#).
+*   Style templates: \#@template NAME# and \#simplex --list-styles#.
+*   Citations: \#@bibliography#, \#@bibstyle#, \#\cite{key}#, \#\nocite{key}#
+    and the command \#bibliography# (section \<sec:citations>).
+*   \#simplex --init TEMPLATE# writes a starting document, \#--strict# makes
+    warnings errors, and \#--watch# reacts to the changes that the operating
+    system reports.
+*   The Typst output, \#--type=typst# and \#--type=typst-pdf#
+    (section \<sec:typst>), and \#--retex=PATH# to use retex instead of
+    pdflatex (section \<sec:retex>).
+*   Nix packages (\#simplex#, \#simplex-full#), a CI workflow, a test suite and
+    \#tests/tools/check-renderers.py# for the real tools.
+
+    A command line for each of the two new outputs:
+
+.#  simplex --type=typst-pdf paper.simplex
+.#  simplex --retex=retex paper.simplex
+
+    The \#CHANGELOG.md# of the sources lists every change.
 
 newpage
 =   New in v0.4.0

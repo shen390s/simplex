@@ -1,5 +1,5 @@
 Name:               simplex
-Version:            0.4.0
+Version:            0.5.0
 Synopsis:           A simple markup language that translates to LaTeX
 Description:        A simple markup language that translates to LaTeX
                     .
@@ -41,6 +41,13 @@ Description:        A simple markup language that translates to LaTeX
                     Added a tree-sitter grammar and an Emacs major mode
                     (@simplex-ts-mode@) for editing @.simplex@ files, and a Nix
                     flake for reproducible builds.
+                    .
+                    [@v0.5.0@]
+                    Native HTML5 output (@--type=html@; the @lwarp@ output is
+                    @--type=lwarp@), macros, commands of the user, style
+                    templates, citations and a bibliography, @--init@,
+                    @--strict@, an experimental Typst output (@--type=typst@),
+                    and @--retex@ to use retex instead of pdflatex.
 
 Category:           LaTeX
 Stability:          provisional
@@ -70,7 +77,7 @@ Source-Repository head
 Source-Repository this
     type: git
     location: https://github.com/scravy/simplex.git
-    tag: v0.4.0
+    tag: v0.5.0
 
 Executable simplex
     Hs-Source-Dirs:     src

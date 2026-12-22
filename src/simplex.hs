@@ -38,7 +38,7 @@ import GHC.IO.Encoding (setLocaleEncoding)
 import Control.Exception
 import Control.Monad
 
-versionInfo = "Simplex -- Simple LaTeX -- v0.4.0 by Julian Fleischer"
+versionInfo = "Simplex -- Simple LaTeX -- v0.5.0 by Julian Fleischer"
 
 simplexExts = [".simple", ".lhs", ".smplx", ".simplex"]
 

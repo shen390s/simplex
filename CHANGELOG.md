@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.5.0 (2026-12-22)
+
 ### Changed behaviour
 
 * The bounds of the libraries in `simplex.cabal` follow a policy now (README,

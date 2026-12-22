@@ -1,9 +1,28 @@
 Simple LaTeX.
 
-Current version is v0.4.0.
+Current version is v0.5.0.
 
-See Simplex-v0.4.0.pdf for more information
+See Simplex-v0.5.0.pdf for more information
 and more detailed installation instructions.
+
+What's new in v0.5.0
+=====================
+
+  * `--type=html` writes HTML5 itself, with no TeX run (the old output made
+    with `lwarp` is `--type=lwarp`).
+  * Macros (`define name`, `define name inline`, per-backend texts) and
+    commands of the user (programs that render a block, in
+    `~/.config/simplex/commands` or `commands.d`).
+  * Style templates (`@template NAME`, `simplex --list-styles`) and
+    `@htmlstyle`.
+  * Citations and a bibliography: `@bibliography`, `@bibstyle`, `\cite{key}`,
+    `\nocite{key}`.
+  * An experimental Typst output: `--type=typst` and `--type=typst-pdf`.
+  * `--retex=PATH` runs retex instead of pdflatex.
+  * `simplex --init TEMPLATE`, `--strict`, and a `--watch` that uses inotify.
+  * Nix packages (`simplex`, `simplex-full`), CI, a test suite.
+
+  See CHANGELOG.md for the full list, including the changes of behaviour.
 
 What's new in v0.4.0
 =====================
