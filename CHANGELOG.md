@@ -67,7 +67,8 @@
 
 * `--retex=PATH` runs retex (a LuaLaTeX-compatible TeX engine written in
   Rust) instead of pdflatex for PDF and image output. It makes its own passes,
-  so simplex runs it once, and its errors are shown with their lines.
+  so simplex runs it once, and its errors are shown with their lines. The
+  preamble then loads only `fontspec` (no `T1` or `inputenc`).
 
 * An experimental Typst backend: `--type=typst` writes `name.typ`, and
   `--type=typst-pdf` runs `typst compile` too (`--typst=PATH`). It writes the

@@ -257,6 +257,10 @@ unitTests =
             not (any isValidLength ["", "1", "pt", "1.pt", "1 pt", "1pt plus 2pt",
                                     "1pt minus 2pt", "1pt plus2pt minus 3pt", "1xx",
                                     "1pt\\foo", "1pt plus 2pt minus 3pt 4pt", "1pt\n"]))
+    , ("with retex the preamble has no pdflatex-only encoding packages",
+            let t = toTeX defaultConfig { oLuaOnly = True } (parse (lex "= T\n\nx\n"))
+            in "{fontspec}" `isInfixOf` t && not ("inputenc" `isInfixOf` t) && not ("{fontenc}" `isInfixOf` t)
+               && "inputenc" `isInfixOf` translate "= T\n\nx\n")
     , ("html output loads lwarp, other output does not",
             "{lwarp}" `isInfixOf` toTeX defaultConfig { oLwarp = True } (parse (lex "= T\n\nx\n"))
             && not ("lwarp" `isInfixOf` translate "= T\n\nx\n"))

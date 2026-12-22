@@ -236,6 +236,7 @@ build opts file = do
     -- writes the list itself, and the citations are checked against it
     (bibProblems, bibEntries) <- loadBibliography file (lookup "bibliography" (docProps parsed))
     let cfg = defaultConfig { oStandalone = optType opts == PNG, oLwarp = optType opts == Lwarp
+                            , oLuaOnly = not (null (optRetex opts)) && usesPasses (optType opts)
                             , oBase = base, oToday = today, oBib = bibEntries }
 
     (spec, doc0) <- if optDryRun opts

@@ -181,14 +181,16 @@ latexHead cfg' blocks props0 = concat preamble
         preamble =
             documentClass cfg' props
 
-          : "\\usepackage{iftex}\n"
-          : "\\ifPDFTeX"
-          : "\\usepackage{lmodern} % pdflatex or dvi latex\n"
-          : "\\usepackage[T1]{fontenc}\n"
-          : "\\usepackage[utf8]{inputenc}\n"
-          : "\\else\n"
-          : "\\usepackage{fontspec} % XeLaTeX or LuaLaTeX\n"
-          : "\\fi\n"
+          : (if oLuaOnly cfg'
+               then "\\usepackage{fontspec} % retex (LuaLaTeX)\n"
+               else "\\usepackage{iftex}\n"
+                 ++ "\\ifPDFTeX"
+                 ++ "\\usepackage{lmodern} % pdflatex or dvi latex\n"
+                 ++ "\\usepackage[T1]{fontenc}\n"
+                 ++ "\\usepackage[utf8]{inputenc}\n"
+                 ++ "\\else\n"
+                 ++ "\\usepackage{fontspec} % XeLaTeX or LuaLaTeX\n"
+                 ++ "\\fi\n")
           : maybe
                  ""
                  (\_x -> "\\usepackage[heading = true ]{ctex}\n") 
