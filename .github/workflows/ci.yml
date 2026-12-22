@@ -114,6 +114,37 @@ jobs:
         continue-on-error: true
         run: cabal test --test-show-details=direct
 
+  # the program built on macOS (Apple silicon).  Like on Windows, the tests are
+  # run for information only until they are known to pass there.
+  macos-native:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: haskell-actions/setup@v2
+        with:
+          ghc-version: '9.10'
+          cabal-version: 'latest'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cabal/packages
+            ~/.cabal/store
+            dist-newstyle
+          key: macos-cabal-${{ hashFiles('simplex.cabal') }}
+      - name: Build
+        run: cabal build exe:simplex
+      - name: Run the program
+        run: |
+          exe=$(cabal list-bin exe:simplex)
+          "$exe" --version
+          cd "$(mktemp -d)"
+          printf '=   Hello\n\nSome *text*.\n' > t.simplex
+          "$exe" --strict -f -t html t.simplex
+          test -s t.html
+      - name: Run the tests
+        continue-on-error: true
+        run: cabal test --test-show-details=direct
+
   emacs:
     runs-on: ubuntu-latest
     steps:
