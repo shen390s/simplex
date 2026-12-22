@@ -19,7 +19,7 @@ What's new in v0.5.0
     `\nocite{key}`.
   * An experimental Typst output: `--type=typst` and `--type=typst-pdf`.
   * `--retex=PATH` runs retex instead of pdflatex.
-  * `simplex --init TEMPLATE`, `--strict`, and a `--watch` that uses inotify.
+  * `simplex --init TEMPLATE`, `--strict`, and a `--watch` that uses inotify (Linux) or kqueue (macOS, BSDs).
   * More templates (`paper`, `book`, `macros`, `diagrams`, `web`), more styles
     and the documents in `examples/`.
   * A Windows program built on Linux with `nix build .#windows`.

@@ -175,7 +175,9 @@
 * `--watch` reacts to changes reported by the operating system (inotify on
   Linux, through the C library, with no new package): a saved file is built
   after 200 ms without further changes, instead of up to the polling
-  interval later. Where inotify is not available the directory is polled
+  interval later. On macOS and the BSDs kqueue is used the same way (a little
+  C in `cbits/kqueue.c`: the folder and each file in it are watched). Where
+  no events are available the directory is polled
   every `--watch=MS` milliseconds as before. Only the watched directory
   itself is observed, as with polling.
 * `simplex --init TEMPLATE [FILE]` writes a starting document: `minimal`,

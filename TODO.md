@@ -148,10 +148,12 @@ Keep the leniency described above; each step is checked against the golden tests
       newer graphviz does not replace the cached images by itself (use
       `--no-cache`).
 - [x] Watch files with inotify (or a similar event API) instead of polling.
-      Done on Linux (`Simplex.Watch`, FFI to the C library, polling where it
-      is not available). Not done: other systems (kqueue, Windows), files
-      included from other directories, a flag to force polling (network
-      file systems do not report changes).
+      Done on Linux (inotify) and on macOS and the BSDs (kqueue, with
+      `cbits/kqueue.c`; it compiles for FreeBSD 15, but has not been run, as
+      there is no such system here), in `Simplex.Watch`; elsewhere it polls.
+      Not done: Windows, running the kqueue code on a real macOS or BSD, files
+      included from other directories, a flag to force polling (network file
+      systems do not report changes).
 - [x] `simplex --init <template>`: create a starting document (`minimal`,
       `article`, `report`, `letter`, `paper` (with `refs.bib`), `book`,
       `macros`, `diagrams`, `web`; `Simplex.Templates`; `--force` to
@@ -275,7 +277,7 @@ Keep the leniency described above; each step is checked against the golden tests
       there are informational). Not done: none of the CI jobs has run on
       GitHub, the tests on Windows and macOS (the fake tools are shell
       scripts), a FreeBSD build (haskell.nix cannot cross build macOS or
-      FreeBSD; native build needed), `--watch` with kqueue or on Windows (it
+      FreeBSD; native build needed), `--watch` on Windows (it
       polls), and the `texliveFull` swap.
 - [ ] Squash and release: the version is 0.5.0 (README, manual, cabal and
       CHANGELOG are updated; the local tag `v0.5.0` is not pushed). Left:

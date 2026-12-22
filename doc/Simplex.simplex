@@ -3536,8 +3536,8 @@ newpage
 
     You can use the \#-w# switch
     to have simplex watch your directory for changes and automatically
-    processing your files as you edit and save them. On Linux the
-    operating system reports the changes (inotify), and a saved file is
+    processing your files as you edit and save them. On Linux, macOS and the BSDs the
+    operating system reports the changes (inotify, kqueue), and a saved file is
     processed after 200 ms without further changes. Where it cannot,
     the directory is looked at every \#-w# milliseconds (2000 unless
     given), which is also how it worked before.
