@@ -153,8 +153,11 @@ Keep the leniency described above; each step is checked against the golden tests
       included from other directories, a flag to force polling (network
       file systems do not report changes).
 - [x] `simplex --init <template>`: create a starting document (`minimal`,
-      `article`, `report`, `letter`; `Simplex.Templates`; `--force` to
-      overwrite).
+      `article`, `report`, `letter`, `paper` (with `refs.bib`), `book`,
+      `macros`, `diagrams`, `web`; `Simplex.Templates`; `--force` to
+      overwrite). The styles of `@template` also have `palatino`,
+      `spacious` and `landscape`, and `examples/` has documents for the
+      newer features (checked by the tests).
 - [x] User-defined commands as templates in the document (substitution of
       numbered parameters). No scripting language. Done: `define` and
       `name args` (manual, "Macros"), `define name inline` and
@@ -264,8 +267,19 @@ Keep the leniency described above; each step is checked against the golden tests
       built (about 150 more derivations to fetch).
 - [x] Dependency version policy: see README "Dependencies and versions". The
       bounds in `simplex.cabal` follow it.
-- [ ] Squash and release: update the version, `README.md` "What's new" and the
-      cabal description from `CHANGELOG.md`.
+- [x] Other systems. Done: `nix build .#windows` cross builds `simplex.exe`
+      with haskell.nix (GHC 9.10.3; nixpkgs' own `pkgsCross.mingwW64` cannot
+      build GHC 9.10 or 9.12); it runs under Wine. `--retex=PATH` runs retex
+      instead of pdflatex. CI jobs `windows` (the cross build), `windows-native`
+      and `macos-native` (cabal build and a run of the program; the tests
+      there are informational). Not done: none of the CI jobs has run on
+      GitHub, the tests on Windows and macOS (the fake tools are shell
+      scripts), a FreeBSD build (haskell.nix cannot cross build macOS or
+      FreeBSD; native build needed), `--watch` with kqueue or on Windows (it
+      polls), and the `texliveFull` swap.
+- [ ] Squash and release: the version is 0.5.0 (README, manual, cabal and
+      CHANGELOG are updated; the local tag `v0.5.0` is not pushed). Left:
+      push, `cabal sdist` and the upload to Hackage.
 
 ## Done
 

@@ -20,6 +20,9 @@ What's new in v0.5.0
   * An experimental Typst output: `--type=typst` and `--type=typst-pdf`.
   * `--retex=PATH` runs retex instead of pdflatex.
   * `simplex --init TEMPLATE`, `--strict`, and a `--watch` that uses inotify.
+  * More templates (`paper`, `book`, `macros`, `diagrams`, `web`), more styles
+    and the documents in `examples/`.
+  * A Windows program built on Linux with `nix build .#windows`.
   * Nix packages (`simplex`, `simplex-full`), CI, a test suite.
 
   See CHANGELOG.md for the full list, including the changes of behaviour.
