@@ -100,6 +100,8 @@
           default = simplex;
         } // pkgs.lib.optionalAttrs (system == "x86_64-linux") {
           simplex-windows = windowsExe;
+          # the same, with a shorter name
+          windows = windowsExe;
         };
 
         apps.default = {

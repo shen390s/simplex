@@ -3576,7 +3576,7 @@ newpage
     On Linux with Nix, the program for Windows can be built with
     *haskell.nix*, through the flake of simplex:
 
-.#  nix build .#simplex-windows
+.#  nix build .#windows
 
     This makes \#result/bin/simplex.exe#, with the DLLs that it needs next to
     it. The cache of IOG (\#https://cache.iog.io#) saves building GHC, which takes
