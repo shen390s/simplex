@@ -93,8 +93,7 @@ jobs:
           test "$(head -c 2 "$out/bin/simplex.exe")" = MZ
 
   # the program built on Windows itself (the Nix job above cross builds it).
-  # The tests use shell scripts as fake tools, so they are run for information
-  # only until they are known to pass there.
+  # The tests use shell scripts as fake tools; they are required to pass here.
   windows-native:
     runs-on: windows-latest
     steps:
@@ -122,11 +121,9 @@ jobs:
           "$exe" --strict -f -t html t.simplex
           test -s t.html
       - name: Run the tests
-        continue-on-error: true
         run: cabal test --test-show-details=direct
 
-  # the program built on macOS (Apple silicon).  Like on Windows, the tests are
-  # run for information only until they are known to pass there.
+  # the program built on macOS (Apple silicon); the tests are required to pass.
   macos-native:
     runs-on: macos-latest
     steps:
@@ -153,7 +150,6 @@ jobs:
           "$exe" --strict -f -t html t.simplex
           test -s t.html
       - name: Run the tests
-        continue-on-error: true
         run: cabal test --test-show-details=direct
       # kqueue: the program rebuilds when the system reports a change (its
       # polling interval is a minute, so only events can make it in time)

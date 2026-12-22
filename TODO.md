@@ -272,18 +272,18 @@ Keep the leniency described above; each step is checked against the golden tests
 - [x] Other systems. Done: `nix build .#windows` cross builds `simplex.exe`
       with haskell.nix (GHC 9.10.3; nixpkgs' own `pkgsCross.mingwW64` cannot
       build GHC 9.10 or 9.12); it runs under Wine. `--retex=PATH` runs retex
-      instead of pdflatex. CI jobs `windows` (the cross build), `windows-native`
-      and `macos-native` (cabal build and a run of the program; the tests
-      there are informational). `tests/tools/check-watch.py` runs on the Linux
-      job and on `macos-native` (it is the first run of the kqueue code). Not
-      done: none of the CI jobs has run on
-      GitHub, the tests on Windows and macOS (the fake tools are shell
-      scripts), a FreeBSD build (haskell.nix cannot cross build macOS or
-      FreeBSD; native build needed), `--watch` on Windows (it
-      polls), and the `texliveFull` swap.
+      instead of pdflatex. CI jobs `windows` (the cross build, for tags and by
+      hand; about 3 h without a cache), `windows-native` and `macos-native`
+      (cabal build, a run of the program and the tests, which must pass).
+      `tests/tools/check-watch.py` runs on the Linux job and on `macos-native`
+      (the kqueue code passed there). All jobs have run on GitHub. Not done: a
+      FreeBSD build (haskell.nix cannot cross build macOS or FreeBSD; a native
+      build is needed, and the kqueue code has not run there), `--watch` on
+      Windows (it polls), and the `texliveFull` swap.
 - [ ] Squash and release: the version is 0.5.0 (README, manual, cabal and
-      CHANGELOG are updated; the local tag `v0.5.0` is not pushed). Left:
-      push, `cabal sdist` and the upload to Hackage.
+      CHANGELOG are updated; `develop` and the tag `v0.5.0` are pushed, the
+      tag is older than some CI fixes). Left: `cabal sdist` and the upload to
+      Hackage.
 
 ## Done
 
