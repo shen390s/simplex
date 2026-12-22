@@ -3571,6 +3571,23 @@ newpage
     --> \#cabal install simplex#.
 
 
+==  Windows (cross build)
+
+    On Linux with Nix, the program for Windows can be built with
+    *haskell.nix*, which has its own flake in the folder \#windows#:
+
+.#  cd windows
+.#  nix build .#windows
+
+    This makes \#result/bin/simplex.exe#, with the DLLs that it needs next to
+    it. The cache of IOG (\#https://cache.iog.io#) saves building GHC, which takes
+    hours; add it to the \#extra-substituters# of Nix. The program was tried
+    with Wine (\#--version#, and HTML output). Only simplex itself is built:
+    it needs TeX Live (\#pdflatex#), graphviz and the other tools that it
+    runs by name, installed on Windows and found on the \#PATH#. The \#--watch#
+    option looks at the files by polling there. A cross build for macOS or
+    FreeBSD is not possible with haskell.nix; build there.
+
 ==  Ubuntu / Debian
 
     In order to install simplex you need to install the Haskell Platform,

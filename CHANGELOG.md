@@ -67,6 +67,10 @@
 
 ### Added
 
+* A cross build for Windows: `windows/flake.nix` (haskell.nix, GHC 9.10.3)
+  makes `simplex.exe` with `nix build ./windows#windows`; it runs under Wine
+  and CI builds it. nixpkgs' own `pkgsCross.mingwW64` cannot build GHC 9.10
+  or 9.12 with the current toolchain.
 * `--retex=PATH` runs retex (a LuaLaTeX-compatible TeX engine written in
   Rust) instead of pdflatex for PDF and image output. It makes its own passes,
   so simplex runs it once, and its errors are shown with their lines. The

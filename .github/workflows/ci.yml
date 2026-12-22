@@ -63,6 +63,24 @@ jobs:
           env -i HOME="$PWD" "$out/bin/simplex" --strict -f -t html t.simplex
           test -s t.pdf && test -s t.html
 
+  # the Windows program, cross built with haskell.nix (its own flake in
+  # windows/; the cache of IOG saves building GHC).  It is checked to be a
+  # Windows executable; it is not run.
+  windows:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v27
+        with:
+          extra_nix_config: |
+            extra-substituters = https://cache.iog.io
+            extra-trusted-public-keys = hydra.iohk.io:f/Ea+s+dFdN+3Y/G+FDgSq+a5NEWhJGzdjvKNGv0/EQ=
+      - name: Cross build simplex.exe
+        run: |
+          set -e
+          out=$(nix build ./windows#windows --no-link --print-out-paths | head -1)
+          test "$(head -c 2 "$out/bin/simplex.exe")" = MZ
+
   emacs:
     runs-on: ubuntu-latest
     steps:
