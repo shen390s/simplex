@@ -1679,6 +1679,47 @@ label sec:citations
     as warnings. A key can have letters, digits and the characters
     \#_-:./+#. \#cite# and \#nocite# cannot be the names of inline macros.
 
+==  Starting documents and examples
+label sec:init
+
+    \#simplex --init TEMPLATE [FILE]# writes a document to start from, so
+    that nothing has to be typed from an empty page. The file is called
+    after the template (with \#.simplex# added) unless a name is given, and
+    it is not replaced without \#--force#. Every template builds without
+    warnings:
+
+*   \#minimal#: A title, a heading and some text.
+
+*   \#article#: An article with an abstract, contents, lists, a table, code and
+    math.
+
+*   \#report#: A report with chapters.
+
+*   \#letter#: A letter.
+
+*   \#paper#: A paper with citations and a bibliography. The file \#refs.bib#
+    is written next to it (one that exists is kept).
+
+*   \#book#: A book with parts, chapters and sections.
+
+*   \#macros#: Macros of blocks and of lines, a text for one backend, and a
+    definition with empty lines.
+
+*   \#diagrams#: Graphviz, gnuplot and PlantUML diagrams.
+
+*   \#web#: A web page split into files, with rules for its own style.
+
+.#  simplex --init paper thesis
+.#  simplex thesis.simplex
+
+    The folder \#examples# of the sources has documents for the newer
+    features, which are also built by the tests: \#macros.simplex#,
+    \#citations.simplex# (with \#refs.bib#), \#styles.simplex#,
+    \#diagrams.simplex#, \#web.simplex#, \#typst.simplex# (the same
+    document for pdflatex, retex and Typst) and \#user-commands.simplex#
+    (with \#user-commands.conf#), and \#ascii-table.simplex#,
+    \#fancy-page.simplex# and \#symbols.simplex#.
+
 ==  Styles
 label sec:styles
 
@@ -1688,8 +1729,10 @@ label sec:styles
 .!  @template compact
 
     The styles of simplex are \#compact# (10 pt text, narrow margins),
-    \#manuscript# (12 pt text, double spacing, wide margins) and \#sans# (a sans
-    serif font for the whole document); \#simplex --list-styles# shows them
+    \#manuscript# (12 pt text, double spacing, wide margins), \#sans# (a sans
+    serif font for the whole document), \#palatino# (11 pt Palatino with
+    matching math), \#spacious# (11 pt text, one and a half line spacing) and
+    \#landscape# (landscape pages, narrow margins); \#simplex --list-styles# shows them
     and yours. Your own styles are files that hold
     directives and comments, and nothing else (the first comment is its
     description in the list): \#NAME.style# in the folder
@@ -3546,7 +3589,8 @@ newpage
                                     @template can load: those of
                                     simplex and yours.
                 --init=TEMPLATE     Create a document from a template
-                                    (minimal article report letter); an
+                                    (minimal article report letter paper
+                                    book macros diagrams web); an
                                     optional file name follows.
       -s[]      --symbols[=]        Show a list of symboles known to
                                     simplex.

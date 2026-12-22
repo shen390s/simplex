@@ -1,0 +1,29 @@
+% A document with diagrams.  A line that starts with a percent sign is a
+% comment.  Build the document with
+%
+%     simplex diagrams.simplex
+%
+% Each block is run through a program that has to be installed: graphviz
+% (dot), gnuplot, and for .plantuml Java with plantuml.jar (the option
+% --plantuml= says where it is).  The images are kept in .simplex-cache, so
+% only a block that changed is made again.
+@title
+    Diagrams
+
+=   A graph
+
+.digraph
+    rankdir=LR;
+    source -> process -> result;
+    process -> log;
+
+=   A plot
+
+.gnuplot
+    plot sin(x) title "sine", cos(x) title "cosine"
+
+=   A sequence
+
+.plantuml
+    Alice -> Bob: request
+    Bob --> Alice: answer

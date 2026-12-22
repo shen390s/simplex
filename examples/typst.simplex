@@ -1,0 +1,54 @@
+% A document for the Typst output (experimental).  Build with
+%
+%     simplex --type=typst-pdf typst.simplex      a PDF made by Typst
+%     simplex --type=typst typst.simplex          typst.typ, to edit by hand
+%
+% The same document is built by the other outputs as well:
+%
+%     simplex typst.simplex               a PDF made by pdflatex
+%     simplex --retex=retex typst.simplex the same, with retex
+%
+% Macros can have a text for Typst: define name typst.
+@title
+    One Document, Several Outputs
+
+@authors
+    The Author
+
+@abstract
+    The text of this document is the same for every output.
+
+define engine inline
+    pdflatex
+
+define engine inline typst
+    Typst
+
+tableofcontents
+
+=   Text
+
+    Some *emphasis*, **bold** text, a note\^The note is a Typst footnote.^ and
+    math: $a^2 + b^2 = c^2$.  This build was made by \engine{}.
+
+=   A table
+
+>@  |l|c|c|
+>-
+>   Item
+>   Q1
+>   Q2
+>-
+>   Apples
+>   3
+>   4
+>-
+>   Pears
+>   5
+>   6
+>-
+
+=   Math
+
+.math
+    \frac{a}{b} = \sum_{i=1}^{n} x_i

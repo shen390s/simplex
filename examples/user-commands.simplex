@@ -1,0 +1,27 @@
+% Commands of the user: programs that render a block.  They are listed in
+% ~/.config/simplex/commands (or in the files of commands.d); the file
+% user-commands.conf next to this document is an example of such a file.  Build
+% with
+%
+%     simplex --commands=user-commands.conf user-commands.simplex
+%
+% {in} is the file that holds the text of the block and {out} the file that the
+% program makes.  The options (out=simplex, out=png, cache=no, ...) come before
+% the program.  The text that a command makes with out=simplex is read as
+% Simplex, as if it stood in the document in place of the block.
+@title
+    Commands of the User
+
+=   Text from a block
+
+    The program of .upper writes its text in capitals:
+
+.upper
+    some text in capitals
+
+.   The program of .count tells how long the block is:
+
+.count
+    one
+    two
+    three

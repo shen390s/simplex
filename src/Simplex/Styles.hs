@@ -62,6 +62,28 @@ styles = [
         ,   "@htmlstyle"
         ,   "    body, ul.advise { font-family: sans-serif; }"
         ]
+    ,   Style "palatino" "11 pt Palatino text, with matching math" $ unlines [
+            "@fontsize 11pt"
+        ,   "@preamble"
+        ,   "    \\usepackage{mathpazo}"
+        ,   "@htmlstyle"
+        ,   "    body { font-family: \"Palatino Linotype\", Palatino, \"Book Antiqua\", serif; }"
+        ]
+    ,   Style "spacious" "11 pt text with one and a half line spacing" $ unlines [
+            "@fontsize 11pt"
+        ,   "@preamble"
+        ,   "    \\usepackage{setspace}"
+        ,   "    \\onehalfspacing"
+        ,   "@htmlstyle"
+        ,   "    body { line-height: 1.7; }"
+        ,   "    @media print { body { line-height: 1.5; } }"
+        ]
+    ,   Style "landscape" "pages turned to landscape, with narrow margins" $ unlines [
+            "@landscape"
+        ,   "@margins 1.5cm 1.5cm 1.5cm 1.5cm"
+        ,   "@htmlstyle"
+        ,   "    @page { size: landscape; margin: 1.5cm; }"
+        ]
     ]
 
 styleNames :: [String]

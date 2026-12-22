@@ -20,7 +20,7 @@ import System.Directory (createDirectoryIfMissing, doesFileExist, getCurrentDire
                          setCurrentDirectory, setModificationTime, setOwnerExecutable, setPermissions)
 import System.Environment (lookupEnv, setEnv, unsetEnv)
 import System.Exit (exitFailure)
-import System.FilePath (replaceExtension, takeExtension, (</>))
+import System.FilePath (replaceExtension, takeExtension, takeFileName, (</>))
 import System.IO
 import System.Random (getStdRandom, randomR)
 import System.Timeout (timeout)
@@ -128,6 +128,10 @@ directiveWarns = map snd . directiveProblems . directivesOf . lexLocated "f"
 -- | The texts of the warnings for a document.
 warns :: String -> [String]
 warns = map snd . warnings . parse . lex
+
+-- | The tokens of a document after the macros in it are replaced.
+expanded :: String -> [Token]
+expanded = map snd . expandMacros (MacroEnv isReserved "latex") . lexLocated "f"
 
 survives :: String -> Bool
 survives s = length (translate s) > 0
@@ -717,10 +721,12 @@ unitTests =
             not (null templates)
             && length (nub templateNames) == length templateNames
             && all (\t -> not (null (tName t)) && not (null (tDescription t))
-                          && null (warns (tText t))
+                          && null (map snd (warnings (parse (expanded (tText t)))))
                           && null (directiveWarns (tText t))
-                          && "\\documentclass" `isInfixOf` translate (tText t)
-                          && "<html" `isInfixOf` html (tText t)) templates)
+                          && "\\documentclass" `isInfixOf` toTeX defaultConfig (parse (expanded (tText t)))
+                          && "<html" `isInfixOf` renderDocument htmlBackend defaultConfig (parse (expanded (tText t)))) templates
+            -- the files that go with a template are not empty and have names without a path
+            && all (\t -> all (\(f, c) -> not (null c) && takeFileName f == f) (tExtra t)) templates)
     , ("a problem block is reported with its message",
             map snd (warnings (parse (lex ".error\n    include cycle: a -> a\n\n.   x\n")))
             == ["include cycle: a -> a"])
@@ -1445,6 +1451,14 @@ processTests =
                     woken <- timeout 5000000 (awaitChange w 1000)
                     closeWatcher w
                     return (isNothing quiet && isJust woken))
+    , ("the examples of the newer features translate without warnings",
+            do
+                texts <- mapM (\n -> readUtf8 ("examples" </> n ++ ".simplex"))
+                              ["macros", "citations", "diagrams", "web", "typst"]
+                return (all (\t -> null (map snd (warnings (parse (expanded t))))
+                                   && null (directiveWarns t)
+                                   && "\\documentclass" `isInfixOf` toTeX defaultConfig (parse (expanded t))
+                                   && "<html" `isInfixOf` renderDocument htmlBackend defaultConfig (parse (expanded t))) texts))
     , ("--init writes the template, refusing to overwrite",
             withTempDir $ \dir -> do
                 cwd <- getCurrentDirectory
@@ -1457,12 +1471,25 @@ processTests =
                     r4 <- initFile False "letter" ["sub/dir/l"]
                     r5 <- initFile False "letter" ["a", "b"]
                     r6 <- initFile False "nothing" []
+                    r7 <- initFile False "paper" ["sub/p"]
+                    bib <- readFile ("sub" </> "refs.bib")
+                    length bib `seq` return ()
+                    writeFile ("sub" </> "refs.bib") "mine\n"
+                    r8 <- initFile False "paper" ["sub/q"]
+                    keptBib <- readFile ("sub" </> "refs.bib")
+                    length keptBib `seq` return ()
+                    r9 <- initFile True "paper" ["sub/q"]
+                    replacedBib <- readFile ("sub" </> "refs.bib")
                     txt <- readFile "article.simplex"
                     txt4 <- readFile ("sub" </> "dir" </> "l.simplex")
                     return (r1 == Right "article.simplex"
                             && isLeft r2 && r3 == Right "article.simplex"
                             && r4 == Right ("sub" </> "dir" </> "l.simplex")
                             && isLeft r5 && isLeft r6
+                            && r7 == Right ("sub" </> "p.simplex") && "knuth84" `isInfixOf` bib
+                            -- a file that goes with the template is kept, unless --force
+                            && r8 == Right ("sub" </> "q.simplex") && keptBib == "mine\n"
+                            && r9 == Right ("sub" </> "q.simplex") && "knuth84" `isInfixOf` replacedBib
                             && txt == expected && not (null expected) && length txt4 > 0))
     , ("images are checked and embedded as asked",
             withTempDir $ \dir -> do

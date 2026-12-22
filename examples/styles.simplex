@@ -1,0 +1,35 @@
+% Style templates: @template loads a set of directives, so that many documents
+% can share one look.  The styles that come with simplex are shown by
+%
+%     simplex --list-styles
+%
+% (compact, manuscript, sans, palatino, spacious and landscape).  Build with
+%
+%     simplex styles.simplex              a PDF in 11 pt Palatino
+%     simplex -t html styles.simplex      a page with the style rules for HTML
+%
+% A style is a default: what this document says itself wins, so the font size
+% below replaces the one of the style.  Of two styles the last one wins, and the
+% @preamble of a style comes before the one of the document.
+@title
+    A Document With a Style
+
+@template palatino
+@template spacious
+
+@fontsize 12pt
+
+@preamble
+    \usepackage{microtype}
+
+@htmlstyle
+    h1 { border-bottom: 1px solid #ccc; }
+
+=   The text
+
+    The type is Palatino, the lines are one and a half spaced, and the type
+    is 12 pt, because the document asks for it.
+
+    Your own styles are files NAME.style in ~/.config/simplex/styles, with
+    directives and comments only, and a name with a dot or a slash is the name
+    of a file: @template ./paper.style.

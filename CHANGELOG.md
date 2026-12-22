@@ -67,6 +67,13 @@
 
 ### Added
 
+* More templates for `simplex --init`: `paper` (citations and a bibliography;
+  it writes `refs.bib` next to it, and keeps one that exists), `book`, `macros`,
+  `diagrams` and `web`. More styles for `@template`: `palatino`, `spacious`
+  and `landscape`.
+* Examples for the newer features in `examples/` (macros, citations, styles,
+  diagrams, a web page, Typst and retex, commands of the user), with a
+  `README.md`; the tests check that they translate without warnings.
 * A cross build for Windows: `packages.simplex-windows` (haskell.nix, GHC 9.10.3)
   makes `simplex.exe` with `nix build .#windows` (or `.#simplex-windows`); it runs under Wine
   and CI builds it. nixpkgs' own `pkgsCross.mingwW64` cannot build GHC 9.10

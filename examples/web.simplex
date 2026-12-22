@@ -1,0 +1,35 @@
+% A web page, split into files.  A line that starts with a percent sign is
+% a comment.  Build the page with
+%
+%     simplex -t html web.simplex
+%
+% The page has no TeX run.  @filedepth 1 puts every section in a file of its
+% own (web.html, web-1.html, ...), with links between them, @htmlstyle adds
+% rules to the stylesheet, and @embedimages would put the images into the page.
+@title
+    A Small Web Site
+
+@authors
+    The Author
+
+@filedepth 1
+
+@htmlstyle
+    body { max-width: 46em; line-height: 1.5; }
+    h1, h2 { color: #335; }
+
+tableofcontents
+
+=   Home
+label sec:home
+
+    Welcome.  This page is made with *Simplex*, with a link
+    \[http://example.org Example] and a formula $a^2 + b^2 = c^2$.
+
+=   About
+
+    Back to section \<sec:home>.
+
+=   Contact
+
+    Write to the author.

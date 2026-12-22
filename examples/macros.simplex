@@ -1,0 +1,44 @@
+% A document that uses macros: pieces of text that are written once.  A line
+% that starts with a percent sign is a comment.  Build the document with
+%
+%     simplex macros.simplex
+%
+% A macro is used after its definition.  There are two kinds:
+%
+%     define name           a macro of blocks, used like a command: name a | b
+%     define name inline    a macro for a line of text, used as \name{a|b}
+%
+% In the text of a macro %1 to %9 stand for the arguments.
+@title
+    Macros
+
+define note
+    .   *Note:* %1 (%2)
+
+define tm inline
+    Simplex(TM)
+
+% a text for one backend replaces the general one in that output
+define logo html
+    .   **Simplex** on the web
+
+define logo
+    .   Simplex
+
+% an empty line in the text: the definition ends with enddefine
+define two
+    .   The first paragraph.
+
+    .   The second paragraph.
+
+enddefine
+
+=   Using the macros
+
+    The name of the program is \tm{}, and it is written once.
+
+note Do not panic. | page 3
+
+logo
+
+two
