@@ -107,6 +107,7 @@
         apps.default = {
           type = "app";
           program = "${simplex}/bin/simplex";
+          meta.description = "Translate Simplex documents to LaTeX, HTML, Typst and PDF";
         };
 
         # Regenerate the tree-sitter grammar's parser.c and JSON artifacts
@@ -116,6 +117,7 @@
         # treesit-install-language-grammar can build the grammar from a clean
         # clone without needing the tree-sitter CLI itself.
         apps.generate-grammar = {
+          meta.description = "Regenerate the tree-sitter parser from grammar.js";
           type = "app";
           program = "${pkgs.writeShellScript "generate-grammar" ''
             set -eu
