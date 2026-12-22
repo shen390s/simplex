@@ -34,9 +34,13 @@ import System.FilePath ((</>))
 import System.Posix.Types (Fd (..))
 #endif
 
--- | How long to wait for the writes of one save to be over, in ms.
+-- | How long to wait for the writes of one save to be over, in ms (used where
+-- the system reports events).
+#if defined(linux_HOST_OS) || defined(darwin_HOST_OS) || defined(freebsd_HOST_OS) || defined(netbsd_HOST_OS) \
+    || defined(openbsd_HOST_OS) || defined(dragonfly_HOST_OS)
 settleTime :: Int
 settleTime = 200
+#endif
 
 #if defined(linux_HOST_OS)
 

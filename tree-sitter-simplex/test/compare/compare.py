@@ -83,6 +83,14 @@ def differences(hs, ts):
     return problems
 
 
+def has_macros(path):
+    """Whether a file defines macros.  The Haskell parser, as DumpBlocks runs
+    it, sees a definition as a command and its text as paragraphs, while the
+    grammar has a macro_definition node; so only the error nodes are checked."""
+    with open(path, encoding="utf-8") as f:
+        return any(line.startswith("define ") for line in f)
+
+
 def main():
     binary, files = sys.argv[1], sys.argv[2:]
     hs_all = haskell_blocks(binary, files)
@@ -90,7 +98,7 @@ def main():
     bad_files = set()
     pairs = collections.Counter()
     for path in files:
-        problems = differences(hs_all.get(path, []), ts_all.get(path, []))
+        problems = [] if has_macros(path) else differences(hs_all.get(path, []), ts_all.get(path, []))
         if errors[path]:
             bad_files.add(path)
             print("ERRORS %s: %d error node(s) in the tree-sitter parse" % (path, errors[path]))

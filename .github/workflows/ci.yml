@@ -114,7 +114,7 @@ jobs:
           exe=$(cabal list-bin exe:simplex)
           "$exe" --version
           cd "$(mktemp -d)"
-          printf '=   Hello\n\nSome *text*.\n' > t.simplex
+          printf '=   Hello\n\n    Some *text*.\n' > t.simplex
           "$exe" --strict -f -t html t.simplex
           test -s t.html
       - name: Run the tests
@@ -145,7 +145,7 @@ jobs:
           exe=$(cabal list-bin exe:simplex)
           "$exe" --version
           cd "$(mktemp -d)"
-          printf '=   Hello\n\nSome *text*.\n' > t.simplex
+          printf '=   Hello\n\n    Some *text*.\n' > t.simplex
           "$exe" --strict -f -t html t.simplex
           test -s t.html
       - name: Run the tests
