@@ -10,7 +10,7 @@ the others.
     tests/tools/check-renderers.py --simplex PATH [--require NAME ...]
 
 A tool that is not found is skipped, unless it is named with --require, which
-makes it an error.  The names are: dot, gnuplot, plantuml, ditaa, mermaid, typst
+makes it an error.  The names are: dot, gnuplot, plantuml, ditaa, mermaid, typst, retex
 (for typst the check makes a PDF with --type=typst-pdf, from a document with a
 table, math, a citation and the bibliography).
 
@@ -21,6 +21,7 @@ Where the tools are:
   ditaa          SIMPLEX_JAVA (or `java' on PATH) and SIMPLEX_DITAA (the jar)
   mermaid        `mmdc' on PATH (or SIMPLEX_MMDC)
   typst          `typst' on PATH (or SIMPLEX_TYPST)
+  retex          `retex' on PATH (or SIMPLEX_RETEX), and a TeX Live (or its network)
 
 Exit status 1 when a tool that was tried fails, or a required one is missing.
 """
@@ -132,12 +133,20 @@ BIB = "@book{a, author = {Doe, J.}, title = {A Book}, publisher = {P}, year = 20
 
 
 def check_typst(simplex, typst):
+    return check_document(simplex, ["-t", "typst-pdf", "--typst=" + typst], "t.typ")
+
+
+def check_retex(simplex, retex):
+    return check_document(simplex, ["-t", "pdf", "--retex=" + retex], "t.tex")
+
+
+def check_document(simplex, extra, junk):
     with tempfile.TemporaryDirectory(prefix="simplex-renderers-") as d:
         with open(os.path.join(d, "t.simplex"), "w", encoding="utf-8") as f:
             f.write(TYPST_DOC)
         with open(os.path.join(d, "refs.bib"), "w", encoding="utf-8") as f:
             f.write(BIB)
-        r = subprocess.run([simplex, "--strict", "-f", "-t", "typst-pdf", "--typst=" + typst, "t.simplex"],
+        r = subprocess.run([simplex, "--strict", "-f"] + extra + ["t.simplex"],
                            cwd=d, capture_output=True, text=True, timeout=300)
         if r.returncode != 0:
             return "simplex failed (status %d): %s" % (r.returncode, (r.stdout + r.stderr).strip()[-600:])
@@ -147,15 +156,15 @@ def check_typst(simplex, typst):
         with open(pdf, "rb") as f:
             if f.read(5) != b"%PDF-":
                 return "t.pdf is not a PDF"
-        if os.path.exists(os.path.join(d, "t.typ")):
-            return "t.typ was not cleaned up"
+        if os.path.exists(os.path.join(d, junk)):
+            return "%s was not cleaned up" % junk
     return None
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--simplex", default="simplex", help="the simplex program to test")
-    ap.add_argument("--require", nargs="*", default=[], choices=sorted(CASES) + ["typst"],
+    ap.add_argument("--require", nargs="*", default=[], choices=sorted(CASES) + ["typst", "retex"],
                     help="tools that must be there")
     args = ap.parse_args()
 
@@ -189,6 +198,20 @@ def main():
             failed += 1
         else:
             print("  PASS %-9s" % "typst")
+    retex = os.environ.get("SIMPLEX_RETEX") or shutil.which("retex")
+    if retex is None:
+        if "retex" in args.require:
+            print("  FAIL %-9s required, but not found" % "retex")
+            failed += 1
+        else:
+            print("  skip %-9s not found" % "retex")
+    else:
+        problem = check_retex(args.simplex, retex)
+        if problem:
+            print("  FAIL %-9s %s" % ("retex", problem))
+            failed += 1
+        else:
+            print("  PASS %-9s" % "retex")
     print("%d failure(s)" % failed)
     return 1 if failed else 0
 

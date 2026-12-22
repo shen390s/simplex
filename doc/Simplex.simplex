@@ -1569,7 +1569,12 @@ label sec:typst
 
     \#--type=typst# writes \#name.typ#, a document for *Typst*
     (see typst.app), and \#--type=typst-pdf# also runs \#typst compile#
-    on it (\#--typst=# says where Typst is) and keeps only the PDF. The
+    on it (\#--typst=# says where Typst is) and keeps only the PDF:
+
+.#  simplex --type=typst paper.simplex
+.#  simplex --type=typst-pdf --typst=/opt/typst/typst paper.simplex
+
+    The
     backend writes the core of the language: headings (with the numbers of
     \#tableofcontents#, parts, chapters, sections and below), paragraphs, the
     text markup, lists and descriptions, tables (alignment, spans, colours,
@@ -1603,6 +1608,25 @@ label sec:retex
     a \#.retex# directory next to the document, which makes later builds
     quicker.
 
+    To use it, give the path of the program (or only its name, when it is
+    on the \#PATH#):
+
+.#  simplex --retex=/opt/retex/retex paper.simplex
+
+    The preamble then loads \#fontspec# only (no \#T1# fonts, no \#inputenc#),
+    since retex reads Unicode directly, so the text may hold any letter:
+
+.#  simplex --retex=retex -f greek.simplex
+
+    If the document has a mistake, the message names the place in the
+    generated \#.tex# file:
+
+.#  Processing paper.... Splat!
+.#  -> error: undefined command \textbff
+.#  ->   --> paper.tex:57:1
+
+    The other TeX outputs (\#--type=tex#, \#html# and \#lwarp#) are not
+    affected by \#--retex#.
 ==  Citations and bibliography
 label sec:citations
 

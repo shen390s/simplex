@@ -33,6 +33,16 @@ jobs:
         run: echo "SIMPLEX=$(nix build .#simplex-unwrapped --no-link --print-out-paths | head -1)/bin/simplex" >> "$GITHUB_ENV"
       - name: Render one block of each kind
         run: nix develop .#renderers --command python3 tests/tools/check-renderers.py --simplex "$SIMPLEX" --require dot gnuplot plantuml ditaa typst
+      # retex is not in nixpkgs: the release is downloaded, and retex fetches
+      # the TeX Live files it needs itself.  A failure of the download or of
+      # retex's own server does not fail the build.
+      - name: Build one document with retex
+        continue-on-error: true
+        run: |
+          curl -fsSL -o retex.tgz https://gitlab.com/severin-lemaignan/retex/-/releases/permalink/latest/downloads/retex-x86_64-linux.tar.gz
+          tar xzf retex.tgz
+          export SIMPLEX_RETEX="$(echo "$PWD"/retex-*/retex)"
+          nix develop .#renderers --command python3 tests/tools/check-renderers.py --simplex "$SIMPLEX" --require retex
 
   # the Nix packages build: the wrapper with the tools of the PDF and HTML
   # output, and the one with the optional diagram tools
