@@ -78,6 +78,9 @@
   makes `simplex.exe` with `nix build .#windows` (or `.#simplex-windows`); it runs under Wine
   and CI builds it. nixpkgs' own `pkgsCross.mingwW64` cannot build GHC 9.10
   or 9.12 with the current toolchain.
+* `tests/tools/check-watch.py`: starts `simplex --watch` with a polling
+  interval of a minute and checks that a write in place, a replacement by a
+  rename and a new file make it rebuild (CI: the Linux job and `macos-native`).
 * `--retex=PATH` runs retex (a LuaLaTeX-compatible TeX engine written in
   Rust) instead of pdflatex for PDF and image output. It makes its own passes,
   so simplex runs it once, and its errors are shown with their lines. The

@@ -274,7 +274,9 @@ Keep the leniency described above; each step is checked against the golden tests
       build GHC 9.10 or 9.12); it runs under Wine. `--retex=PATH` runs retex
       instead of pdflatex. CI jobs `windows` (the cross build), `windows-native`
       and `macos-native` (cabal build and a run of the program; the tests
-      there are informational). Not done: none of the CI jobs has run on
+      there are informational). `tests/tools/check-watch.py` runs on the Linux
+      job and on `macos-native` (it is the first run of the kqueue code). Not
+      done: none of the CI jobs has run on
       GitHub, the tests on Windows and macOS (the fake tools are shell
       scripts), a FreeBSD build (haskell.nix cannot cross build macOS or
       FreeBSD; native build needed), `--watch` on Windows (it

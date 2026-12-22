@@ -21,6 +21,13 @@ jobs:
             python3 tests/tools/check-docs.py
             python3 tests/tools/check-grammar.py --simplex "$(cabal list-bin --offline simplex)"'
 
+      - name: Check --watch (inotify)
+        run: |
+          nix develop .#ci --command bash -c '
+            set -e
+            cabal build --offline exe:simplex
+            python3 tests/tools/check-watch.py --simplex "$(cabal list-bin --offline simplex)"'
+
   # the diagram blocks with the real graphviz, gnuplot, plantuml and ditaa, and
   # the Typst output compiled by Typst (the tests use fake tools; mermaid needs
   # a browser and is not run here)
@@ -144,6 +151,10 @@ jobs:
       - name: Run the tests
         continue-on-error: true
         run: cabal test --test-show-details=direct
+      # kqueue: the program rebuilds when the system reports a change (its
+      # polling interval is a minute, so only events can make it in time)
+      - name: Check --watch
+        run: python3 tests/tools/check-watch.py --simplex "$(cabal list-bin exe:simplex)"
 
   emacs:
     runs-on: ubuntu-latest
