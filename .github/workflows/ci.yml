@@ -3,6 +3,7 @@ name: CI
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 jobs:
   haskell:
@@ -72,8 +73,11 @@ jobs:
 
   # the Windows program, cross built with haskell.nix (packages.simplex-windows
   # of the flake; the cache of IOG saves building GHC).  It is checked to be a
-  # Windows executable; it is not run.
+  # Windows executable; it is not run.  GHC is built from source when the
+  # cache has no copy (hours), so it runs for tags and by hand, not for every push.
   windows:
+    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+    timeout-minutes: 340
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
