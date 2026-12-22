@@ -65,6 +65,10 @@
 
 ### Added
 
+* `--retex=PATH` runs retex (a LuaLaTeX-compatible TeX engine written in
+  Rust) instead of pdflatex for PDF and image output. It makes its own passes,
+  so simplex runs it once, and its errors are shown with their lines.
+
 * An experimental Typst backend: `--type=typst` writes `name.typ`, and
   `--type=typst-pdf` runs `typst compile` too (`--typst=PATH`). It writes the
   core: headings and numbering, the contents, text markup, lists, tables,

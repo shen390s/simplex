@@ -49,7 +49,7 @@ data Flag = Help | Verbose | Print | NoClean
           | Mermaid String | Java String
           | Watch String | DryRun | Type String
           | Density String | Quality String | Crop
-          | Convert String | Force | Version | TypstPath String
+          | Convert String | Force | Version | TypstPath String | RetexPath String
           | ListSymbols String | ThreeTimes | Strict | ListStyles
           | NoCache | CacheDir String | Init String
           | CommandsFile String | NoUserCommands
@@ -87,7 +87,8 @@ data Opts = Opts {
     optPlantUML :: String,
     optMermaid  :: String,
     optConvert  :: String,
-    optTypst    :: String
+    optTypst    :: String,
+    optRetex    :: String
   }
 
 defOpts = Opts {
@@ -122,7 +123,8 @@ defOpts = Opts {
     optPlantUML = "plantuml.jar",
     optMermaid  = "mmdc",
     optConvert  = "convert",
-    optTypst    = "typst"
+    optTypst    = "typst",
+    optRetex    = ""
   }
 
 cmdOpts = [
@@ -141,6 +143,7 @@ cmdOpts = [
         Option "g" ["gnuplot"]  (ReqArg Gnuplot   "") "Path to `gnuplot'",
         Option "m" ["convert"]  (ReqArg Convert   "") "Path to `convert' (ImageMagick)",
         Option ""  ["typst"]    (ReqArg TypstPath "") "Path to `typst' (for --type=typst-pdf)",
+        Option ""  ["retex"]    (ReqArg RetexPath "") "Use `retex' (a LuaLaTeX-compatible engine) instead of pdflatex",
         Option ""  ["java"]     (ReqArg Java     "")  "Path to `java'",
         Option ""  ["mmdc"]     (ReqArg Mermaid  "")  "Path to `mmdc'",
         Option ""  ["ditaa"]    (ReqArg Ditaa    "")  "Path to ditaai.jar",
@@ -221,6 +224,7 @@ parseFlags argv =
                 Gnuplot  c -> opts { optGnuplot  = c }
                 Convert  c -> opts { optConvert  = c }
                 TypstPath c -> opts { optTypst   = c }
+                RetexPath c -> opts { optRetex   = c }
         parseOpts opts _ = opts
 
 

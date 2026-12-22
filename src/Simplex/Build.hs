@@ -6,7 +6,7 @@
 module Simplex.Build (
         Step (..),
         siblingTool, latexSteps, engineStep, bibtexStep, usesBibtex, usesPasses, passLimits, needsRerun, texPasses,
-        cropStep, convertStep, typstStep, cleanFiles, errorLines
+        cropStep, convertStep, typstStep, retexStep, cleanFiles, errorLines
     ) where
 
 import Simplex.CmdLineOpts
@@ -100,7 +100,9 @@ needsRerun base auxChanged logText =
 -- times (to put the list in, then to find the numbers).  Tells whether it
 -- settled.  The first run can throw, as a failing step does.
 texPasses :: Opts -> Bool -> FilePath -> (Step -> IO ()) -> IO Bool
-texPasses opts cjk base run = do
+texPasses opts cjk base run
+    | not (null (optRetex opts)) = run (retexStep opts base) >> return True
+    | otherwise = do
     before <- aux
     run (engineStep opts cjk base True)
     afterFirst <- aux
@@ -125,6 +127,11 @@ readIfThere :: FilePath -> IO (Maybe B.ByteString)
 readIfThere f = do
     r <- try (B.readFile f) :: IO (Either IOException B.ByteString)
     return (either (const Nothing) Just r)
+
+-- | retex on @base.tex@: it runs as many passes as the document needs (and
+-- BibTeX or biber when it uses them), and makes @base.pdf@.
+retexStep :: Opts -> FilePath -> Step
+retexStep opts base = Step (optRetex opts) [base ++ ".tex"] True
 
 -- | Typst on @base.typ@: it makes @base.pdf@.
 typstStep :: Opts -> FilePath -> Step
@@ -155,9 +162,16 @@ cleanFiles opts base =
 errorLines :: String -> [String]
 errorLines e
     | length lns <= 2 = lns
-    | otherwise       = filter isErrorLine lns
+    | otherwise       = [ l | (prev, l) <- zip ("" : lns) lns, isErrorLine l || retexError prev l ]
     where
         lns = lines e
+
+-- | The lines of retex's diagnostics that say what and where: @error: ...@
+-- and the @--> file:line:column@ line right under it (the hints and warnings
+-- have such lines too, but they are not errors).
+retexError :: String -> String -> Bool
+retexError prev l = "error:" `isPrefixOf` l
+    || ("error:" `isPrefixOf` prev && "--> " `isPrefixOf` dropWhile (== ' ') l)
 
 -- | Whether a line looks like @file:123: message@.
 isErrorLine :: String -> Bool

@@ -188,6 +188,7 @@ you when you ask it for help (`--help` or `-h`):
       -g        --gnuplot=          Path to `gnuplot'
       -m        --convert=          Path to `convert' (ImageMagick)
                 --typst=            Path to `typst' (for --type=typst-pdf)
+                --retex=            Use `retex' instead of pdflatex
                 --java=             Path to `java'
                 --mmdc=             Path to `mmdc' (mermaid)
                 --ditaa=            Path to ditaa.jar

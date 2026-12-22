@@ -851,6 +851,10 @@ unitTests =
             "{Ä}{{\\\"A}}1{Ü}{{\\\"U}}1" `isInfixOf` translate "" )
     , ("short LaTeX logs are shown whole",
             errorLines "no such tool\n" == ["no such tool"])
+    , ("retex runs once and its errors are kept with their place",
+            retexStep defOpts { optRetex = "/x/retex" } "doc" == Step "/x/retex" ["doc.tex"] True
+            && errorLines "warning: w\n  --> a.tex:1:1\nerror: bad\n  --> a.tex:4:2\nhint: h\n  --> a.tex:5:5\n"
+               == ["error: bad", "  --> a.tex:4:2"])
     , ("long LaTeX logs keep only error lines",
             errorLines "This is TeX\nx.tex:3: Undefined control sequence\n more\nend\n"
             == ["x.tex:3: Undefined control sequence"])
