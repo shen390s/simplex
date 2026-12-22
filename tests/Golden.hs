@@ -21,6 +21,7 @@ import System.Directory (createDirectoryIfMissing, doesFileExist, getCurrentDire
 import System.Environment (lookupEnv, setEnv, unsetEnv)
 import System.Exit (exitFailure)
 import System.FilePath (replaceExtension, takeExtension, takeFileName, (</>))
+import System.Info (os)
 import System.IO
 import System.Random (getStdRandom, randomR)
 import System.Timeout (timeout)
@@ -1191,10 +1192,30 @@ main = do
     us <- forM unitTests $ \(name, ok) ->
         putStrLn ((if ok then "  PASS " else "  FAIL ") ++ name) >> return ok
     putStrLn "Process tests:"
-    ps <- forM processTests $ \(name, act) -> do
-        ok <- act
-        putStrLn ((if ok then "  PASS " else "  FAIL ") ++ name) >> return ok
+    ps <- forM processTests $ \(name, act) ->
+        if isWindows && name `elem` needShell
+            then putStrLn ("  skip " ++ name ++ " (needs a POSIX shell)") >> return True
+            else do
+                ok <- act
+                putStrLn ((if ok then "  PASS " else "  FAIL ") ++ name) >> return ok
     unless (and gs && and ws && and us && and ps) exitFailure
+
+-- | Whether the tests run on Windows.
+isWindows :: Bool
+isWindows = os == "mingw32"
+
+-- | The tests that run scripts with @#!/bin/sh@ as fake tools, which Windows
+-- cannot start.
+needShell :: [String]
+needShell =
+    [ "a command of the user renders its block, and is cached"
+    , "a command of the user can make text for the document"
+    , "the commands of the user can be in the files of a folder"
+    , "the commands of the user are read from the given or the default file"
+    , "the engine is run as often as the log asks for"
+    , "diagram images are cached, and the cache is kept in order"
+    , "a child that reads stdin sees end of file, not a hang"
+    ]
 
 -- | Tests that run a child process.
 -- | Runs an action in a fresh temporary directory, removed afterwards.
@@ -1480,16 +1501,19 @@ processTests =
                     length keptBib `seq` return ()
                     r9 <- initFile True "paper" ["sub/q"]
                     replacedBib <- readFile ("sub" </> "refs.bib")
+                    length replacedBib `seq` return ()
                     txt <- readFile "article.simplex"
+                    length txt `seq` return ()
                     txt4 <- readFile ("sub" </> "dir" </> "l.simplex")
+                    length txt4 `seq` return ()
                     return (r1 == Right "article.simplex"
                             && isLeft r2 && r3 == Right "article.simplex"
-                            && r4 == Right ("sub" </> "dir" </> "l.simplex")
+                            && r4 == Right "sub/dir/l.simplex"
                             && isLeft r5 && isLeft r6
-                            && r7 == Right ("sub" </> "p.simplex") && "knuth84" `isInfixOf` bib
+                            && r7 == Right "sub/p.simplex" && "knuth84" `isInfixOf` bib
                             -- a file that goes with the template is kept, unless --force
-                            && r8 == Right ("sub" </> "q.simplex") && keptBib == "mine\n"
-                            && r9 == Right ("sub" </> "q.simplex") && "knuth84" `isInfixOf` replacedBib
+                            && r8 == Right "sub/q.simplex" && keptBib == "mine\n"
+                            && r9 == Right "sub/q.simplex" && "knuth84" `isInfixOf` replacedBib
                             && txt == expected && not (null expected) && length txt4 > 0))
     , ("images are checked and embedded as asked",
             withTempDir $ \dir -> do

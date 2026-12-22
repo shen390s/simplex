@@ -73,7 +73,7 @@
         # Only the Haskell program is built: pdflatex, dot, ... have to be
         # installed on Windows.  haskell.nix has no cross build for macOS
         # or FreeBSD.
-        windowsExe =
+        windowsPkgs =
           let
             hpkgs = import haskellNix.inputs.nixpkgs-unstable {
               inherit system;
@@ -89,7 +89,8 @@
               modules = [{ doCheck = false; }];
             };
           in
-          (project.flake { }).packages."x86_64-w64-mingw32:simplex:exe:simplex";
+          (project.flake { }).packages;
+        windowsExe = windowsPkgs."x86_64-w64-mingw32:simplex:exe:simplex";
       in
       {
         packages = {
@@ -102,6 +103,9 @@
           simplex-windows = windowsExe;
           # the same, with a shorter name
           windows = windowsExe;
+          # the test suite for Windows (run it with Wine, from a checkout)
+          windows-golden = windowsPkgs."x86_64-w64-mingw32:simplex:test:golden";
+          windows-fuzz = windowsPkgs."x86_64-w64-mingw32:simplex:test:fuzz";
         };
 
         apps.default = {

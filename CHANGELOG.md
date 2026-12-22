@@ -76,6 +76,8 @@
   `README.md`; the tests check that they translate without warnings.
 * A cross build for Windows: `packages.simplex-windows` (haskell.nix, GHC 9.10.3)
   makes `simplex.exe` with `nix build .#windows` (or `.#simplex-windows`); it runs under Wine
+  (`.#windows-golden` and `.#windows-fuzz` are the test suites for Windows;
+  the golden tests skip the ones that need a POSIX shell there)
   and CI builds it. nixpkgs' own `pkgsCross.mingwW64` cannot build GHC 9.10
   or 9.12 with the current toolchain.
 * `tests/tools/check-watch.py`: starts `simplex --watch` with a polling
