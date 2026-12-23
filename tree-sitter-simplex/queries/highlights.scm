@@ -62,6 +62,7 @@
 ; --- Citations ---------------------------------------------------------------
 ; \cite{keys|note} and \nocite{keys}, and the command that lists the entries
 (citation_open) @function.builtin
+(ref_open) @function.builtin
 (cite_keys) @constant
 (cite_note) @string
 ((command name: (_) @keyword.directive)

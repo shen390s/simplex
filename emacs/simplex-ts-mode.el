@@ -287,6 +287,7 @@ first definition); a name can be used from there on."
      (citation (citation_open) @font-lock-builtin-face)
      (citation (cite_keys) @font-lock-constant-face)
      (citation (cite_note) @font-lock-string-face)
+     (reference (ref_open) @font-lock-builtin-face)
      (reference (ref_label) @font-lock-constant-face)
      (footnote) @font-lock-doc-face)
 

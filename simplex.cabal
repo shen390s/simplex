@@ -47,7 +47,11 @@ Description:        A simple markup language that translates to LaTeX
                     @--type=lwarp@), macros, commands of the user, style
                     templates, citations and a bibliography, @--init@,
                     @--strict@, an experimental Typst output (@--type=typst@),
-                    and @--retex@ to use retex instead of pdflatex.
+                    and @--retex@ to use retex instead of pdflatex. Added
+                    @\@mathml@ (formulas of HTML output as MathML), @\\ref{}@
+                    and @\\eqref{}@, more templates for @--init@ and more
+                    styles, examples, file watching with kqueue on macOS and
+                    the BSDs, and a cross build for Windows.
 
 Category:           LaTeX
 Stability:          provisional

@@ -122,6 +122,8 @@
   (`\nocite{*}`: all of them), and an entry with a `crossref` takes the fields
   it lacks from the entry it names (for HTML; BibTeX does it for PDF). A
   `crossref` to an entry that is not there is a warning.
+* The tree-sitter grammar (node `reference`) and `simplex-ts-mode` know
+  `\ref{...}` and `\eqref{...}` too.
 * The tree-sitter grammar has a node `citation` for `\cite{...}` and
   `\nocite{...}` (with `cite_keys` and `cite_note`), and `simplex-ts-mode`
   highlights it and the command `bibliography`.

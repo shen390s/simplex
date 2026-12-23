@@ -241,7 +241,7 @@ nesting logic.
 | `$math$` | `$math$` (symbols inside are substituted, the rest is raw TeX) |
 | `\[url]`, `\[url text]` | `\url`, `\href` |
 | `\{url}`, `\{url text}` | link that also prints the URL |
-| `\<label>`, `\(label)` | `\ref`, `\pageref` |
+| `\<label>`, `\(label)`, `\ref{label}`, `\eqref{label}` | `\ref`, `\pageref`, `\ref`, `\eqref` (the TeX forms are the same references; in HTML a label of a formula links to the formula) |
 | `\^note^` | `\footnote{note}` |
 | `\#text#`, `\!text!`, `\@text@` | `\verb` with that delimiter |
 | `\name` | a known symbol (`\alpha`, `\LaTeX`, 400+ names) as `\ensuremath{\name}`; unknown names print a backslash and the name **[run]** |

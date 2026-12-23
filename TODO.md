@@ -283,14 +283,18 @@ Keep the leniency described above; each step is checked against the golden tests
       hand; about 3 h without a cache), `windows-native` and `macos-native`
       (cabal build, a run of the program and the tests, which must pass).
       `tests/tools/check-watch.py` runs on the Linux job and on `macos-native`
-      (the kqueue code passed there). All jobs have run on GitHub. Not done: a
+      (the kqueue code passed there). The jobs `windows`, `windows-native`
+      and the Linux ones have run on GitHub and pass. `macos-native` passed
+      once (run 9: build, program, kqueue `--watch`; the tests were optional
+      then); since the tests became required GitHub has given it no runner.
+      Not done: a
       FreeBSD build (haskell.nix cannot cross build macOS or FreeBSD; a native
       build is needed, and the kqueue code has not run there), `--watch` on
       Windows (it polls).
 - [ ] Squash and release: the version is 0.5.0 (README, manual, cabal and
-      CHANGELOG are updated; `develop` and the tag `v0.5.0` are pushed, the
-      tag is older than some CI fixes). Left: `cabal sdist` and the upload to
-      Hackage.
+      CHANGELOG are updated; `develop` is pushed, the tag `v0.5.0` is pushed
+      too, but on an older commit than `develop`). Left: moving the tag (a
+      forced push), `cabal sdist` and the upload to Hackage.
 
 ## Done
 

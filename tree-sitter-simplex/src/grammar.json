@@ -2369,6 +2369,42 @@
               "value": ")"
             }
           ]
+        },
+        {
+          "type": "SEQ",
+          "members": [
+            {
+              "type": "ALIAS",
+              "content": {
+                "type": "CHOICE",
+                "members": [
+                  {
+                    "type": "STRING",
+                    "value": "\\ref{"
+                  },
+                  {
+                    "type": "STRING",
+                    "value": "\\eqref{"
+                  }
+                ]
+              },
+              "named": true,
+              "value": "ref_open"
+            },
+            {
+              "type": "ALIAS",
+              "content": {
+                "type": "PATTERN",
+                "value": "[^}\\r\\n]*"
+              },
+              "named": true,
+              "value": "ref_label"
+            },
+            {
+              "type": "STRING",
+              "value": "}"
+            }
+          ]
         }
       ]
     },

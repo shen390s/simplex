@@ -440,10 +440,12 @@ module.exports = grammar({
       seq('\\{', alias(/[^}\r\n]*/, $.link_content), '}'),
     ),
 
-    // References: \<label>  (\ref) and  \(label)  (\pageref)
+    // References: \<label>  (\ref) and  \(label)  (\pageref), and the
+    // forms of TeX, \ref{label} and \eqref{label}
     reference: $ => choice(
       seq('\\<', alias(/[^>\r\n]*/, $.ref_label), '>'),
       seq('\\(', alias(/[^)\r\n]*/, $.ref_label), ')'),
+      seq(alias(choice('\\ref{', '\\eqref{'), $.ref_open), alias(/[^}\r\n]*/, $.ref_label), '}'),
     ),
 
     // A citation: the keys of entries of the bibliography (separated by

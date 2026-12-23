@@ -1,4 +1,46 @@
 ================================================================================
+References of TeX
+================================================================================
+.   See \ref{eq:e} and \eqref{eq:e} and \<sec:a> and \ref{} and \ref{a b}.
+
+--------------------------------------------------------------------------------
+
+(document
+  (paragraph
+    (inline_text
+      (inline
+        (text))
+      (inline
+        (reference
+          (ref_open)
+          (ref_label)))
+      (inline
+        (text))
+      (inline
+        (reference
+          (ref_open)
+          (ref_label)))
+      (inline
+        (text))
+      (inline
+        (reference
+          (ref_label)))
+      (inline
+        (text))
+      (inline
+        (reference
+          (ref_open)
+          (ref_label)))
+      (inline
+        (text))
+      (inline
+        (reference
+          (ref_open)
+          (ref_label)))
+      (inline
+        (text)))))
+
+================================================================================
 Citations and nocite
 ================================================================================
 .   See \cite{knuth84,lamport94|chapter 2} and \nocite{*} and \cite{k} and \cite{}.

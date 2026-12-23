@@ -3342,7 +3342,14 @@ newpage
     (section \<sec:typst>), and \#--retex=PATH# to use retex instead of
     pdflatex (section \<sec:retex>).
 *   Nix packages (\#simplex#, \#simplex-full#), a CI workflow, a test suite and
-    \#tests/tools/check-renderers.py# for the real tools.
+    \#tests/tools/check-renderers.py# for the real tools. \#nix build .#windows#
+    cross builds \#simplex.exe#.
+*   \#@mathml# writes the formulas of HTML output as MathML, with \#\tag#,
+    \#\label# and \#\displaystyle# (section \<sec:mathml>), and \#\ref{label}#
+    and \#\eqref{label}# are references that can name the labels of formulas.
+*   More starting documents for \#--init# (\#paper#, \#book#, \#macros#,
+    \#diagrams#, \#web#), more styles (\#palatino#, \#spacious#, \#landscape#)
+    and examples in the folder \#examples# (section \<sec:init>).
 
     A command line for each of the two new outputs:
 

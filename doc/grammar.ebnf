@@ -98,7 +98,11 @@ escape          = "\\" , ( "*" | "_" | "$" | "/" | "\\" | " " ) ;
 link            = "\\[" , { any-char } , "]"          (* \url or \href *)
                 | "\\{" , { any-char } , "}"          (* link that prints its URL *)
                 | "\\<" , { any-char } , ">"          (* \ref *)
-                | "\\(" , { any-char } , ")" ;        (* \pageref *)
+                | "\\(" , { any-char } , ")"          (* \pageref *)
+                | ( "\\ref{" | "\\eqref{" ) , label-char , { label-char } , "}" ;
+                                                      (* TeX's forms of \< >; \eqref has parentheses *)
+
+label-char      = any-char - ( "}" | " " | newline ) ;
 
 verbatim-span   = ( "\\#" | "\\!" | "\\@" ) , { any-char } , verb-end ;
 verb-end        = "#" | "!" | "@" ;                   (* the same character *)

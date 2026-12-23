@@ -145,6 +145,18 @@
 
 ;; citations and the list of references
 (with-temp-buffer
+  (insert ".   See \\ref{eq:e} and \\eqref{eq:e}.\n")
+  (simplex-ts-mode)
+  (font-lock-ensure)
+  (check "references of TeX have no ERROR nodes" (not (tree-has-error-p)))
+  (check "\\ref{ is highlighted like a command"
+         (progn (goto-char (point-min)) (search-forward "See ")
+                (has-face 'font-lock-builtin-face "\\ref{")))
+  (check "the label of \\eqref is a constant"
+         (progn (goto-char (point-min)) (search-forward "\\eqref{")
+                (has-face 'font-lock-constant-face "eq:e}"))))
+
+(with-temp-buffer
   (insert "@bibliography refs\n\n"
           ".   See \\cite{knuth84,lamport94|chapter 2} and \\nocite{*} and \\cite{}.\n\n"
           "bibliography\n")

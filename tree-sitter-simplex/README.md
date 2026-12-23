@@ -48,7 +48,7 @@ holds a control marker introduces a construct; the text that belongs to it is
 | `$math$` | `math` |
 | `\@verb@`, `\#verb#`, `\!verb!` | `inline_verb` |
 | `\[url desc]`, `\{url desc}` | `link` |
-| `\<label>`, `\(label)` | `reference` |
+| `\<label>`, `\(label)`, `\ref{label}`, `\eqref{label}` | `reference` (`ref_open` for the TeX forms, `ref_label`) |
 | `\^note^`, `\^^url note^` | `footnote` |
 | `\alpha`, `\Rightarrow`, ... | `symbol` |
 | `\cite{key,key\|note}`, `\nocite{key}` | `citation` (`citation_open`, `cite_keys`, `cite_note`) |
