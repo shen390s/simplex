@@ -3496,9 +3496,20 @@ label sec:mathml
     (\#\hat#, \#\vec#, \#\bar#, \#\overline#, ...), \#\left# and \#\right#,
     text (\#\text#), the fonts \#\mathrm#, \#\mathbf#, \#\mathbb#,
     \#\mathcal# and \#\mathfrak#, spaces, and the environments \#matrix#,
-    \#pmatrix#, \#bmatrix#, \#vmatrix#, \#cases# and \#aligned#. A formula
+    \#pmatrix#, \#bmatrix#, \#vmatrix#, \#cases#, \#array# and \#aligned#
+    (with \#align#, \#split# and \#gathered#). A display formula can have a
+    \#\tag{text}# (shown at its right, in parentheses; \#\tag*{text}# leaves
+    them out) and a \#\label{name}# (the name is the \#id# of the formula in
+    the page, so \#name# can be linked to); \#\notag# and \#\nonumber# do
+    nothing. A tag belongs to the whole formula, and an inline formula with
+    a tag is left to MathJax. \#\displaystyle# and \#\textstyle# change the
+    style for the rest of the group, as in TeX. A formula
     with anything else is left to MathJax (or KaTeX), which is then loaded by
     the pages that have such a formula, so no formula is lost.
+
+    The columns of \#aligned#, \#array# and \#cases# are aligned with the
+    \#columnalign# attribute, which Firefox and Safari follow; Chrome and
+    other browsers that have only the core of MathML center the cells.
 
     Browsers need a font with math to set the formulas: current Firefox,
     Chrome (109 or later) and Safari have one. The style of the page asks for

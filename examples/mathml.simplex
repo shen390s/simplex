@@ -27,3 +27,17 @@
 
 .math
     f(x) = \begin{cases} 1 & x > 0 \\ 0 & \text{otherwise} \end{cases}
+
+=   Tags, labels, alignment
+
+.math
+    E = mc^2 \tag{1} \label{eq:energy}
+
+.math
+    \begin{aligned}
+      a &= b + c \\
+      d + e &= f
+    \end{aligned}
+
+.   In the display style, $\displaystyle \sum_{i=1}^n x_i$ has its limits
+    above and below, and $\sum_{i=1}^n x_i$ has them at the side.

@@ -41,7 +41,7 @@ data M
     | MOver M M
     | MUnderOver M M M
     | MAccent String M     -- ^ an accent over the text
-    | MTable [[M]]
+    | MTable String [[M]]  -- ^ the alignment of the columns (l, r or c), and the cells
     | MStyle Bool M        -- ^ displaystyle on or off
 
 -- | The pieces that the reader cuts the text into.
@@ -52,12 +52,64 @@ data Tok = TCmd String | TCh Char | TText String | TOpen | TClose
 -- Entry points
 
 -- | MathML for TeX math, or nothing when it is not understood.  The flag
--- tells whether it is a display formula (on a line of its own).
+-- tells whether it is a display formula (on a line of its own).  A display
+-- formula can have a @\\tag{...}@ (written at its right, in parentheses; the
+-- star leaves them out) and a @\\label{...}@ (the anchor of the formula, as
+-- its @id@); @\\notag@ and @\\nonumber@ are accepted and do nothing.  A tag
+-- belongs to the whole formula, even when it has several lines.
 texToMathML :: Bool -> String -> Maybe String
-texToMathML display src = do
+texToMathML display src0 = do
+    (src, tags, labels) <- takeTags src0
     toks <- tokenize src
     (nodes, rest) <- parseSeq display Stop toks
-    if null rest && not (null toks) then Just (render display src nodes) else Nothing
+    if not (null rest) || null toks then Nothing else do
+        let ml = render display src nodes
+        case (tags, labels) of
+            ([], []) -> Just ml
+            _ | not display -> Nothing
+            (ts, ls) | length ts > 1 || length ls > 1 -> Nothing
+                     | otherwise -> do
+                ident <- case ls of
+                    [l] | validId l -> Just (" id=\"" ++ l ++ "\"")
+                        | otherwise -> Nothing
+                    _ -> Just ""
+                tag <- case ts of
+                    [(star, t)] | plainText t -> Just ("<span class=\"tag\">" ++ (if star then esc t else "(" ++ esc t ++ ")") ++ "</span>")
+                                | otherwise -> Nothing
+                    _ -> Just ""
+                Just ("<span class=\"eqn\"" ++ ident ++ ">" ++ ml ++ tag ++ "</span>")
+    where
+        validId l = not (null l) && all (\c -> isAscii c && (isAlpha c || isDigit c || c `elem` "_-:.")) l
+        plainText = all (\c -> c `notElem` "\\{}$^_%&#~")
+
+-- | Takes the tags and labels out of a formula: what is left, the tags (with
+-- whether they have a star) and the labels.
+takeTags :: String -> Maybe (String, [(Bool, String)], [String])
+takeTags = go
+    where
+        go [] = Just ([], [], [])
+        go s@('\\' : r)
+            | Just more <- stripPrefix "tag" r, (star, more') <- starred more, Just (body, after) <- group more' = do
+                (t, ts, ls) <- go after
+                Just (t, (star, body) : ts, ls)
+            | Just more <- stripPrefix "label" r, Just (body, after) <- group more = do
+                (t, ts, ls) <- go after
+                Just (t, ts, body : ls)
+            | Just more <- stripPrefix "notag" r, not (startsAlpha more) = go more
+            | Just more <- stripPrefix "nonumber" r, not (startsAlpha more) = go more
+            | otherwise = case s of
+                (a : b : rest) -> do (t, ts, ls) <- go rest
+                                     Just (a : b : t, ts, ls)
+                _ -> Nothing
+        go (c : r) = do (t, ts, ls) <- go r
+                        Just (c : t, ts, ls)
+        starred ('*' : more) = (True, more)
+        starred more = (False, more)
+        group t = case dropWhile isSpace t of
+            ('{' : body) -> Just (rawGroup 1 body)
+            _ -> Nothing
+        startsAlpha (c : _) = isAlpha c
+        startsAlpha [] = False
 
 render :: Bool -> String -> [M] -> String
 render display src nodes =
@@ -103,7 +155,13 @@ node m = case m of
     MOver a b     -> "<mover>" ++ row' a ++ row' b ++ "</mover>"
     MUnderOver a b c -> "<munderover>" ++ row' a ++ row' b ++ row' c ++ "</munderover>"
     MAccent c a   -> "<mover accent=\"true\">" ++ row' a ++ "<mo>" ++ esc c ++ "</mo></mover>"
-    MTable rs     -> "<mtable>" ++ concatMap (\r -> "<mtr>" ++ concatMap (\c -> "<mtd>" ++ node c ++ "</mtd>") r ++ "</mtr>") rs ++ "</mtable>"
+    MTable as rs  -> "<mtable>" ++ concatMap (\r -> "<mtr>" ++ concatMap cell (zip [0 ..] r) ++ "</mtr>") rs ++ "</mtable>"
+        where cell (i, c) = "<mtd" ++ alignAttr (pick as i) ++ ">" ++ node c ++ "</mtd>"
+              pick [] _ = 'c'
+              pick xs i = xs !! (i `mod` length xs)
+              alignAttr 'l' = " columnalign=\"left\""
+              alignAttr 'r' = " columnalign=\"right\""
+              alignAttr _   = ""
     MStyle d a    -> "<mstyle displaystyle=\"" ++ (if d then "true" else "false") ++ "\">" ++ node a ++ "</mstyle>"
     where row' a = node a
 
@@ -137,10 +195,10 @@ tokenize (c : r)
     | otherwise = fmap (TCh c :) (tokenize r)
     where
         skipArgs name inner after
-            -- the column specification of an array: no use for it
+            -- the column specification of an array comes after its name
             | name == "begin" && filter (not . isSpace) inner == "array" =
                 case dropWhile isSpace after of
-                    ('{' : body) -> tokenize (snd (rawGroup 1 body))
+                    ('{' : body) -> let (spec, more) = rawGroup 1 body in fmap (TText spec :) (tokenize more)
                     _ -> Nothing
             | otherwise = tokenize after
 
@@ -166,7 +224,12 @@ data Font = Plain | Upright | Bold | DoubleStruck | Script | Fraktur | Sans | Mo
 
 -- | Reads a sequence of math, up to what ends it (which is not read).
 parseSeq :: Bool -> End -> [Tok] -> Maybe ([M], [Tok])
-parseSeq disp = seqIn Plain
+parseSeq disp = parseSeqF disp Plain
+
+-- | The same, in a font; the flag is whether limits go above and below (the
+-- display style).
+parseSeqF :: Bool -> Font -> End -> [Tok] -> Maybe ([M], [Tok])
+parseSeqF disp = seqIn
     where
         seqIn font end toks = go [] toks
             where
@@ -177,6 +240,9 @@ parseSeq disp = seqIn Plain
                     (TCmd "end" : _) -> Just (reverse acc, ts)
                     (TCmd "\\" : _) | isCell end -> Just (reverse acc, ts)
                     (TCh '&' : _) | isCell end -> Just (reverse acc, ts)
+                    -- a style holds for the rest of the group
+                    (TCmd c : more) | c `elem` ["displaystyle", "textstyle"] ->
+                        parseSeqF (c == "displaystyle") font end more >>= \(inner, rest) -> Just (reverse acc ++ [MStyle (c == "displaystyle") (MRow inner)], rest)
                     _ -> do (a, rest) <- atom font ts
                             (a', rest') <- scripts a rest
                             go (a' : acc) rest'
@@ -280,7 +346,11 @@ parseSeq disp = seqIn Plain
                                      _ -> Nothing
                 _ -> Nothing
             "begin" -> case more of
-                (TText env : rest) -> environment font env rest
+                (TText env : rest)
+                    | env == "array" -> case rest of
+                        (TText spec : rest') -> environment font env (filter (`elem` "lcr") spec) rest'
+                        _ -> Nothing
+                    | otherwise -> environment font env (envAligns env) rest
                 _ -> Nothing
             "text" -> txt
             "textrm" -> txt
@@ -333,12 +403,12 @@ parseSeq disp = seqIn Plain
                 styledGroup f = do (a, r) <- groupIn f more
                                    Just (a, r)
 
-        environment font env rest = do
+        environment font env aligns rest = do
             (rows, after) <- table font rest
             r <- case after of
                 (TCmd "end" : TText e : r) | e == env -> Just r
                 _ -> Nothing
-            let tbl = MTable rows
+            let tbl = MTable aligns rows
                 fenced l rr = MRow [MF l, tbl, MF rr]
             m <- case env of
                 "matrix"      -> Just tbl
@@ -350,9 +420,18 @@ parseSeq disp = seqIn Plain
                 "vmatrix"     -> Just (fenced "|" "|")
                 "Vmatrix"     -> Just (fenced "\8214" "\8214")
                 "cases"       -> Just (MRow [MF "{", tbl])
-                _ | env `elem` ["aligned", "align", "align*", "gathered", "split", "eqnarray", "alignedat"] -> Just tbl
+                _ | env `elem` ["aligned", "align", "align*", "gathered", "split", "eqnarray"] -> Just tbl
                 _ -> Nothing
             Just (m, r)
+
+        -- how the columns of an environment are aligned: l, r or c, each
+        -- column in turn (the last ones are used again)
+        envAligns env = case env of
+            "cases" -> "ll"
+            "gathered" -> "c"
+            "eqnarray" -> "rcl"
+            _ | env `elem` ["aligned", "align", "align*", "split"] -> "rl"
+            _ -> "c"
 
         -- the rows of an environment: cells are separated by &, rows by \\
         table font ts = rows [] [] ts

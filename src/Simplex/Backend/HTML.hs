@@ -701,7 +701,10 @@ defaultStyle = unlines
     , "figure { text-align: center; margin: 1em 0; } img { max-width: 100%; }"
     , ".colbreak { break-after: column; }"
     , ".pagebreak { break-after: page; }"
-    , ".math { overflow-x: auto; }"
+    , ".math { overflow-x: auto; overflow-y: hidden; padding: 0.3em 0; }"
+    , ".eqn { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }"
+    , ".eqn > math { grid-column: 2; }"
+    , ".eqn > .tag { grid-column: 3; justify-self: end; }"
     , "math { font-family: 'Latin Modern Math', 'STIX Two Math', 'Cambria Math', 'Noto Sans Math', math; font-size: 1.08em; }"
     -- last, so that it wins over the light colours above
     , "@media (prefers-color-scheme: dark) {"

@@ -243,9 +243,11 @@ Keep the leniency described above; each step is checked against the golden tests
       stylesheet. A dark-mode reader already got a white print. Not looked at:
       other browsers, A4 paper (Chromium chose letter).
       Done: MathML (`@mathml`, `Simplex.MathML`: a TeX-to-MathML converter;
-      formulas it does not understand stay to MathJax; checked in Chromium
-      with a math font; Firefox and Safari not looked at; not done: `\tag`,
-      `\label`, `\not`, alignment of `align` columns, `\displaystyle`).
+      formulas it does not understand stay to MathJax; `\tag`, `\label`,
+      `\displaystyle` and the alignment of columns work; checked in Chromium
+      (with a math font) and Firefox; Safari not looked at. Chrome has no
+      `columnalign` and centers the cells. Not done: `\not`, `\scriptstyle`,
+      a tag for each line of an `align`, links to the labels (`\eqref`).
       Not done: file names from the
       section titles (as lwarp does) and `@sidetocdepth`. `--type=lwarp` keeps
       the old way until those gaps are closed; then `lwarp` (and `latexmk`)

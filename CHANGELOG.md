@@ -71,7 +71,10 @@
   converter, `Simplex.MathML`), so the browser sets them with no script and
   no network. A formula that is not understood stays to MathJax or KaTeX,
   which is then loaded by the pages that have one. The TeX is kept as the
-  annotation of each formula.
+  annotation of each formula. Display formulas can have a `\tag`, a `\label`
+  (the `id` of the formula), and `\displaystyle`/`\textstyle` work; the columns
+  of `aligned`, `array` and `cases` are aligned (Firefox and Safari; Chrome
+  centers them).
 * `flake.nix` uses `texliveFull` instead of the deprecated
   `texlive.combined.scheme-full`.
 * More templates for `simplex --init`: `paper` (citations and a bibliography;

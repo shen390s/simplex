@@ -736,6 +736,20 @@ unitTests =
                 && has' "<mtable>" (ml True "\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}")
                 && has' "<mtext>if </mtext>" (ml False "\\text{if } x")
                 && has' "annotation encoding=\"application/x-tex\">a&lt;b" (ml False "a<b")
+                -- tags, labels, styles and the alignment of columns
+                && has' "<span class=\"tag\">(1)</span>" (ml True "x \\tag{1}")
+                && has' "<span class=\"tag\">Gauss</span>" (ml True "x \\tag*{Gauss}")
+                && has' "<span class=\"eqn\" id=\"eq:a\"><math" (ml True "x \\label{eq:a}")
+                && not (has' "tag" (ml True "x \\notag")) && not (has' "nonumber" (ml True "x \\nonumber"))
+                && has' ">x</annotation>" (ml True "x \\tag{1}")
+                && isNothing (ml False "x \\tag{1}") && isNothing (ml True "x \\tag{1} \\tag{2}")
+                && isNothing (ml True "x \\label{a b}") && isNothing (ml True "x \\tag{\\alpha}")
+                && has' "<mstyle displaystyle=\"true\"><mrow><munderover><mo>\8721</mo>" (ml False "\\displaystyle \\sum_{i}^{n} x")
+                && has' "<msubsup><mo>\8721</mo>" (ml False "\\textstyle \\sum_{i}^{n} x")
+                && has' "<mtd columnalign=\"right\"><mrow><mi>a</mi></mrow></mtd><mtd columnalign=\"left\">" (ml True "\\begin{aligned} a &= b \\\\ c &= d \\end{aligned}")
+                && has' "<mtd columnalign=\"left\"><mrow><mn>1</mn></mrow></mtd><mtd><mrow><mn>22</mn>" (ml True "\\begin{array}{lcr} 1 & 22 & 333 \\end{array}")
+                && has' "<mtd columnalign=\"right\"><mrow><mn>333</mn>" (ml True "\\begin{array}{lcr} 1 & 22 & 333 \\end{array}")
+                && isNothing (ml False "x \\scriptstyle y")
                 && isNothing (ml False "\\unknown{x}") && isNothing (ml False "{a") && isNothing (ml False "a}")
                 && isNothing (ml False "\\frac{a}") && isNothing (ml False "x \\over y")
                 && "<math " `isInfixOf` ok && not ("MathJax" `isInfixOf` ok) && not ("\\(" `isInfixOf` ok) && not ("\\[" `isInfixOf` ok)
@@ -1366,7 +1380,7 @@ processTests =
                         && lookup "fontsize" (props e4) == Just "10pt"
                         && any ("missing.style" `isInfixOf`) (errors e5)
                         && "max-width: 56em" `isInfixOf` p1
-                        && at ".math { overflow-x: auto; }" p1 < at "max-width: 56em" p1
+                        && at ".math { overflow-x: auto;" p1 < at "max-width: 56em" p1
                         && at "max-width: 56em" p2 < at "color: red" p2
                         && not ("<b>x</b>" `isInfixOf` page h3)
                         && any ("invalid value for @htmlstyle" `isInfixOf`) (warns' h3 ++ map snd (directiveProblems (directivesOf h3)))
