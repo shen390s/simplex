@@ -19,3 +19,8 @@ _darcs
 result
 result-*
 .simplex-cache
+
+# cabal and retex build directories, and the Typst output next to a document
+dist-newstyle
+.retex
+*.typ
