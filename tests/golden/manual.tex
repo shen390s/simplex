@@ -315,10 +315,10 @@ Here is an example (the dots denote spaces):
 \verb#label sec:document-structure# &  \\
 \multicolumn{2}{l}{Labels can be set using the command \emph{label \textless name\textgreater } \ensuremath{\dots}} \\
  \\
-\verb#See section \<sec:document-structure># & \ensuremath{\Rightarrow} See section \ref{sec:document-structure} \\
+\verb#See section \<sec:document-structure># & \ensuremath{\Rightarrow} See section~\ref{sec:document-structure} \\
 \multicolumn{2}{l}{\ensuremath{\dots}and referenced using backslash and angle brackets.} \\
  \\
-\verb#See page \(sec:include-directive)# & \ensuremath{\Rightarrow} See page \pageref{sec:include-directive} \\
+\verb#See page \(sec:include-directive)# & \ensuremath{\Rightarrow} See page~\pageref{sec:include-directive} \\
 \multicolumn{2}{l}{Pages can be references using parenthesis.} \\
 
 \end{tabular}
@@ -784,7 +784,7 @@ $\ensuremath{\sum}_{i=1}^n n^2$ & {\bfseries Heading} \\ \hline
 \end{figure}
 
 \begin{advise}
-\item This way tables can be used to create complex layouts, for example equations. See section \ref{sec:typesetting-equations-using-tables} for an advanced example.
+\item This way tables can be used to create complex layouts, for example equations. See section~\ref{sec:typesetting-equations-using-tables} for an advanced example.
 \end{advise}
 \newpage
 \subsection{Alignment of Cells}
@@ -1621,7 +1621,7 @@ every block, but not in code blocks or in \#\#...#, \#\!...!# and
 \item[\textbf{@address}]  Your address if this is a \verb#@letter#.
 \item[\textbf{@article}]  Declares the document to be an article. This will cause the \verb#article# document class to be used.
 \item[\textbf{@authors}]   A list of authors of the document. Each line corresponds to one author. Note that there is no single \verb#@author# declaration.
-\item[\textbf{@bibliography}]  The file (or files, separated by commas) with the entries that the document cites, in BibTeX format, as in \verb#@bibliography refs# (\verb#.bib# is added when there is no extension). See \ref{sec:citations}.
+\item[\textbf{@bibliography}]  The file (or files, separated by commas) with the entries that the document cites, in BibTeX format, as in \verb#@bibliography refs# (\verb#.bib# is added when there is no extension). See~\ref{sec:citations}.
 \item[\textbf{@bibstyle}]  The BibTeX style of the list of references in PDF output (\verb#unsrt# if not given, which numbers the entries in the order of the first citation, as the HTML output does). Other styles are those of your TeX system, such as \verb#plain#, \verb#alpha# or \verb#abbrv#.
 \item[\textbf{@book}]  Declares the document to be a book. This will cause the \verb#book# document class to be used.
 \item[\textbf{@cfoot}]  Useful with \verb#@pagestyle fancy#. The text to be used in the center part of the foot. Use \verb#\break# to insert line breaks in here.
@@ -1636,7 +1636,7 @@ every block, but not in code blocks or in \#\#...#, \#\!...!# and
 \item[\textbf{@endnotes}]  Turns all footnotes into endnotes. Use in conjunction with \verb#endnotes# command to actually insert the endnotes (like \verb#tableofcontents#).
 \item[\textbf{@filedepth}]  Only for \verb#html# and \verb#lwarp# output: how deep the document is split into separate HTML files. With \verb#lwarp# this sets lwarp's \verb#FileDepth# counter. With \verb#html# a heading that is not deeper than this value starts a new file (parts are -1, chapters 0, sections 1, and so on; without the directive the document is one file). The first file, \verb#name.html#, holds everything before the first such heading (the title and the table of contents); the others are \verb#name-1.html#, \verb#name-2.html# and so on. Every file links to the previous and next one, and references and the table of contents link across files. Footnotes are written at the end of the file they are in.
 \item[\textbf{@fontsize}]  The standard font size in this document. Defaults to 12pt.
-\item[\textbf{@htmlstyle}]  Only for \verb#html# output: CSS rules that are added to the style of the page, after the default ones (and before the stylesheet of \verb#@css#), so they win over them. A value with a \verb#<# in it is not used. Styles (see \ref{sec:styles}) use it to change the look of the page. If both a style and the document give it, the rules of the style come first.
+\item[\textbf{@htmlstyle}]  Only for \verb#html# output: CSS rules that are added to the style of the page, after the default ones (and before the stylesheet of \verb#@css#), so they win over them. A value with a \verb#<# in it is not used. Styles (see~\ref{sec:styles}) use it to change the look of the page. If both a style and the document give it, the rules of the style come first.
 \item[\textbf{@katex}]  Only for \verb#html# output: the directory with a local copy of KaTeX (the files \verb#katex.min.css#, \verb#katex.min.js# and \verb#contrib/auto-render.min.js#). Math is then rendered by KaTeX from these files and the page works offline. Without it (and without \verb#@mathjax#) math is rendered by MathJax loaded from a CDN.
 \item[\textbf{@landscape}]  Sets \verb#landscape# mode (90 degree rotated).
 \item[\textbf{@language}]  Specifies the language of the document. Translates directly into \verb#\usepage[LANGUAGE]{babal}# in the preamble, where LANGUAGE is the value of the \verb#@language# declaration. Values are for example \verb#ngerman#, \verb#frenchb#, or \verb#francais#.
@@ -1649,7 +1649,7 @@ every block, but not in code blocks or in \#\#...#, \#\!...!# and
 \item[\textbf{@margin-top}]  The top margin of each page.
 \item[\textbf{@margins}]  Sets the margins of the documents. A white-space separated list of lengths. The first value is the top-margin and then clockwise.
 \item[\textbf{@mathjax}]  Only for \verb#html# output: the address of the MathJax script to use instead of the one on the CDN, for example a local \verb#mathjax/es5/tex-chtml.js#. \verb#@katex# takes precedence.
-\item[\textbf{@mathml}]  Only for \verb#html# output: the formulas are written as MathML, which the browser sets itself, with no script and no network. A formula that is not understood (an unknown command) stays to MathJax or KaTeX, which is then loaded by the pages that have such a formula. See \ref{sec:mathml}.
+\item[\textbf{@mathml}]  Only for \verb#html# output: the formulas are written as MathML, which the browser sets itself, with no script and no network. A formula that is not understood (an unknown command) stays to MathJax or KaTeX, which is then loaded by the pages that have such a formula. See~\ref{sec:mathml}.
 \item[\textbf{@newpagesections}]  Automatically insert \verb#newpage# commands before new top level sections.
 \item[\textbf{@nofilesectionnames}]  Only for \verb#lwarp# output: do not use section names when naming the generated HTML files (clears lwarp's \verb#FileSectionNames#).
 \item[\textbf{@opening}]  The opening text if this is a \verb#@letter#. Defaults to "Dear Sir or Madam,".
@@ -1664,7 +1664,7 @@ every block, but not in code blocks or in \#\#...#, \#\!...!# and
 \item[\textbf{@slides}]  Used the \verb#slides# document class (this affects the paper size) -- useful for creating presentations.
 \item[\textbf{@signature}]  Your name if this is a \verb#@letter#. Used in the address as sender and in the closing as signature.
 \item[\textbf{@subject}]  The subject line if this is a \verb#@letter#.
-\item[\textbf{@template}]  Loads a style: directives that the document would otherwise write itself (see \ref{sec:styles}). Usage: \verb#@template compact#.
+\item[\textbf{@template}]  Loads a style: directives that the document would otherwise write itself (see~\ref{sec:styles}). Usage: \verb#@template compact#.
 \item[\textbf{@title}]  The title of the document. Line breaks in here will be actual line breaks in the target pdf.
 \item[\textbf{@tocdepth}]  To what depth headings should be part of the table of contents. Defaults to 3.
 \end{itemize}
@@ -1696,7 +1696,7 @@ every block, but not in code blocks or in \#\#...#, \#\!...!# and
 \begin{itemize}
 \item[\textbf{appendix}]  Starts the appendix. Sections from this point on will be counted using letters. Does not insert an appendix heading.
 \item[\textbf{bfseries}]  Like \verb#\bfseries# in \text{\LaTeX}. Prints the following text in \textbf{bold}. Use \verb#reset# or \verb#normalfont# to terminate.
-\item[\textbf{bibliography}]  Writes the list of the references that the document cites (see \ref{sec:citations}). Needs \verb#@bibliography#.
+\item[\textbf{bibliography}]  Writes the list of the references that the document cites (see~\ref{sec:citations}). Needs \verb#@bibliography#.
 \item[\textbf{bold}]  Alias for \verb#\bfseries#. Prints the following text in \textbf{bold}. Use \verb#reset# or \verb#normalfont# to terminate.
 \item[\textbf{caption}]  Declares a caption for the current figure. Only works within \verb#figure#.
 \item[\textbf{center}]  Centers the text from this point on.
@@ -1715,8 +1715,8 @@ every block, but not in code blocks or in \#\#...#, \#\!...!# and
 \item[\textbf{hfill}]  Like \verb#\hfill# in \text{\LaTeX}.
 \item[\textbf{huge}]  Like \verb#\huge# in \text{\LaTeX}.
 \item[\textbf{Huge}]  Like \verb#\Huge# in \text{\LaTeX}.
-\item[\textbf{define}]  Defines a macro: the name, and the text on the lines after it. \\ Usage: \emph{define \textless name\textgreater } (see \ref{sec:macros})
-\item[\textbf{enddefine}]  Ends the definition of a macro whose text has empty lines (see \ref{sec:macros}).
+\item[\textbf{define}]  Defines a macro: the name, and the text on the lines after it. \\ Usage: \emph{define \textless name\textgreater } (see~\ref{sec:macros})
+\item[\textbf{enddefine}]  Ends the definition of a macro whose text has empty lines (see~\ref{sec:macros}).
 \item[\textbf{ignore}]  Ignores the document upto the next \verb#endignore#.
 \item[\textbf{image-angle}]  Sets the rotation of the following images. \\ Usage: \emph{image-angle \textless angle\textgreater }
 \item[\textbf{image-defaults}]  Resets all image properties.
@@ -1737,7 +1737,7 @@ every block, but not in code blocks or in \#\#...#, \#\!...!# and
 \item[\textbf{lipsum}]  Includes sample text of lorem ipsum.
 \item[\textbf{mdseries}]  Like \verb#\mdseries# in \text{\LaTeX}.
 \item[\textbf{newpage}]  Like \verb#\newpage# in \text{\LaTeX}.
-\item[\textbf{noinclude}]  The following part of the document (up to the next \verb#endnoinclude#) won't be processed when included using \verb@#include@ (see \ref{sec:include-directive}).
+\item[\textbf{noinclude}]  The following part of the document (up to the next \verb#endnoinclude#) won't be processed when included using \verb@#include@ (see~\ref{sec:include-directive}).
 \item[\textbf{noindent}]  Like \verb#\noindent# in \text{\LaTeX}.
 \item[\textbf{normalfont}]  Like \verb#\normalfont# in \text{\LaTeX}.
 \item[\textbf{normalsize}]  Like \verb#\normalsize# in \text{\LaTeX}.
@@ -2643,12 +2643,12 @@ This release adds an HTML output of its own, macros and commands of the user, st
 \item Macros: \verb#define name# with a text for the block, \verb#define name inline# for \verb#\name{args}#, a text for one backend (\verb#define name latex#, \verb#html# or \verb#typst#) and \verb#enddefine# for texts with empty lines.
 \item Commands of the user: programs that render a block, listed in \verb#~/.config/simplex/commands# or \verb#commands.d#, for images or for text (\verb#out=simplex#).
 \item Style templates: \verb#@template NAME# and \verb#simplex --list-styles#.
-\item Citations: \verb#@bibliography#, \verb#@bibstyle#, \verb#\cite{key}#, \verb#\nocite{key}# and the command \verb#bibliography# (section \ref{sec:citations}).
+\item Citations: \verb#@bibliography#, \verb#@bibstyle#, \verb#\cite{key}#, \verb#\nocite{key}# and the command \verb#bibliography# (section~\ref{sec:citations}).
 \item \verb#simplex --init TEMPLATE# writes a starting document, \verb#--strict# makes warnings errors, and \verb#--watch# reacts to the changes that the operating system reports.
-\item The Typst output, \verb#--type=typst# and \verb#--type=typst-pdf# (section \ref{sec:typst}), and \verb#--retex=PATH# to use retex instead of pdflatex (section \ref{sec:retex}).
+\item The Typst output, \verb#--type=typst# and \verb#--type=typst-pdf# (section~\ref{sec:typst}), and \verb#--retex=PATH# to use retex instead of pdflatex (section~\ref{sec:retex}).
 \item Nix packages (\verb#simplex#, \verb#simplex-full#), a CI workflow, a test suite and \verb#tests/tools/check-renderers.py# for the real tools. \verb#nix build .#windows\# cross builds \verb#simplex.exe#.
-\item \verb#@mathml# writes the formulas of HTML output as MathML, with \verb#\tag#, \verb#\label# and \verb#\displaystyle# (section \ref{sec:mathml}), and \verb#\ref{label}# and \verb#\eqref{label}# are references that can name the labels of formulas.
-\item More starting documents for \verb#--init# (\verb#paper#, \verb#book#, \verb#macros#, \verb#diagrams#, \verb#web#), more styles (\verb#palatino#, \verb#spacious#, \verb#landscape#) and examples in the folder \verb#examples# (section \ref{sec:init}).
+\item \verb#@mathml# writes the formulas of HTML output as MathML, with \verb#\tag#, \verb#\label# and \verb#\displaystyle# (section~\ref{sec:mathml}), and \verb#\ref{label}# and \verb#\eqref{label}# are references that can name the labels of formulas.
+\item More starting documents for \verb#--init# (\verb#paper#, \verb#book#, \verb#macros#, \verb#diagrams#, \verb#web#), more styles (\verb#palatino#, \verb#spacious#, \verb#landscape#) and examples in the folder \verb#examples# (section~\ref{sec:init}).
 \end{itemize}
 A command line for each of the two new outputs:
 
@@ -2783,9 +2783,13 @@ the page, so \#\ref{name}# and \#\eqref{name}# link to it); \#\notag# and
 In the environments of several lines (\#align#, \#flalign#, \#gather#
 and \#eqnarray#, with or without a star), every line has its own tag and
 labels; the tags are in a column after the formula, and a line with no tag
-has an empty one. Elsewhere a tag belongs to the whole formula. The lines are
-not numbered by themselves: a line shows the tag it is given, and in PDF
-output \#align# numbers the lines it has no tag for. A formula
+has an empty one. Elsewhere a tag belongs to the whole formula. The lines
+are numbered as LaTeX does it: the formula of an \#.equation# block and
+each line of \#align#, \#flalign#, \#gather# and \#eqnarray# (without a
+star) in a \#.math# block get the next number, from 1 (and again in each
+chapter, as 2.1), unless the line has a \#\tag#, \#\notag# or \#\nonumber#.
+So \#\ref# and \#\eqref# show the number of a line, in the PDF as in the
+HTML. A formula
 with anything else is left to MathJax (or KaTeX), which is then loaded by
 the pages that have such a formula, so no formula is lost.
 

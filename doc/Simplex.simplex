@@ -3523,9 +3523,13 @@ label sec:mathml
     In the environments of several lines (\#align#, \#flalign#, \#gather#
     and \#eqnarray#, with or without a star), every line has its own tag and
     labels; the tags are in a column after the formula, and a line with no tag
-    has an empty one. Elsewhere a tag belongs to the whole formula. The lines are
-    not numbered by themselves: a line shows the tag it is given, and in PDF
-    output \#align# numbers the lines it has no tag for. A formula
+    has an empty one. Elsewhere a tag belongs to the whole formula. The lines
+    are numbered as LaTeX does it: the formula of an \#.equation# block and
+    each line of \#align#, \#flalign#, \#gather# and \#eqnarray# (without a
+    star) in a \#.math# block get the next number, from 1 (and again in each
+    chapter, as 2.1), unless the line has a \#\tag#, \#\notag# or \#\nonumber#.
+    So \#\ref# and \#\eqref# show the number of a line, in the PDF as in the
+    HTML. A formula
     with anything else is left to MathJax (or KaTeX), which is then loaded by
     the pages that have such a formula, so no formula is lost.
 

@@ -11,11 +11,11 @@
 -- and relations, fractions, roots, accents, fonts, delimiters, and the
 -- environments @matrix@, @cases@ and @aligned@ with their relatives.
 module Simplex.MathML (
-        texToMathML, mathmlPage, takeTags, dropLabels, cleanFormula, isNumberedEnv
+        texToMathML, mathmlPage, takeTags, dropLabels, cleanFormula, isNumberedEnv, numberFormula
     ) where
 
 import Data.Char (chr, isAlpha, isAscii, isDigit, isSpace, ord)
-import Data.List (intercalate, isPrefixOf, isSuffixOf, stripPrefix)
+import Data.List (intercalate, isInfixOf, isPrefixOf, isSuffixOf, stripPrefix)
 import Data.Maybe (fromMaybe)
 
 ------------------------------------------------------------------------
@@ -153,6 +153,33 @@ cleanFormula src = case numberedBody src of
     Nothing -> do
         (t, tags, labels) <- takeTags src
         Just (t, [(labels, tags)])
+
+-- | Gives the lines of a formula the numbers that LaTeX gives them, as tags:
+-- the formula of an @equation@ block is one numbered line, and each line of
+-- @align@, @flalign@, @gather@ and @eqnarray@ (the ones without a star) in a
+-- @math@ block is; a line with a @\\tag@, @\\notag@ or @\\nonumber@ is not.  Takes
+-- what the numbers start with (the chapter, @\"2.\"@), the counter, and the name
+-- of the block and the formula; tells the formula with the tags put in and the
+-- counter after it.  A backend that sets the numbers itself (HTML, Typst)
+-- needs this, as LaTeX numbers by itself.
+numberFormula :: String -> Int -> String -> String -> (String, Int)
+numberFormula prefix c name l
+    | name == "equation" =
+        if numbered l then (l ++ tagFor (c + 1), c + 1) else (l, c)
+    | name `elem` ["math", "$"], Just (env, ls) <- numberedBody l, not ("*" `isSuffixOf` env) =
+        let step (k, acc) piece
+                | numbered piece = (k + 1, acc ++ [piece ++ tagFor (k + 1)])
+                | otherwise = (k, acc ++ [piece])
+            (c', ps) = foldl step (c, []) ls
+        in  ("\\begin{" ++ env ++ "}" ++ intercalate " \\\\ " ps ++ "\\end{" ++ env ++ "}", c')
+    | otherwise = (l, c)
+    where
+        tagFor k = " \\tag{" ++ prefix ++ show k ++ "}"
+        -- a line that has no tag, is not turned off, and has something in it
+        numbered piece = case takeTags piece of
+            Just (rest, [], _) -> not (all isSpace rest) && not (noNumber piece)
+            _ -> False
+        noNumber s = any (`isInfixOf` s) ["\\notag", "\\nonumber"]
 
 -- | A formula without its @\\label{...}@, for what cannot use them.
 dropLabels :: String -> String

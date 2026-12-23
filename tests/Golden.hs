@@ -797,6 +797,36 @@ unitTests =
                 -- an environment of several lines is a display of its own
                 && not ("displaymath" `isInfixOf` l) && not ("equation*" `isInfixOf` l)
                 && "\\begin{align}" `isInfixOf` l && "\\tag{2}" `isInfixOf` l)
+    , ("backends that set the numbers give the lines the numbers that LaTeX does",
+            let refs = "See \\ref{e1} \\ref{a} \\ref{b} \\ref{c} \\ref{d} \\ref{z}.\n\n"
+                eqs = ".equation\n    x \\label{e1}\n\n"
+                    ++ ".math\n    \\begin{align}\n      p &= 1 \\label{a} \\\\\n      q &= 2 \\notag \\\\\n      r &= 3 \\tag{X} \\\\\n      s &= 4 \\label{d}\n    \\end{align}\n\n"
+                    ++ ".math\n    \\begin{align*}\n      m &= 1\n    \\end{align*}\n\n"
+                    ++ ".equation\n    z \\label{z}\n\n"
+                    ++ ".math\n    \\begin{gather}\n      g \\label{b} \\\\\n      h \\label{c}\n    \\end{gather}\n"
+                h = renderDocument htmlBackend defaultConfig (parse (lex (".   " ++ refs ++ eqs)))
+                num k = "<a href=\"#" ++ k ++ "\">"
+                chapters = renderDocument htmlBackend defaultConfig (parse (lex ("!!  A\n\n.equation\n    x\n\n.math\n    \\begin{align}\n      a \\\\ b\n    \\end{align}\n\n!!  B\n\n.equation\n    y \\label{y}\n\n.   \\ref{y}\n")))
+            in  hasAll h [ num "e1" ++ "1</a>", num "a" ++ "2</a>", num "d" ++ "3</a>", num "z" ++ "4</a>"
+                         , num "b" ++ "5</a>", num "c" ++ "6</a>" ]
+                -- a line with a \tag or \notag takes no number, a starred environment none at all
+                && "\\tag{X}" `isInfixOf` h
+                && all (\k -> ("\\tag{" ++ show (k :: Int) ++ "}") `isInfixOf` h) [1 .. 6]
+                && not ("\\tag{7}" `isInfixOf` h) && not ("\\tag{8}" `isInfixOf` h)
+                -- LaTeX numbers by itself: its source has no tags put in
+                && not ("\\tag{1}" `isInfixOf` toTeX defaultConfig (parse (lex (".   " ++ refs ++ eqs))))
+                -- the numbers begin again in each chapter, with the chapter in them
+                && all (\t -> ("\\tag{" ++ t ++ "}") `isInfixOf` chapters) ["1.1", "1.2", "1.3", "2.1"]
+                && "href=\"#y\">2.1</a>" `isInfixOf` chapters)
+    , ("a reference is tied to the word before it in TeX",
+            renderInline (parseInline "Section \\<sec:a> and page \\(p).") == "Section~\\ref{sec:a} and page~\\pageref{p}."
+            && renderInline (parseInline "See\n\\<x>") == "See~\\ref{x}"
+            && renderInline (parseInline "*Figure* \\ref{f}") == "\\emph{Figure}~\\ref{f}"
+            -- nothing to tie to at the start, and no space is no tie
+            && renderInline (parseInline " \\<x>") == " \\ref{x}"
+            && renderInline (parseInline "\\<x>") == "\\ref{x}"
+            && renderInline (parseInline "\\eqref{x}") == "(\\ref{x})"
+            && renderInline (parseInline "a \\cite{k}") == "a \\cite{k}")
     , ("every template is sound, translates and builds without warnings",
             not (null templates)
             && length (nub templateNames) == length templateNames

@@ -18,7 +18,7 @@ import Simplex.Bib (BibEntry (..), findEntry, validKey)
 import Simplex.Config (config)
 import Simplex.ConfigData
 import Simplex.Inline
-import Simplex.MathML (cleanFormula)
+import Simplex.MathML (cleanFormula, numberFormula)
 import Simplex.Table (mkAsciiTable)
 
 import Data.Char (isSpace)
@@ -147,7 +147,8 @@ renderPages be cfg doc@(Document blocks props) =
         splits = [ i | (i, (info, _)) <- heads0, i > 0, bSplit be props (hLevel info) ]
         pageOf i = length (filter (<= i) splits)
         heads = [ (i, (info { hPage = pageOf i }, t)) | (i, (info, t)) <- heads0 ]
-        labels = labelTable pageOf heads blocks
+        eqStarts = equationStarts blocks
+        labels = labelTable pageOf heads eqStarts blocks
         page n = cfg' { oPage = n, oPages = 1 + length splits, oCites = citedKeys (oBib cfg) blocks
                           , oCiteAll = (True, "*") `elem` concatMap blockCites blocks }
 
@@ -160,7 +161,7 @@ renderPages be cfg doc@(Document blocks props) =
                     opt' = opt { oFigure = False, oColumns = 0, oPage = n }
                 in  finish opt pending acc : pages True opt' (Notes k []) [bHead be opt' blocks props] ((i, b) : bs)
             | otherwise =
-                let (opt', st', s) = renderBlock be props heads labels opt st i b
+                let (opt', st', s) = renderBlock be props heads labels eqStarts opt st i b
                 in  pages False opt' st' (s : acc) bs
 
         finish opt pending acc = concat (reverse acc) ++ bFoot be opt pending
@@ -193,11 +194,34 @@ headings numbered blocks = go (0, 0, 0, 0 :: Int) (zip [0 ..] blocks)
             HSubsubsection -> ((c, s, ss, sss + 1), prefix [s, ss, sss + 1])
             where prefix ns = intercalate "." (map show ((if chapters then [c] else []) ++ ns))
 
+-- | The number of equations before each formula block, and what they start
+-- with: as LaTeX counts them, from 1, and from 1 again in each chapter (which
+-- then are part of the number, as in 2.1).
+equationStarts :: [Block] -> [(Int, (String, Int))]
+equationStarts blocks = go (0 :: Int) (0 :: Int) (zip [0 ..] blocks)
+    where
+        chapters = not (null [ () | BChapter _ <- blocks ])
+        go _ _ [] = []
+        go chap c ((i, b) : bs) = case b of
+            BChapter _ -> go (chap + 1) 0 bs
+            BVerbatim name l | name `elem` ["math", "equation", "$"] ->
+                let prefix = if chapters then show chap ++ "." else ""
+                    (_, c') = numberFormula prefix c name l
+                in  (i, (prefix, c)) : go chap c' bs
+            _ -> go chap c bs
+
+-- | The formula of a block with the numbers that LaTeX would give its lines
+-- put in as tags.
+numbered :: [(Int, (String, Int))] -> Int -> String -> String -> String
+numbered starts i name l = case lookup i starts of
+    Just (prefix, c) -> fst (numberFormula prefix c name l)
+    Nothing -> l
+
 -- | What each label of the document stands for: the number of the figure it
 -- is in, else the number of the section before it (empty if the sections are
 -- not numbered), and the page it is on.
-labelTable :: (Int -> Int) -> [(Int, (HeadingInfo, [Inline]))] -> [Block] -> [(String, (String, Int))]
-labelTable pageOf heads blocks = go "" False (0 :: Int) (zip [0 ..] blocks)
+labelTable :: (Int -> Int) -> [(Int, (HeadingInfo, [Inline]))] -> [(Int, (String, Int))] -> [Block] -> [(String, (String, Int))]
+labelTable pageOf heads starts blocks = go "" False (0 :: Int) (zip [0 ..] blocks)
     where
         go _ _ _ [] = []
         go sec fig n ((i, b) : bs) = case b of
@@ -206,8 +230,8 @@ labelTable pageOf heads blocks = go "" False (0 :: Int) (zip [0 ..] blocks)
             BCommand "label" (l : _) -> (l, (num, pageOf i)) : go sec fig n bs
                 where num = if fig then show n else sec
             -- the labels of a formula stand for its tag (as in LaTeX, where a
-            -- tag is what \ref gives)
-            BVerbatim name l | name `elem` ["math", "equation", "$"], Just (_, rows) <- cleanFormula l ->
+            -- tag is what \ref gives), or its number
+            BVerbatim name l | name `elem` ["math", "equation", "$"], Just (_, rows) <- cleanFormula (numbered starts i name l) ->
                 [ (k, (case tags of { ((_, t) : _) -> t; [] -> sec }, pageOf i)) | (labels, tags) <- rows, k <- labels ] ++ go sec fig n bs
             -- the list of references: the citations point at its page
             BCommand "bibliography" _ -> ("\0bib", ("", pageOf i)) : go sec fig n bs
@@ -217,9 +241,9 @@ labelTable pageOf heads blocks = go "" False (0 :: Int) (zip [0 ..] blocks)
 
 -- | Writes one block, and tells the configuration and the notes for the next
 -- ones.
-renderBlock :: Backend -> [(String, String)] -> [(Int, (HeadingInfo, [Inline]))] -> [(String, (String, Int))]
+renderBlock :: Backend -> [(String, String)] -> [(Int, (HeadingInfo, [Inline]))] -> [(String, (String, Int))] -> [(Int, (String, Int))]
             -> Config -> Notes -> Int -> Block -> (Config, Notes, String)
-renderBlock be props heads labels opt st i block = case block of
+renderBlock be props heads labels eqStarts opt st i block = case block of
     BSection s       -> heading s
     BSubsection s    -> heading s
     BSubsubsection s -> heading s
@@ -251,7 +275,8 @@ renderBlock be props heads labels opt st i block = case block of
     BDescribeItems l -> let (st', l') = pairs l in same st' (bDescription be DescribeItems l')
 
     BVerbatim "table" l -> table (mkAsciiTable l)
-    BVerbatim name l    -> same st (bVerbatim be name l)
+    -- a backend that sets the numbers itself is given the numbers of LaTeX as tags
+    BVerbatim name l    -> same st (bVerbatim be name (if bResolve be then numbered eqStarts i name l else l))
     BTable t            -> table t
 
     BParagraph s -> let (st', s') = text st s in same st' (bParagraph be s')

@@ -10,7 +10,23 @@ import Simplex.Bib (validKey)
 import Simplex.Inline
 import Simplex.Symbols
 
+import Data.Char (isSpace)
 import Data.List (intersperse)
+
+-- | A reference is tied to the word before it, so that a line cannot end
+-- between them (@Section~\\ref{...}@): the space (or the end of line) before a
+-- reference becomes a tie, when there is something before it to tie to.
+tieRefs :: [Inline] -> [Inline]
+tieRefs = go False
+    where
+        go _ [] = []
+        go seen (Text s : r@(n : _))
+            | isRef n, (before, ws) <- spanEnd isSpace s, not (null ws)
+            , seen || not (null before) = Text before : Tex "~" : go True r
+        go _ (n : r) = n : go True r
+        isRef n = case n of { Ref _ -> True; PageRef _ -> True; _ -> False }
+        -- the text without its trailing white space, and that white space
+        spanEnd p s = let (ws, restRev) = span p (reverse s) in (reverse restRev, reverse ws)
 
 -- | The tree as TeX.
 renderInline :: [Inline] -> String
@@ -19,7 +35,7 @@ renderInline = render False
 -- | @nested@: the text is the argument of another command, where @\\verb@ is
 -- not allowed, so a verbatim span is set with @\\texttt@.
 render :: Bool -> [Inline] -> String
-render nested = concatMap node
+render nested = concatMap node . tieRefs
     where
         node (Text s)    = concatMap char s
         node (Tex s)     = s

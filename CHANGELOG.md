@@ -67,6 +67,15 @@
 
 ### Added
 
+* In TeX output a reference is tied to the word before it: `Section
+  \<sec:a>` is written `Section~\ref{sec:a}` (also for `\(label)` and
+  `\pageref`), so a line cannot end between them. retex's hint about this is
+  gone.
+* HTML and Typst output number the equations as LaTeX does: the formula of
+  `.equation`, and each line of `align`, `flalign`, `gather` and `eqnarray`
+  (without a star) in a `.math` block, count from 1 (again in each chapter,
+  as 2.1), except a line with a `\tag`, `\notag` or `\nonumber`. A `\ref` or
+  `\eqref` to a label shows that number.
 * `\ref{label}` and `\eqref{label}` are references, like `\<label>` (the
   second in parentheses). The labels of a formula (`\label{eq:e}` in a `.math`
   block) stand for its tag (`\tag{1}`), and in HTML output the link goes to the
