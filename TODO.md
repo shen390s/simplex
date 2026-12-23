@@ -245,7 +245,7 @@ Keep the leniency described above; each step is checked against the golden tests
       Done: MathML (`@mathml`, `Simplex.MathML`: a TeX-to-MathML converter;
       formulas it does not understand stay to MathJax; `\tag`, `\label`,
       `\displaystyle` and the alignment of columns work; checked in Chromium
-      (with a math font) and Firefox; Safari not looked at. Chrome has no
+      (with a math font), Firefox and WebKitGTK 2.54 (the engine of Safari); Safari itself not looked at. Chrome has no
       `columnalign` and centers the cells. Not done: `\not`, `\scriptstyle`,
       a tag for each line of an `align`. `\ref` and `\eqref` link to the
       labels of formulas (HTML, LaTeX and Typst).
