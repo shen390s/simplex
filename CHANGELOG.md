@@ -67,6 +67,13 @@
 
 ### Added
 
+* `@mathml`: in HTML output the formulas are written as MathML (a new
+  converter, `Simplex.MathML`), so the browser sets them with no script and
+  no network. A formula that is not understood stays to MathJax or KaTeX,
+  which is then loaded by the pages that have one. The TeX is kept as the
+  annotation of each formula.
+* `flake.nix` uses `texliveFull` instead of the deprecated
+  `texlive.combined.scheme-full`.
 * More templates for `simplex --init`: `paper` (citations and a bibliography;
   it writes `refs.bib` next to it, and keeps one that exists), `book`, `macros`,
   `diagrams` and `web`. More styles for `@template`: `palatino`, `spacious`

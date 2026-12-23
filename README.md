@@ -23,6 +23,7 @@ What's new in v0.5.0
   * More templates (`paper`, `book`, `macros`, `diagrams`, `web`), more styles
     and the documents in `examples/`.
   * A Windows program built on Linux with `nix build .#windows`.
+  * `@mathml`: formulas in HTML output as MathML, with no script.
   * Nix packages (`simplex`, `simplex-full`), CI, a test suite.
 
   See CHANGELOG.md for the full list, including the changes of behaviour.

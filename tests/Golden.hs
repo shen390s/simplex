@@ -37,7 +37,8 @@ import Simplex.ConfigData (Config (..), defaultConfig)
 import Simplex.EscapeTeX (escapeTeX, plainTeX, renderInline)
 import Simplex.Backend (Backend (..), renderDocument, renderPages)
 import Simplex.Backend.LaTeX (latexBackend)
-import Simplex.Backend.HTML (htmlBackend, safeImage, safeUrl)
+import Simplex.Backend.HTML (htmlBackend, mathmlPages, safeImage, safeUrl)
+import Simplex.MathML (mathmlPage, texToMathML)
 import Simplex.Backend.Typst (typstBackend, typstMath)
 import Simplex.Embed (base64, dataUri, embedImages)
 import Simplex.Parser (Block (..), Document (..), Pos (..), Token (..), directivesOf, collectMacros, expandMacros, expandMacrosWith, MacroEnv (..), lex, lexLocated, loadIncludesFrom, parse, parseLocated, showPos)
@@ -718,6 +719,29 @@ unitTests =
                 -- a block macro and an inline macro at once only if it is neither
                 && null (defines "fresh" "") && null (defines "fresh" " inline")
                 && not (isReserved True "fresh") && not (isReserved False "fresh"))
+    , ("with @mathml the formulas are MathML, and what is not understood stays to MathJax",
+            let ml d s = texToMathML d s
+                has' t x = maybe False (t `isInfixOf`) x
+                mathmlHtml src = let Document bs ps = parse (lex src)
+                                 in  concat (mathmlPages ps (renderPages htmlBackend defaultConfig (Document bs ps)))
+                ok = mathmlHtml "@mathml\n\n=   T\n\n.   A formula $a^2 + \\frac{b}{c}$ and\n\n.math\n    \\sum_{i=1}^n x_i\n"
+                mixed = mathmlHtml "@mathml\n\n=   T\n\n.   A formula $a^2$ and $\\unknown{x}$.\n"
+            in  has' "<msup><mi>a</mi><mn>2</mn></msup>" (ml False "a^2")
+                && has' "<mfrac><mi>a</mi><mi>b</mi></mfrac>" (ml False "\\frac{a}{b}")
+                && has' "<msqrt>" (ml False "\\sqrt{x}") && has' "<mroot>" (ml False "\\sqrt[3]{x}")
+                && has' "<munderover><mo>\8721</mo>" (ml True "\\sum_{i=1}^n x_i")
+                && has' "<msubsup><mo>\8721</mo>" (ml False "\\sum_{i=1}^n x_i")
+                && has' "<mi>\945</mi>" (ml False "\\alpha")
+                && has' "display=\"block\"" (ml True "x") && not (has' "display=" (ml False "x"))
+                && has' "<mtable>" (ml True "\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}")
+                && has' "<mtext>if </mtext>" (ml False "\\text{if } x")
+                && has' "annotation encoding=\"application/x-tex\">a&lt;b" (ml False "a<b")
+                && isNothing (ml False "\\unknown{x}") && isNothing (ml False "{a") && isNothing (ml False "a}")
+                && isNothing (ml False "\\frac{a}") && isNothing (ml False "x \\over y")
+                && "<math " `isInfixOf` ok && not ("MathJax" `isInfixOf` ok) && not ("\\(" `isInfixOf` ok) && not ("\\[" `isInfixOf` ok)
+                && "<math " `isInfixOf` mixed && "\\(\\unknown{x}\\)" `isInfixOf` mixed && "MathJax" `isInfixOf` mixed
+                -- code is left alone
+                && fst (mathmlPage "<code>\\(a^2\\)</code>") == "<code>\\(a^2\\)</code>")
     , ("every template is sound, translates and builds without warnings",
             not (null templates)
             && length (nub templateNames) == length templateNames
@@ -1475,7 +1499,7 @@ processTests =
     , ("the examples of the newer features translate without warnings",
             do
                 texts <- mapM (\n -> readUtf8 ("examples" </> n ++ ".simplex"))
-                              ["macros", "citations", "diagrams", "web", "typst"]
+                              ["macros", "citations", "diagrams", "web", "typst", "mathml"]
                 return (all (\t -> null (map snd (warnings (parse (expanded t))))
                                    && null (directiveWarns t)
                                    && "\\documentclass" `isInfixOf` toTeX defaultConfig (parse (expanded t))

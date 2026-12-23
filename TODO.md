@@ -242,7 +242,11 @@ Keep the leniency described above; each step is checked against the golden tests
       would be cut and link addresses were lost; there is now a print
       stylesheet. A dark-mode reader already got a white print. Not looked at:
       other browsers, A4 paper (Chromium chose letter).
-      Not done: MathML (needs a TeX-to-MathML converter), file names from the
+      Done: MathML (`@mathml`, `Simplex.MathML`: a TeX-to-MathML converter;
+      formulas it does not understand stay to MathJax; checked in Chromium
+      with a math font; Firefox and Safari not looked at; not done: `\tag`,
+      `\label`, `\not`, alignment of `align` columns, `\displaystyle`).
+      Not done: file names from the
       section titles (as lwarp does) and `@sidetocdepth`. `--type=lwarp` keeps
       the old way until those gaps are closed; then `lwarp` (and `latexmk`)
       can go, together with `@sidetocdepth` and `@nofilesectionnames`.

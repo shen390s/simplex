@@ -1,0 +1,29 @@
+% Formulas as MathML.  Build with
+%
+%     simplex -t html mathml.simplex
+%
+% With @mathml the browser sets the formulas itself: no script, no network.
+% A formula that is not understood (here \foo) stays to MathJax, which is then
+% loaded by that page only.  The page needs a font with math (Latin Modern
+% Math and STIX Two Math are asked for first).
+@title
+    Formulas as MathML
+
+@mathml
+
+=   Inline
+
+    Some inline math: $a^2 + b^2 = c^2$, $\alpha_i \leq \sum_{k=1}^n x_k$,
+    $\frac{a}{b}$, $\sqrt[3]{x+1}$, $x'$ and $\mathbb{R}^n$.
+
+=   Display
+
+.math
+    \int_0^\infty e^{-x^2}\,dx = \frac{\sqrt{\pi}}{2}
+
+.math
+    \begin{pmatrix} a & b \\ c & d \end{pmatrix}
+    \cdot \left( \frac{x}{y} \right)
+
+.math
+    f(x) = \begin{cases} 1 & x > 0 \\ 0 & \text{otherwise} \end{cases}

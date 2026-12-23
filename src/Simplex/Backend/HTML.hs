@@ -5,7 +5,7 @@
 -- document has math.  Things that only make sense for TeX (the @preamble,
 -- lengths, @latex blocks, page styles) are left out.
 module Simplex.Backend.HTML (
-        htmlBackend, htmlText, safeUrl, safeImage, htmlPageFile,
+        htmlBackend, htmlText, safeUrl, safeImage, htmlPageFile, mathmlPages,
         languageCode, symbols, textSymbols, typography
     ) where
 
@@ -17,6 +17,7 @@ import Simplex.Commands (Cmd (..))
 import Simplex.Backend
 import Simplex.Bib (BibPiece (..), entryPiecesIn, findEntry)
 import Simplex.Inline
+import Simplex.MathML (mathmlPage)
 import Simplex.Symbols (safeTeX)
 import Simplex.Util (when')
 
@@ -75,7 +76,7 @@ htmlHead cfg blocks props = concat
     , maybe "" (\t -> "<title>" ++ stripTags (htmlText (parseInline (unwords (lines t)))) ++ "</title>\n") (lookup "title" props)
     , "<style>\n", defaultStyle, maybe "" styleRules (lookup "htmlstyle" props), "</style>\n"
     , maybe "" (\c -> "<link rel=\"stylesheet\" href=\"" ++ escape (safeUrl c) ++ "\">\n") (lookup "css" props)
-    , if usesMath blocks then mathSupport props else ""
+    , if usesMath blocks && not mathml then mathSupport props else ""
     , "</head>\n<body>\n"
     , htmlNav cfg
     , if oPage cfg == 0 && not letter then header else ""
@@ -85,6 +86,7 @@ htmlHead cfg blocks props = concat
     ]
     where
         lang = lookup "language" props >>= languageCode
+        mathml = isJust (lookup "mathml" props)
         letter = oLetter cfg
         -- as LaTeX does, a document with a title has a date: today's, if none is given
         dateValue = case lookup "date" props of
@@ -131,6 +133,22 @@ mathSupport props = case (lookup "katex" props, lookup "mathjax" props) of
 
 mathjax :: String -> String
 mathjax url = "<script id=\"MathJax-script\" async src=\"" ++ url ++ "\"></script>\n"
+
+-- | The pages of a document with @mathml: the formulas that can be are
+-- MathML, and the others stay to MathJax, which is then loaded by the pages
+-- that have such a formula.
+mathmlPages :: [(String, String)] -> [String] -> [String]
+mathmlPages props = map page
+    where
+        page p = case mathmlPage p of
+            (out, 0) -> out
+            (out, _) -> addToHead (mathSupport props) out
+        addToHead extra s = case breakAt "</head>" s of
+            Just (before, after) -> before ++ extra ++ after
+            Nothing -> s
+        breakAt mark s = go [] s
+            where go acc t | mark `isPrefixOf` t = Just (reverse acc, t)
+                           | otherwise = case t of { [] -> Nothing; (c : r) -> go (c : acc) r }
 
 htmlFoot :: Config -> [Note] -> String
 htmlFoot opt notes = when' (oFigure opt) "</figure>\n"
@@ -684,6 +702,7 @@ defaultStyle = unlines
     , ".colbreak { break-after: column; }"
     , ".pagebreak { break-after: page; }"
     , ".math { overflow-x: auto; }"
+    , "math { font-family: 'Latin Modern Math', 'STIX Two Math', 'Cambria Math', 'Noto Sans Math', math; font-size: 1.08em; }"
     -- last, so that it wins over the light colours above
     , "@media (prefers-color-scheme: dark) {"
     , "  pre { background: #2b2b2b; }"

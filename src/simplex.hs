@@ -17,7 +17,7 @@ import Simplex.Embed (embedImages)
 import Simplex.Templates (initFile)
 import Simplex.UserCommands (UserCommand (..), loadUserCommands)
 import Simplex.Watch (Watcher, awaitChange, openWatcher)
-import Simplex.Backend.HTML (htmlBackend, htmlPageFile)
+import Simplex.Backend.HTML (htmlBackend, htmlPageFile, mathmlPages)
 import Simplex.Backend.Typst (typstBackend)
 import Simplex.Util
 
@@ -250,7 +250,8 @@ build opts file = do
             return (Document bs' ps, w)
         _ -> return (doc0, [])
 
-    let htmlPages = renderPages htmlBackend cfg doc
+    let htmlPages = (if isJust (lookup "mathml" (docProps doc)) then mathmlPages (docProps doc) else id)
+                        (renderPages htmlBackend cfg doc)
         tex | optType opts == HTML = concat htmlPages
             | isTypst              = renderDocument typstBackend cfg doc
             | otherwise            = toTeX cfg doc

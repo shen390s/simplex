@@ -1715,7 +1715,7 @@ label sec:init
     The folder \#examples# of the sources has documents for the newer
     features, which are also built by the tests: \#macros.simplex#,
     \#citations.simplex# (with \#refs.bib#), \#styles.simplex#,
-    \#diagrams.simplex#, \#web.simplex#, \#typst.simplex# (the same
+    \#diagrams.simplex#, \#web.simplex#, \#mathml.simplex#, \#typst.simplex# (the same
     document for pdflatex, retex and Typst) and \#user-commands.simplex#
     (with \#user-commands.conf#), and \#ascii-table.simplex#,
     \#fancy-page.simplex# and \#symbols.simplex#.
@@ -1997,6 +1997,12 @@ newpage
     Only for \#html# output: the address of the MathJax script to use
     instead of the one on the CDN, for example a local
     \#mathjax/es5/tex-chtml.js#. \#@katex# takes precedence.
+
+::  @mathml:
+    Only for \#html# output: the formulas are written as MathML, which the
+    browser sets itself, with no script and no network. A formula that is not
+    understood (an unknown command) stays to MathJax or KaTeX, which is then
+    loaded by the pages that have such a formula. See \<sec:mathml>.
 
 ::  @newpagesections:
     Automatically insert \#newpage# commands before new top level sections.
@@ -3462,8 +3468,42 @@ label sec:user-commands
 ::  @htmlstyle: CSS rules that are added to the style of the page.
 ::  @katex: A local copy of KaTeX, for math without a network.
 ::  @mathjax: The address of a local MathJax script.
+::  @mathml: Write the formulas as MathML, with no script.
 ::  @sidetocdepth: The depth of the side table of contents (lwarp only).
 ::  @nofilesectionnames: Do not use section names when naming HTML files (lwarp only).
+
+===  MathML
+label sec:mathml
+
+    With \#@mathml# the formulas of the HTML output are written as MathML,
+    which the browser sets itself: there is no script to load, so the page
+    works without a network, and the text of a formula can be selected and
+    read by a screen reader. The TeX of each formula stays in the page, as the
+    annotation of its MathML.
+
+.!  @mathml
+
+    =   Formulas
+
+        Inline $a^2 + \frac{b}{c}$, and a block:
+
+    .math
+        \int_0^\infty e^{-x^2}\,dx = \frac{\sqrt{\pi}}{2}
+
+    Letters, digits and the usual operators are understood, with the Greek
+    letters, scripts and primes, fractions (\#\frac#, \#\dfrac#, \#\binom#), roots
+    (\#\sqrt#, \#\sqrt[3]{x}#), the big operators with their limits, accents
+    (\#\hat#, \#\vec#, \#\bar#, \#\overline#, ...), \#\left# and \#\right#,
+    text (\#\text#), the fonts \#\mathrm#, \#\mathbf#, \#\mathbb#,
+    \#\mathcal# and \#\mathfrak#, spaces, and the environments \#matrix#,
+    \#pmatrix#, \#bmatrix#, \#vmatrix#, \#cases# and \#aligned#. A formula
+    with anything else is left to MathJax (or KaTeX), which is then loaded by
+    the pages that have such a formula, so no formula is lost.
+
+    Browsers need a font with math to set the formulas: current Firefox,
+    Chrome (109 or later) and Safari have one. The style of the page asks for
+    Latin Modern Math and STIX Two Math first; a system without a math font
+    shows empty boxes for the letters.
 
 ==  CJK / Chinese support
 

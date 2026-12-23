@@ -42,7 +42,7 @@ documentClasses = ["article", "book", "report", "slides", "scrartcl"]
 
 -- | The directives that are a switch: they need no value.
 directiveFlags = ["cjk", "doublespacing", "draft", "embedimages", "endnotes", "landscape", "letter",
-                  "newpagesections", "nofilesectionnames"] ++ documentClasses
+                  "mathml", "newpagesections", "nofilesectionnames"] ++ documentClasses
 
 -- | The directives that need a value.
 directiveValues
