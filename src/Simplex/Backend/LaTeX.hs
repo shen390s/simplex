@@ -13,6 +13,7 @@ import Simplex.EscapeTeX
 import Simplex.Backend
 import Simplex.Commands (Cmd (..))
 import Simplex.Inline (Inline)
+import Simplex.MathML (takeTags)
 
 import Data.Char (isAlpha, isAlphaNum, isDigit)
 import Data.List (intersperse, isInfixOf, nubBy)
@@ -444,7 +445,10 @@ latexVerbatim name l = case name of
     _          -> verbatim
     where
         verbatim = "\\begin{verbatim}\n" ++ l ++ "\\end{verbatim}\n"
-        display  = "\\begin{displaymath}\n" ++ safeTeX l ++ "\\end{displaymath}\n"
+        -- amsmath allows \tag in the starred equation, not in displaymath
+        display  = case takeTags l of
+            Just (_, _ : _, _) -> "\\begin{equation*}\n" ++ safeTeX l ++ "\\end{equation*}\n"
+            _                  -> "\\begin{displaymath}\n" ++ safeTeX l ++ "\\end{displaymath}\n"
         comment  = "\n" ++ (unlines $ map ('%':) $ lines l) ++ "\n"
 
 latexCommand :: Config -> String -> [String] -> (Config, String)

@@ -67,6 +67,13 @@
 
 ### Added
 
+* `\ref{label}` and `\eqref{label}` are references, like `\<label>` (the
+  second in parentheses). The labels of a formula (`\label{eq:e}` in a `.math`
+  block) stand for its tag (`\tag{1}`), and in HTML output the link goes to the
+  formula (it has the label as its `id`). In PDF output a `.math` block with a
+  `\tag` is set as `equation*` (a `\tag` is an error in `displaymath`), and in
+  Typst output the label is an anchor and the tag is written next to the
+  formula. Before, `\ref{...}` was printed as it stood.
 * `@mathml`: in HTML output the formulas are written as MathML (a new
   converter, `Simplex.MathML`), so the browser sets them with no script and
   no network. A formula that is not understood stays to MathJax or KaTeX,

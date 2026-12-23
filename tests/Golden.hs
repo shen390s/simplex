@@ -756,6 +756,24 @@ unitTests =
                 && "<math " `isInfixOf` mixed && "\\(\\unknown{x}\\)" `isInfixOf` mixed && "MathJax" `isInfixOf` mixed
                 -- code is left alone
                 && fst (mathmlPage "<code>\\(a^2\\)</code>") == "<code>\\(a^2\\)</code>")
+    , ("\\ref and \\eqref are references, and a formula's labels stand for its tag",
+            let src = "=   T\n\n.   See \\ref{eq:e} and \\eqref{eq:e}.\n\n.math\n    E = mc^2 \\tag{1} \\label{eq:e}\n"
+                doc = parse (lex src)
+                h = renderDocument htmlBackend defaultConfig doc
+                t = renderDocument typstBackend defaultConfig doc
+                l = toTeX defaultConfig doc
+            in  parseInline "\\ref{a}" == [Ref "a"]
+                && parseInline "\\eqref{a}" == [Text "(", Ref "a", Text ")"]
+                && parseInline "\\ref{a b}" /= [Ref "a b"] && parseInline "\\ref{}" /= [Ref ""]
+                -- HTML: the number is the tag, the formula is the target
+                && "<a href=\"#eq:e\">1</a> and (<a href=\"#eq:e\">1</a>)" `isInfixOf` h
+                && "<div class=\"math\" id=\"eq:e\">" `isInfixOf` h && not ("\\label" `isInfixOf` h)
+                -- Typst: the label is an anchor, so the link does not dangle
+                && "#metadata(none) <eq:e>" `isInfixOf` t && "#link(<eq:e>)[1]" `isInfixOf` t
+                && "quad (\"1\")" `isInfixOf` t
+                -- LaTeX: \tag needs the starred equation of amsmath
+                && "\\begin{equation*}" `isInfixOf` l && "\\ref{eq:e}" `isInfixOf` l
+                && "\\begin{displaymath}" `isInfixOf` toTeX defaultConfig (parse (lex ".math\n    x\n")))
     , ("every template is sound, translates and builds without warnings",
             not (null templates)
             && length (nub templateNames) == length templateNames

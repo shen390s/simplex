@@ -247,7 +247,8 @@ Keep the leniency described above; each step is checked against the golden tests
       `\displaystyle` and the alignment of columns work; checked in Chromium
       (with a math font) and Firefox; Safari not looked at. Chrome has no
       `columnalign` and centers the cells. Not done: `\not`, `\scriptstyle`,
-      a tag for each line of an `align`, links to the labels (`\eqref`).
+      a tag for each line of an `align`. `\ref` and `\eqref` link to the
+      labels of formulas (HTML, LaTeX and Typst).
       Not done: file names from the
       section titles (as lwarp does) and `@sidetocdepth`. `--type=lwarp` keeps
       the old way until those gaps are closed; then `lwarp` (and `latexmk`)

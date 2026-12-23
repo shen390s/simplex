@@ -114,6 +114,13 @@ parseAt base str = go str
             (m, ')':ns) -> PageRef m : go ns
             _           -> Tex "\\textbackslash{}(" : go xs
 
+        -- the references of TeX: @\\ref{label}@ is @\\<label>@, and @\\eqref{label}@
+        -- is the same in parentheses (a label of a formula has its tag as number)
+        go ('\\':'r':'e':'f':'{':xs)
+            | (m, '}':ns) <- break (`elem` "} \n") xs, not (null m) = Ref m : go ns
+        go ('\\':'e':'q':'r':'e':'f':'{':xs)
+            | (m, '}':ns) <- break (`elem` "} \n") xs, not (null m) = Text "(" : Ref m : Text ")" : go ns
+
         go s@('\\':x:xs)
             | x `elem` verbs = let (m, ms) = break (== x) xs
                                in  mark s (closed ms) ++ Verb x m (closed ms) : go (tail' ms)

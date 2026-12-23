@@ -333,6 +333,14 @@ newpage
 >L2 Pages can be references using parenthesis.
 >+
 
+    The references of TeX work too: \#\ref{name}# is the same as \#\<name>#,
+    and \#\eqref{name}# is that number in parentheses. They are for the labels
+    of formulas, which stand for the tag of the formula (\#\label{eq:e}# and
+    \#\tag{1}# in a \#.math# block; without a tag, for the number of the
+    section). The link goes to the formula in HTML output, and in PDF output
+    \#.math# with a \#\tag# is set as the starred \#equation# of amsmath, so
+    \#\ref# gives the tag there as well.
+
 newpage
 === Footnotes and Endnotes
 label sec:footnotes-and-endnotes
@@ -3500,7 +3508,7 @@ label sec:mathml
     (with \#align#, \#split# and \#gathered#). A display formula can have a
     \#\tag{text}# (shown at its right, in parentheses; \#\tag*{text}# leaves
     them out) and a \#\label{name}# (the name is the \#id# of the formula in
-    the page, so \#name# can be linked to); \#\notag# and \#\nonumber# do
+    the page, so \#\ref{name}# and \#\eqref{name}# link to it); \#\notag# and \#\nonumber# do
     nothing. A tag belongs to the whole formula, and an inline formula with
     a tag is left to MathJax. \#\displaystyle# and \#\textstyle# change the
     style for the rest of the group, as in TeX. A formula

@@ -11,7 +11,7 @@
 -- and relations, fractions, roots, accents, fonts, delimiters, and the
 -- environments @matrix@, @cases@ and @aligned@ with their relatives.
 module Simplex.MathML (
-        texToMathML, mathmlPage
+        texToMathML, mathmlPage, takeTags, dropLabels
     ) where
 
 import Data.Char (chr, isAlpha, isAscii, isDigit, isSpace, ord)
@@ -81,6 +81,14 @@ texToMathML display src0 = do
     where
         validId l = not (null l) && all (\c -> isAscii c && (isAlpha c || isDigit c || c `elem` "_-:.")) l
         plainText = all (\c -> c `notElem` "\\{}$^_%&#~")
+
+-- | A formula without its @\\label{...}@, for what cannot use them.
+dropLabels :: String -> String
+dropLabels [] = []
+dropLabels s@('\\' : r)
+    | Just more <- stripPrefix "label" r, ('{' : body) <- dropWhile isSpace more = dropLabels (snd (rawGroup 1 body))
+    | (a : b : rest) <- s = a : b : dropLabels rest
+dropLabels (c : r) = c : dropLabels r
 
 -- | Takes the tags and labels out of a formula: what is left, the tags (with
 -- whether they have a star) and the labels.
