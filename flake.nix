@@ -24,9 +24,9 @@
         # dot from graphviz, gnuplot, and convert from imagemagick), so they
         # must be present on PATH when the produced binary runs.
         runtimeDeps = [
-          # (the combined schemes are deprecated and go away with nixpkgs 27.05;
-          # texliveFull is the replacement, but is a much bigger build today)
-          pkgs.texlive.combined.scheme-full
+          # (texlive.combined.scheme-full is deprecated and goes away with
+          # nixpkgs 27.05; texliveFull is the same set of packages)
+          pkgs.texliveFull
           pkgs.graphviz
           pkgs.gnuplot
           pkgs.imagemagick

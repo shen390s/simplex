@@ -264,9 +264,9 @@ Keep the leniency described above; each step is checked against the golden tests
       has the Java tools and mermaid-cli (the wrapper passes `--java=`,
       `--plantuml=` and `--ditaa=`; its wrapper was checked with PlantUML and
       ditaa, the package itself was not built here: mermaid-cli pulls in a
-      browser). Not done: `texlive.combined.scheme-full` is deprecated and goes
-      away with nixpkgs 27.05; `texliveFull` is the replacement and was not
-      built (about 150 more derivations to fetch).
+      browser). `texliveFull` replaces the deprecated
+      `texlive.combined.scheme-full`; `.#simplex` was built with it and made a
+      PDF and a page from an empty environment.
 - [x] Dependency version policy: see README "Dependencies and versions". The
       bounds in `simplex.cabal` follow it.
 - [x] Other systems. Done: `nix build .#windows` cross builds `simplex.exe`
@@ -279,7 +279,7 @@ Keep the leniency described above; each step is checked against the golden tests
       (the kqueue code passed there). All jobs have run on GitHub. Not done: a
       FreeBSD build (haskell.nix cannot cross build macOS or FreeBSD; a native
       build is needed, and the kqueue code has not run there), `--watch` on
-      Windows (it polls), and the `texliveFull` swap.
+      Windows (it polls).
 - [ ] Squash and release: the version is 0.5.0 (README, manual, cabal and
       CHANGELOG are updated; `develop` and the tag `v0.5.0` are pushed, the
       tag is older than some CI fixes). Left: `cabal sdist` and the upload to
