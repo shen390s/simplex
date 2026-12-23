@@ -52,7 +52,7 @@
 \cfoot{\thepage~/ \pageref{LastPage}}
 \newcommand{\setkomavar}[2]{} %% FIXME: later
 \author{Julian Fleischer}
-\title{Simplex -- Simple \text{\LaTeX} (v0.4.0)}
+\title{Simplex -- Simple \text{\LaTeX} (v0.5.0)}
 \date{\today}
 \renewcommand{\headrulewidth}{0pt}
 \renewcommand{\footrulewidth}{0pt}
@@ -324,6 +324,8 @@ Here is an example (the dots denote spaces):
 \end{tabular}
 
 \end{center}
+
+The references of TeX work too: \verb#\ref{name}# is the same as \verb#\<name>#, and \verb#\eqref{name}# is that number in parentheses. They are for the labels of formulas, which stand for the tag of the formula (\verb#\label{eq:e}# and \verb#\tag{1}# in a \verb#.math# block; without a tag, for the number of the section). The link goes to the formula in HTML output, and in PDF output \verb#.math# with a \verb#\tag# is set as the starred \verb#equation# of amsmath, so \verb#\ref# gives the tag there as well.
 
 \newpage
 \subsubsection{Footnotes and Endnotes}
@@ -1307,24 +1309,35 @@ $\ensuremath{\Leftrightarrow}$ & $x$ & $=$ & $-\frac b 2 \ensuremath{\pm}\sqrt{\
 \end{advise}
 \begin{itemize}
 \item[\textbf{.ascii}]  An alias for \verb#.verbatim#.
+\item[\textbf{.bash}]  Like \verb#.code#, but loads definitions for \emph{bash}.
+\item[\textbf{.c}]  Like \verb#.code#, but loads definitions for \emph{C}.
 \item[\textbf{.code}]  Verbatim text, formatted as source code.
 \item[\textbf{.code\$}]  Like \verb#.code# but allows for mathescapes (\verb#$...$#).
 \item[\textbf{.comment}]  Does not include its contents into the document.
+\item[\textbf{.cpp}]  Like \verb#.code#, but loads definitions for \emph{C++}.
 \item[\textbf{.digraph}]  Creates a graphviz \verb#digraph# (a \underline{di}rected graph) and renders it using \verb#dot#.
 \item[\textbf{.ditaa}]  Renders an ASCII-art diagram using \verb#ditaa# (requires \verb#java# and \verb#ditaa.jar#).
+\item[\textbf{.dot}]  Renders a complete graphviz graph, written out in full (not wrapped like \verb#.digraph#), using \verb#dot#.
 \item[\textbf{.equation}]  Inserts raw math tex, like \verb#.latex# with \verb#\begin{equation}#.
 \item[\textbf{.gnuplot}]  Plots a figure using \verb#gnuplot#. The block is the gnuplot script; a \verb#jpeg# terminal and output file are set automatically.
 \item[\textbf{.graph}]  Creates a graphviz \verb#graph# and renders it using \verb#neato#.
 \item[\textbf{.haskell}]  Like \verb#.code#, but loads definitions for \emph{Haskell}.
+\item[\textbf{.html}]  Like \verb#.code#, but loads definitions for \emph{HTML}.
 \item[\textbf{.java}]  Like \verb#.code#, but loads definitions for \emph{Java}.
 \item[\textbf{.latex}]  Inserts raw latex code.
 \item[\textbf{.math}]  Inserts raw math tex, like \verb#.latex# with \verb#\begin{displaymath}#.
 \item[\textbf{.mermaid}]  Renders a diagram using the mermaid CLI \verb#mmdc#.
+\item[\textbf{.neato}]  Renders a complete graphviz graph, written out in full, using \verb#neato#.
+\item[\textbf{.perl}]  Like \verb#.code#, but loads definitions for \emph{Perl}.
 \item[\textbf{.php}]  Like \verb#.code#, but loads definitions for \emph{PHP}.
 \item[\textbf{.plantuml}]  Renders a UML diagram using \emph{PlantUML}. The block is wrapped in \verb#@startuml ... @enduml# automatically (requires \verb#java# and \verb#plantuml.jar#).
 \item[\textbf{.python}]  Like \verb#.code#, but loads definitions for \emph{Python}.
+\item[\textbf{.ruby}]  Like \verb#.code#, but loads definitions for \emph{Ruby}.
+\item[\textbf{.sql}]  Like \verb#.code#, but loads definitions for \emph{SQL}.
 \item[\textbf{.table}]  Parses an ASCII table and renders it using LaTeX.
+\item[\textbf{.tex}]  Like \verb#.code#, but loads definitions for \emph{TeX}.
 \item[\textbf{.verbatim}]  Inserts verbatim text (like \verb#\begin{verbatim}#).
+\item[\textbf{.xml}]  Like \verb#.code#, but loads definitions for \emph{XML}.
 \end{itemize}
 \subsection{Shortcuts}
 
@@ -1345,6 +1358,261 @@ $\ensuremath{\Leftrightarrow}$ & $x$ & $=$ & $-\frac b 2 \ensuremath{\pm}\sqrt{\
 \item[\textbf{\#include}]  Literally includes the contents of the file. Usage: \verb@#include filename@. This works like the include-command for the c preprocessor. Note that no other features of cpp are available in simplex.
 \item[\textbf{\#image}]  An alias for the ordinary command \verb#image#. There is a slight difference: Like in \#include, the file name may be given in quotation marks: \\ \\  \verb!#image "picture.png"! -- works! \\  \verb!image "picture.png"! -- won't work (quots will be regarded                           as part of the filename)
 \end{itemize}
+\subsection{Typst output (experimental)}
+
+\label{sec:typst}
+\verb#--type=typst# writes \verb#name.typ#, a document for \emph{Typst} (see typst.app), and \verb#--type=typst-pdf# also runs \verb#typst compile# on it (\verb#--typst=# says where Typst is) and keeps only the PDF:
+
+\begin{lstlisting}
+simplex --type=typst paper.simplex\end{lstlisting}
+\begin{lstlisting}
+simplex --type=typst-pdf --typst=/opt/typst/typst paper.simplex
+
+The
+backend writes the core of the language: headings (with the numbers of
+\#tableofcontents#, parts, chapters, sections and below), paragraphs, the
+text markup, lists and descriptions, tables (alignment, spans, colours,
+rules, captions), code blocks, images, figures with captions, columns,
+links, footnotes (as Typst footnotes), references to sections and
+figures, the table of contents, letters in a simple layout, and
+citations and the bibliography, which Typst makes from the \#.bib#
+files itself (\#@bibstyle# \#alpha# gives \#alphanumeric#, \#apalike# gives
+\#apa#, the others \#ieee#).
+
+Math is converted when it is made of letters and digits, the usual
+operators, the Greek letters, \#\frac#, \#\sqrt#, \#\binom#, sub- and
+superscripts, \#\text#, the big operators and some functions (\#\sin# and
+so on). Math with anything else, and inline math that is not understood, is shown
+as code. The things that only make sense for TeX are left out: \#@preamble#,
+the lengths and page styles, and \#.latex# blocks. The diagrams (\#.digraph#
+and the other blocks of tools) make images as for the other
+outputs. It is experimental: there may be documents that Typst does not
+take, and what is written there is not as complete as the output for
+LaTeX.\end{lstlisting}
+\subsection{Using retex instead of pdflatex}
+
+\label{sec:retex}
+\verb#--retex=PATH# makes simplex run \emph{retex}, a LuaLaTeX-compatible TeX engine, instead of \verb#pdflatex# for PDF and image output. retex makes as many passes as the document needs by itself (and runs BibTeX or biber), so simplex runs it once. Its errors are shown with the line they are on. It reads the packages of an installed TeX Live, and it is slower than \verb#pdflatex# on small documents. Its working files stay in a \verb#.retex# directory next to the document, which makes later builds quicker.
+
+To use it, give the path of the program (or only its name, when it is on the \verb#PATH#):
+
+\begin{lstlisting}
+simplex --retex=/opt/retex/retex paper.simplex
+
+The preamble then loads \#fontspec# only (no \#T1# fonts, no \#inputenc#),
+since retex reads Unicode directly, so the text may hold any letter:\end{lstlisting}
+\begin{lstlisting}
+simplex --retex=retex -f greek.simplex
+
+If the document has a mistake, the message names the place in the
+generated \#.tex# file:\end{lstlisting}
+\begin{lstlisting}
+Processing paper.... Splat!\end{lstlisting}
+\begin{lstlisting}
+-> error: undefined command \textbff\end{lstlisting}
+\begin{lstlisting}
+->   --> paper.tex:57:1
+
+The other TeX outputs (\#--type=tex#, \#html# and \#lwarp#) are not
+affected by \#--retex#.\end{lstlisting}
+\subsection{Citations and bibliography}
+
+\label{sec:citations}
+The entries that a document can cite are in a file in BibTeX format, named by the directive \verb#@bibliography#. \verb#\cite{key}# cites the entry with that key, \verb#\cite{key1,key2}# several, and what follows a bar is a note (\verb#\cite{key|chapter 2}#). The command \verb#bibliography# writes the list of the references where it stands, usually at the end:
+
+\begin{verbatim}
+@bibliography refs
+
+=   Introduction
+
+    Literate programming \cite{knuth84} is described in
+    \cite{lamport94|chapter 2}.
+
+bibliography
+
+For PDF output TeX does the work: the citations are \#\cite# commands, and
+BibTeX runs after the first run of the engine (the style is \#@bibstyle#,
+\#unsrt# if not given), so the list and its numbers come out as BibTeX makes
+them. For HTML output simplex reads the file itself: a citation is the
+number of the entry in brackets, linked to the entry in the list, and the
+entries are numbered in the order of the first citation. The line of an
+entry is made from the fields of the common types (article, book,
+inproceedings, incollection, thesis, techreport, and the others with a
+title); the accents of TeX are converted for umlauts, acutes and graves
+and the sharp s, and other commands in the fields are left out. Only
+the entries that are cited appear in the list.
+
+\#\nocite{key}# puts an entry in the list without citing it in the
+text (it writes nothing there), and \#\nocite{*}# all the entries of the
+file. The entries get their numbers in the order of the first use, cited
+or not. An entry with a \#crossref# field takes the fields that it does
+not have from the entry that it names, as BibTeX does. For PDF BibTeX
+does it by its own rules (it copies the fields of the same name and
+the style decides what to print, so the parent of a paper should have a
+\#booktitle# as well as a \#title#). For HTML simplex copies the fields,
+and the title of the parent becomes the \#booktitle# of a paper in
+proceedings or a collection. The
+pages, notes, \#url# and \#doi# of the parent are not taken, and its author
+only by a part of a book (\#inbook#). The entry that is named does not
+appear in the list unless it is cited too. BibTeX only finds the
+entry of a \#crossref# when it comes after the entry that names it in
+the file, and simplex warns when it does not.
+
+A key that no entry has (\#*# can only be used by \#\nocite#), a
+\#crossref# to an entry that is not there, a citation without \#@bibliography#, and
+citations with no \#bibliography# command to list them, are reported
+as warnings. A key can have letters, digits and the characters
+\#_-:./+#. \#cite# and \#nocite# cannot be the names of inline macros.\end{verbatim}
+\subsection{Starting documents and examples}
+
+\label{sec:init}
+\verb#simplex --init TEMPLATE [FILE]# writes a document to start from, so that nothing has to be typed from an empty page. The file is called after the template (with \verb#.simplex# added) unless a name is given, and it is not replaced without \verb#--force#. Every template builds without warnings:
+
+\begin{itemize}
+\item \verb#minimal#: A title, a heading and some text.
+\item \verb#article#: An article with an abstract, contents, lists, a table, code and math.
+\item \verb#report#: A report with chapters.
+\item \verb#letter#: A letter.
+\item \verb#paper#: A paper with citations and a bibliography. The file \verb#refs.bib# is written next to it (one that exists is kept).
+\item \verb#book#: A book with parts, chapters and sections.
+\item \verb#macros#: Macros of blocks and of lines, a text for one backend, and a definition with empty lines.
+\item \verb#diagrams#: Graphviz, gnuplot and PlantUML diagrams.
+\item \verb#web#: A web page split into files, with rules for its own style.
+\end{itemize}
+\begin{lstlisting}
+simplex --init paper thesis\end{lstlisting}
+\begin{lstlisting}
+simplex thesis.simplex
+
+The folder \#examples# of the sources has documents for the newer
+features, which are also built by the tests: \#macros.simplex#,
+\#citations.simplex# (with \#refs.bib#), \#styles.simplex#,
+\#diagrams.simplex#, \#web.simplex#, \#mathml.simplex#, \#typst.simplex# (the same
+document for pdflatex, retex and Typst) and \#user-commands.simplex#
+(with \#user-commands.conf#), and \#ascii-table.simplex#,
+\#fancy-page.simplex# and \#symbols.simplex#.\end{lstlisting}
+\subsection{Styles}
+
+\label{sec:styles}
+A style is a set of directives that are written once and used by many documents. \verb#@template# followed by the name of a style loads it:
+
+\begin{verbatim}
+@template compact
+
+The styles of simplex are \#compact# (10 pt text, narrow margins),
+\#manuscript# (12 pt text, double spacing, wide margins), \#sans# (a sans
+serif font for the whole document), \#palatino# (11 pt Palatino with
+matching math), \#spacious# (11 pt text, one and a half line spacing) and
+\#landscape# (landscape pages, narrow margins); \#simplex --list-styles# shows them
+and yours. Your own styles are files that hold
+directives and comments, and nothing else (the first comment is its
+description in the list): \#NAME.style# in the folder
+\#~/.config/simplex/styles# is used as \#@template NAME#, and a name with
+a dot or a slash is the name of a file (\#@template ./paper.style#).\end{verbatim}
+\begin{verbatim}
+% paper.style
+@fontsize 11pt
+
+@pagestyle fancy
+
+@preamble
+    \usepackage{palatino}
+
+The directives of a style are defaults. What the document gives itself
+wins (a style cannot change a directive that the document has), and of
+two styles the last one wins. The exceptions are \#@preamble# and
+\#@htmlstyle#: the one of the style comes first and the one of the
+document follows.
+A style can load other styles with \#@template#, up to 4 deep. A style that
+cannot be found, or that holds something else than directives, is
+reported at the line of the \#@template#.
+
+A style can change the look of the HTML page too, with \#@htmlstyle#
+(CSS rules that come after the default ones). The styles of simplex do:
+\#compact# makes the page wider and the text smaller, \#manuscript# has
+larger text with double line spacing, and \#sans# uses a sans serif font.
+As with \#@preamble#, the rules of the style come first and those of the
+document follow.\end{verbatim}
+\subsection{Macros}
+
+\label{sec:macros}
+A macro is a piece of text that is written once and used many times. It is defined with the command \verb#define#, followed by the name of the macro (letters, digits, \verb#-# and \verb#_#). The lines after it, indented like the text of any block, are the text of the macro. The text is \emph{Simplex} as it would stand at the left margin of the document, so a paragraph needs its \verb#.# in front. The definition ends with the next empty line. The name of a command of simplex cannot be used for a macro.
+
+\begin{verbatim}
+define note
+    .   *Note:* %1 (%2)
+
+A macro is used like a command: its name, then the arguments, separated
+by \#|# (write \#\|# for a bar that belongs to the text). In the text of the macro, \#%1# to \#%9# stand for the arguments
+and \#%%# for a percent sign. A macro takes as many arguments as the
+highest number in its text.\end{verbatim}
+\begin{verbatim}
+note Do not panic. | page 3
+
+The result is the same as writing
+\#.   *Note:* Do not panic. (page 3)# there. A macro that is given the
+wrong number of arguments and macros that use each other more than 16
+deep are reported as errors (warnings at the line of the use, errors with
+\#--strict#). A name that was not defined is an unknown command, as
+for any other word.
+
+A macro can have a text for one backend: the word \#latex# (for
+\#pdf#, \#png#, \#tex# and \#lwarp# output), \#html# or \#typst# (for
+\#typst# and \#typst-pdf# output) after the name (and
+after \#inline#, in either order). The text for the backend of the
+build is used; if there is none, the text without a backend is used.
+A macro that has only texts for other backends is reported as an error
+at the line of the use. A text for a backend replaces only the earlier
+text for the same backend.\end{verbatim}
+\begin{verbatim}
+define logo html
+    .   **Simplex** on the web
+
+define logo
+    .   Simplex
+
+The text of a macro can have empty lines. Then the definition ends with
+the command \#enddefine# at the left margin, and all the indented blocks
+before it are the text (an empty line stays between them; for an inline
+macro the blocks are joined by a space):\end{verbatim}
+\begin{verbatim}
+define two
+    .   The first paragraph.
+
+    .   The second paragraph.
+
+enddefine
+
+Without \#enddefine# the text is only the block that follows \#define#
+directly, and the next blocks are the text of the document. Every line
+of the text must be indented, or the text ends there. An \#enddefine# with
+no \#define# before it is an error.
+
+Macros are replaced after the files are included, so a macro that is
+defined in an included file can be used in the file that includes it, but
+a macro is available only after its definition. Defining a name again
+replaces the macro. Macros only replace text: they cannot run anything.
+
+A macro for use inside a line of text is defined with the word
+\#inline# after the name, and its text is one line of text (several
+lines are joined by a space):\end{verbatim}
+\begin{verbatim}
+define tm inline
+    Simplex(TM)
+
+It is used like a symbol (\#\alpha#, \#\LaTeX#), with a backslash and the
+name, and with arguments in braces if it has some:
+\#\name{arg1|arg2}#, for example \#\tm{}#. The braces can be left out
+when there are no arguments. Write \#\tm{}# when a letter follows
+directly. Arguments are separated by \#|# (not inside braces, so
+arguments may use other macros) and can be used as \#%1# to \#%9#. The
+name of an inline macro has letters only, and it cannot be the name of a
+symbol of simplex (\#define alpha inline# is refused), so a backslash
+and a name always mean one thing. For the same reason the name of a
+macro of blocks cannot be the name of a command. Inline macros and macros
+of blocks have separate names. Inline uses are replaced in the text of
+every block, but not in code blocks or in \#\#...#, \#\!...!# and
+\#\@...@# spans.\end{verbatim}
 \newpage
 \section{Declarations}
 
@@ -1353,21 +1621,26 @@ $\ensuremath{\Leftrightarrow}$ & $x$ & $=$ & $-\frac b 2 \ensuremath{\pm}\sqrt{\
 \item[\textbf{@address}]  Your address if this is a \verb#@letter#.
 \item[\textbf{@article}]  Declares the document to be an article. This will cause the \verb#article# document class to be used.
 \item[\textbf{@authors}]   A list of authors of the document. Each line corresponds to one author. Note that there is no single \verb#@author# declaration.
+\item[\textbf{@bibliography}]  The file (or files, separated by commas) with the entries that the document cites, in BibTeX format, as in \verb#@bibliography refs# (\verb#.bib# is added when there is no extension). See \ref{sec:citations}.
+\item[\textbf{@bibstyle}]  The BibTeX style of the list of references in PDF output (\verb#unsrt# if not given, which numbers the entries in the order of the first citation, as the HTML output does). Other styles are those of your TeX system, such as \verb#plain#, \verb#alpha# or \verb#abbrv#.
 \item[\textbf{@book}]  Declares the document to be a book. This will cause the \verb#book# document class to be used.
 \item[\textbf{@cfoot}]  Useful with \verb#@pagestyle fancy#. The text to be used in the center part of the foot. Use \verb#\break# to insert line breaks in here.
 \item[\textbf{@chead}]  Useful with \verb#@pagestyle fancy#. The text to be used in the center part of the head. Use \verb#\break# to insert line breaks in here.
 \item[\textbf{@cjk}]  Turns on CJK / Chinese support. The document is built with \emph{XeLaTeX} using the \verb#ctex# package. Combine with \verb#@preamble# and \verb#fontspec# to select CJK fonts.
 \item[\textbf{@closing}]  The closing text if this is a \verb#@letter#. Defaults to "Yours Faithfully".
-\item[\textbf{@css}]  Only for \verb#html# output: the name of a custom stylesheet (\verb#\CSSFilename#) to be used by the generated HTML.
-\item[\textbf{@date}]  Sets the date of the document. If none is given, \verb#\today# is assumed.
+\item[\textbf{@css}]  Only for \verb#html# and \verb#lwarp# output: the name of a custom stylesheet to be used by the generated HTML (with \verb#lwarp# it sets \verb#\CSSFilename#).
+\item[\textbf{@date}]  Sets the date of the document. If none is given, \verb#\today# is assumed (in HTML output: the day of the build, for a document with a title or a letter).
 \item[\textbf{@doublespacing}]  Turns on double spacing. This is useful for drafts in order to correct things.
 \item[\textbf{@draft}]  Declares the document as a draft. This will, inter alia, cause images not to be included -- which in turn will reduce build times.
+\item[\textbf{@embedimages}]  Only for \verb#html# output: puts the images into the page as \verb#data:# addresses (png, jpg, gif, svg and webp), so that the result is one HTML file that can be moved or sent without the image files. Without it the images are linked, and a missing image file is reported either way.
 \item[\textbf{@endnotes}]  Turns all footnotes into endnotes. Use in conjunction with \verb#endnotes# command to actually insert the endnotes (like \verb#tableofcontents#).
-\item[\textbf{@filedepth}]  Only for \verb#html# output: how deep the document is split into separate HTML files (sets lwarp's \verb#FileDepth# counter).
+\item[\textbf{@filedepth}]  Only for \verb#html# and \verb#lwarp# output: how deep the document is split into separate HTML files. With \verb#lwarp# this sets lwarp's \verb#FileDepth# counter. With \verb#html# a heading that is not deeper than this value starts a new file (parts are -1, chapters 0, sections 1, and so on; without the directive the document is one file). The first file, \verb#name.html#, holds everything before the first such heading (the title and the table of contents); the others are \verb#name-1.html#, \verb#name-2.html# and so on. Every file links to the previous and next one, and references and the table of contents link across files. Footnotes are written at the end of the file they are in.
 \item[\textbf{@fontsize}]  The standard font size in this document. Defaults to 12pt.
+\item[\textbf{@htmlstyle}]  Only for \verb#html# output: CSS rules that are added to the style of the page, after the default ones (and before the stylesheet of \verb#@css#), so they win over them. A value with a \verb#<# in it is not used. Styles (see \ref{sec:styles}) use it to change the look of the page. If both a style and the document give it, the rules of the style come first.
+\item[\textbf{@katex}]  Only for \verb#html# output: the directory with a local copy of KaTeX (the files \verb#katex.min.css#, \verb#katex.min.js# and \verb#contrib/auto-render.min.js#). Math is then rendered by KaTeX from these files and the page works offline. Without it (and without \verb#@mathjax#) math is rendered by MathJax loaded from a CDN.
 \item[\textbf{@landscape}]  Sets \verb#landscape# mode (90 degree rotated).
 \item[\textbf{@language}]  Specifies the language of the document. Translates directly into \verb#\usepage[LANGUAGE]{babal}# in the preamble, where LANGUAGE is the value of the \verb#@language# declaration. Values are for example \verb#ngerman#, \verb#frenchb#, or \verb#francais#.
-\item[\textbf{}] @letter Uses the \verb#letter# document class. You should use it together with \verb#recipient#, \verb#address#, \verb#signature#, \verb#opening#, and \verb#closing#.
+\item[\textbf{@letter}]  Uses the \verb#letter# document class. You should use it together with \verb#recipient#, \verb#address#, \verb#signature#, \verb#opening#, and \verb#closing#. In HTML output the letter is laid out the same way: sender, date, recipient, subject and opening above the text, closing and signature below it.
 \item[\textbf{@lfoot}]  Useful with \verb#@pagestyle fancy#. The text to be used in the left part of the foot. Use \verb#\break# to insert line breaks in here.
 \item[\textbf{@lhead}]   Useful with \verb#@pagestyle fancy#. The text to be used in the left part of the head. Use \verb#\break# to insert line breaks in here.
 \item[\textbf{@margin-bottom}]  The bottom margin of each page.
@@ -1375,8 +1648,10 @@ $\ensuremath{\Leftrightarrow}$ & $x$ & $=$ & $-\frac b 2 \ensuremath{\pm}\sqrt{\
 \item[\textbf{@margin-right}]  The right margin of each page.
 \item[\textbf{@margin-top}]  The top margin of each page.
 \item[\textbf{@margins}]  Sets the margins of the documents. A white-space separated list of lengths. The first value is the top-margin and then clockwise.
+\item[\textbf{@mathjax}]  Only for \verb#html# output: the address of the MathJax script to use instead of the one on the CDN, for example a local \verb#mathjax/es5/tex-chtml.js#. \verb#@katex# takes precedence.
+\item[\textbf{@mathml}]  Only for \verb#html# output: the formulas are written as MathML, which the browser sets itself, with no script and no network. A formula that is not understood (an unknown command) stays to MathJax or KaTeX, which is then loaded by the pages that have such a formula. See \ref{sec:mathml}.
 \item[\textbf{@newpagesections}]  Automatically insert \verb#newpage# commands before new top level sections.
-\item[\textbf{@nofilesectionnames}]  Only for \verb#html# output: do not use section names when naming the generated HTML files (clears lwarp's \verb#FileSectionNames#).
+\item[\textbf{@nofilesectionnames}]  Only for \verb#lwarp# output: do not use section names when naming the generated HTML files (clears lwarp's \verb#FileSectionNames#).
 \item[\textbf{@opening}]  The opening text if this is a \verb#@letter#. Defaults to "Dear Sir or Madam,".
 \item[\textbf{@pagestyle}]  For example \verb#@pagestyle fancy#. Declares the global pagestyle (in contrast: the \verb#pagestyle# command will declare the pagestyle locally).
 \item[\textbf{@preamble}]  Inserts raw \text{\LaTeX}into the head of the document (which is normally not accessible from within a simplex document).
@@ -1385,9 +1660,11 @@ $\ensuremath{\Leftrightarrow}$ & $x$ & $=$ & $-\frac b 2 \ensuremath{\pm}\sqrt{\
 \item[\textbf{@rfoot}]  Useful with \verb#@pagestyle fancy#. The text to be used in the right part of the foot. Use \verb#\break# to insert line breaks in here.
 \item[\textbf{@rhead}]  Useful with \verb#@pagestyle fancy#. The text to be used in the right part of the head. Use \verb#\break# to insert line breaks in here.
 \item[\textbf{@scrartcl}]  Uses the \verb#scrartcl# document class.
-\item[\textbf{@sidetocdepth}]  Only for \verb#html# output: the depth of the side table of contents (sets lwarp's \verb#SideTOCDepth# counter).
+\item[\textbf{@sidetocdepth}]  Only for \verb#lwarp# output: the depth of the side table of contents (sets lwarp's \verb#SideTOCDepth# counter).
 \item[\textbf{@slides}]  Used the \verb#slides# document class (this affects the paper size) -- useful for creating presentations.
 \item[\textbf{@signature}]  Your name if this is a \verb#@letter#. Used in the address as sender and in the closing as signature.
+\item[\textbf{@subject}]  The subject line if this is a \verb#@letter#.
+\item[\textbf{@template}]  Loads a style: directives that the document would otherwise write itself (see \ref{sec:styles}). Usage: \verb#@template compact#.
 \item[\textbf{@title}]  The title of the document. Line breaks in here will be actual line breaks in the target pdf.
 \item[\textbf{@tocdepth}]  To what depth headings should be part of the table of contents. Defaults to 3.
 \end{itemize}
@@ -1419,6 +1696,7 @@ $\ensuremath{\Leftrightarrow}$ & $x$ & $=$ & $-\frac b 2 \ensuremath{\pm}\sqrt{\
 \begin{itemize}
 \item[\textbf{appendix}]  Starts the appendix. Sections from this point on will be counted using letters. Does not insert an appendix heading.
 \item[\textbf{bfseries}]  Like \verb#\bfseries# in \text{\LaTeX}. Prints the following text in \textbf{bold}. Use \verb#reset# or \verb#normalfont# to terminate.
+\item[\textbf{bibliography}]  Writes the list of the references that the document cites (see \ref{sec:citations}). Needs \verb#@bibliography#.
 \item[\textbf{bold}]  Alias for \verb#\bfseries#. Prints the following text in \textbf{bold}. Use \verb#reset# or \verb#normalfont# to terminate.
 \item[\textbf{caption}]  Declares a caption for the current figure. Only works within \verb#figure#.
 \item[\textbf{center}]  Centers the text from this point on.
@@ -1437,6 +1715,8 @@ $\ensuremath{\Leftrightarrow}$ & $x$ & $=$ & $-\frac b 2 \ensuremath{\pm}\sqrt{\
 \item[\textbf{hfill}]  Like \verb#\hfill# in \text{\LaTeX}.
 \item[\textbf{huge}]  Like \verb#\huge# in \text{\LaTeX}.
 \item[\textbf{Huge}]  Like \verb#\Huge# in \text{\LaTeX}.
+\item[\textbf{define}]  Defines a macro: the name, and the text on the lines after it. \\ Usage: \emph{define \textless name\textgreater } (see \ref{sec:macros})
+\item[\textbf{enddefine}]  Ends the definition of a macro whose text has empty lines (see \ref{sec:macros}).
 \item[\textbf{ignore}]  Ignores the document upto the next \verb#endignore#.
 \item[\textbf{image-angle}]  Sets the rotation of the following images. \\ Usage: \emph{image-angle \textless angle\textgreater }
 \item[\textbf{image-defaults}]  Resets all image properties.
@@ -1453,6 +1733,7 @@ $\ensuremath{\Leftrightarrow}$ & $x$ & $=$ & $-\frac b 2 \ensuremath{\pm}\sqrt{\
 \item[\textbf{LARGE}]  Like \verb#\LARGE# in \text{\LaTeX}.
 \item[\textbf{Large}]  Like \verb#\Large# in \text{\LaTeX}.
 \item[\textbf{left}]  Aligns the text from this point onward to the left. Note that this command will not justify the text (which \text{\LaTeX}does by default). Use \verb#reset# for this.
+\item[\textbf{label}]  Sets a label at this point, which \verb#\<name># and \verb#\(name)# refer to. Usage: \verb#label sec:intro#.
 \item[\textbf{lipsum}]  Includes sample text of lorem ipsum.
 \item[\textbf{mdseries}]  Like \verb#\mdseries# in \text{\LaTeX}.
 \item[\textbf{newpage}]  Like \verb#\newpage# in \text{\LaTeX}.
@@ -2353,6 +2634,31 @@ $\ensuremath{\Leftrightarrow}$ & $x$ & $=$ & $-\frac b 2 \ensuremath{\pm}\sqrt{\
 
 }{
 \newpage
+\section{New in v0.5.0}
+
+This release adds an HTML output of its own, macros and commands of the user, style templates, citations, two more outputs and some tools for developers. The sections that tell more are named in each point.
+
+\begin{itemize}
+\item \verb#--type=html# writes HTML5 itself, with no TeX run; the output of \verb#lwarp# is \verb#--type=lwarp#. See the options \verb#@filedepth#, \verb#@css#, \verb#@htmlstyle#, \verb#@embedimages#, \verb#@katex# and \verb#@mathjax#.
+\item Macros: \verb#define name# with a text for the block, \verb#define name inline# for \verb#\name{args}#, a text for one backend (\verb#define name latex#, \verb#html# or \verb#typst#) and \verb#enddefine# for texts with empty lines.
+\item Commands of the user: programs that render a block, listed in \verb#~/.config/simplex/commands# or \verb#commands.d#, for images or for text (\verb#out=simplex#).
+\item Style templates: \verb#@template NAME# and \verb#simplex --list-styles#.
+\item Citations: \verb#@bibliography#, \verb#@bibstyle#, \verb#\cite{key}#, \verb#\nocite{key}# and the command \verb#bibliography# (section \ref{sec:citations}).
+\item \verb#simplex --init TEMPLATE# writes a starting document, \verb#--strict# makes warnings errors, and \verb#--watch# reacts to the changes that the operating system reports.
+\item The Typst output, \verb#--type=typst# and \verb#--type=typst-pdf# (section \ref{sec:typst}), and \verb#--retex=PATH# to use retex instead of pdflatex (section \ref{sec:retex}).
+\item Nix packages (\verb#simplex#, \verb#simplex-full#), a CI workflow, a test suite and \verb#tests/tools/check-renderers.py# for the real tools. \verb#nix build .#windows\# cross builds \verb#simplex.exe#.
+\item \verb#@mathml# writes the formulas of HTML output as MathML, with \verb#\tag#, \verb#\label# and \verb#\displaystyle# (section \ref{sec:mathml}), and \verb#\ref{label}# and \verb#\eqref{label}# are references that can name the labels of formulas.
+\item More starting documents for \verb#--init# (\verb#paper#, \verb#book#, \verb#macros#, \verb#diagrams#, \verb#web#), more styles (\verb#palatino#, \verb#spacious#, \verb#landscape#) and examples in the folder \verb#examples# (section \ref{sec:init}).
+\end{itemize}
+A command line for each of the two new outputs:
+
+\begin{lstlisting}
+simplex --type=typst-pdf paper.simplex\end{lstlisting}
+\begin{lstlisting}
+simplex --retex=retex paper.simplex
+
+The \#CHANGELOG.md# of the sources lists every change.\end{lstlisting}
+\newpage
 \section{New in v0.4.0}
 
 This release adds diagram and plotting blocks, HTML output, CJK support, readable section aliases, and editor tooling.
@@ -2372,22 +2678,118 @@ In addition to the Graphviz blocks (\verb#.digraph#, \verb#.graph#), four new sp
 \end{advise}
 The paths to these tools can be set on the command line with \verb#--gnuplot#, \verb#--mmdc#, \verb#--java#, \verb#--ditaa# and \verb#--plantuml#.
 
+The images are kept in the directory \verb#.simplex-cache#, under a name made from the kind of block and a hash of its text. A diagram is rendered again only when its text has changed, which makes \verb#--watch# quick. An image that has not been used for 30 days is removed. \verb#--no-cache# renders everything again, and \verb#--cache-dir# chooses another directory. \verb#.gnuplot# blocks are always rendered again, since a gnuplot script can read data files that the text of the block does not tell of. For HTML output the images are copied next to the page.
+
 \begin{lstlisting}
 .gnuplot
     plot sin(x)\end{lstlisting}
 \begin{lstlisting}
 .mermaid
     graph TD; A-->B; A-->C;\end{lstlisting}
+\subsubsection{Commands of the user}
+
+\label{sec:user-commands}
+Other programs can render blocks too. The user lists them in a file, \verb#~/.config/simplex/commands# (or the file of \verb#--commands#), with one command on each line. The files of the folder \verb#~/.config/simplex/commands.d# are read too, in the order of their names (not those that start with a dot or end with a tilde), and \verb#--commands# can name a folder as well as a file. A name that is defined twice, in one file or in two, counts in the first place; the second is reported.
+
+\begin{verbatim}
+# name  options  program and arguments
+tikz    out=png  /home/me/bin/tikz2png {in} {out}
+shot    out=jpg src=html cache=no  shot --in {in} --out {out}
+
+The name is the name of the block, here \#.tikz# and \#.shot#. It
+has lowercase letters, digits and \#-#, and it cannot be the name of a
+block of simplex. \#{in}# stands for the file that holds the text of the
+block and \#{out}# for the file that the program makes; both have to be
+given. The options (before the program) are \#out=# (what the program
+makes: an image, png, jpg, jpeg or pdf, png if not given, or text, see
+below), \#src=# (the extension
+of the file with the text, \#txt# if not given) and \#cache=no# (render
+again every time: the default \#yes# keeps the image in the cache like
+the diagrams above, until the command or the text changes). Arguments
+with spaces are put in single or double quotes. Lines with a problem are
+shown when simplex starts and left out. \#--no-user-commands# ignores
+the file.
+
+A command can make text instead of an image. With \#out=simplex# the
+text that the program writes to \#{out}# is read as *Simplex*, as if it
+stood in the document in place of the block (the lines are Simplex as
+they would stand at the left margin, so a paragraph needs its \#.#). The
+macros of the document are replaced in it (all the macros that the
+document defines, wherever the definition is), and the blocks of
+commands of the user in it are run too, so a command can make the
+blocks of another one. A block that is its own text (the same command
+with the same text again) and commands nested more than 8 deep give an
+error block. With \#out=verbatim# the text is shown as it is, in a
+verbatim block. A program that fails gives an error block with its
+output. These commands run before the document is read, so a block of
+them that a macro makes works too, and \#\#name file# gives the program
+the content of the file. With \#--dry-run# they are not run.\end{verbatim}
+\begin{verbatim}
+# a converter, and a listing of the folder
+md      out=simplex  /home/me/bin/md2simplex {in} {out}
+listing out=verbatim cache=no  /home/me/bin/list-folder {in} {out}
+
+The commands are in a file of the user, and not in the document, so a
+document can only use what its reader has chosen to allow. The program
+is started directly (no shell), with the arguments of the file, and the
+text of the block reaches it only as the content of a file. A block of
+the document cannot choose a program or an argument.\end{verbatim}
 \subsection{HTML output}
 
-Pass \verb#--type=html# (or \verb#-t html#) to build an HTML version of the document instead of a PDF. The document is compiled with \emph{latexmk} and then converted to HTML with \emph{lwarp}. Four declarations tune the HTML output:
+Pass \verb#--type=html# (or \verb#-t html#) to build an HTML version of the document instead of a PDF. Simplex writes the HTML itself and does not run TeX. Headings, paragraphs, lists, tables, code listings, images, figures, links, footnotes (as numbered notes at the end of the file), references (as the number of the section or figure) and symbols are converted. If the document has a \verb#tableofcontents#, the sections are numbered and a list of contents is written. Math is shown with \emph{MathJax}, which is loaded from a CDN, and only when the document has math; \verb#@katex# and \verb#@mathjax# use a local copy instead. What only makes sense in TeX (\verb#@preamble#, lengths, \verb#.latex# blocks, page styles) is left out. Images are linked from the page, or put into it with \verb#@embedimages#.
+
+The way of building HTML before this, with \emph{latexmk} and \emph{lwarp}, is still there as \verb#--type=lwarp#. These declarations tune the HTML output:
 
 \begin{itemize}
 \item[\textbf{@filedepth}]  How deep the document is split into separate HTML files.
-\item[\textbf{@sidetocdepth}]  The depth of the side table of contents.
-\item[\textbf{@nofilesectionnames}]  Do not use section names when naming HTML files.
 \item[\textbf{@css}]  The name of a custom stylesheet for the generated HTML.
+\item[\textbf{@htmlstyle}]  CSS rules that are added to the style of the page.
+\item[\textbf{@katex}]  A local copy of KaTeX, for math without a network.
+\item[\textbf{@mathjax}]  The address of a local MathJax script.
+\item[\textbf{@mathml}]  Write the formulas as MathML, with no script.
+\item[\textbf{@sidetocdepth}]  The depth of the side table of contents (lwarp only).
+\item[\textbf{@nofilesectionnames}]  Do not use section names when naming HTML files (lwarp only).
 \end{itemize}
+\subsubsection{MathML}
+
+\label{sec:mathml}
+With \verb#@mathml# the formulas of the HTML output are written as MathML, which the browser sets itself: there is no script to load, so the page works without a network, and the text of a formula can be selected and read by a screen reader. The TeX of each formula stays in the page, as the annotation of its MathML.
+
+\begin{verbatim}
+@mathml
+
+=   Formulas
+
+    Inline $a^2 + \frac{b}{c}$, and a block:
+
+.math
+    \int_0^\infty e^{-x^2}\,dx = \frac{\sqrt{\pi}}{2}
+
+Letters, digits and the usual operators are understood, with the Greek
+letters, scripts and primes, fractions (\#\frac#, \#\dfrac#, \#\binom#), roots
+(\#\sqrt#, \#\sqrt[3]{x}#), the big operators with their limits, accents
+(\#\hat#, \#\vec#, \#\bar#, \#\overline#, ...), \#\left# and \#\right#,
+text (\#\text#), the fonts \#\mathrm#, \#\mathbf#, \#\mathbb#,
+\#\mathcal# and \#\mathfrak#, spaces, and the environments \#matrix#,
+\#pmatrix#, \#bmatrix#, \#vmatrix#, \#cases#, \#array# and \#aligned#
+(with \#align#, \#split# and \#gathered#). A display formula can have a
+\#\tag{text}# (shown at its right, in parentheses; \#\tag*{text}# leaves
+them out) and a \#\label{name}# (the name is the \#id# of the formula in
+the page, so \#\ref{name}# and \#\eqref{name}# link to it); \#\notag# and \#\nonumber# do
+nothing. A tag belongs to the whole formula, and an inline formula with
+a tag is left to MathJax. \#\displaystyle# and \#\textstyle# change the
+style for the rest of the group, as in TeX. A formula
+with anything else is left to MathJax (or KaTeX), which is then loaded by
+the pages that have such a formula, so no formula is lost.
+
+The columns of \#aligned#, \#array# and \#cases# are aligned with the
+\#columnalign# attribute, which Firefox and Safari follow; Chrome and
+other browsers that have only the core of MathML center the cells.
+
+Browsers need a font with math to set the formulas: current Firefox,
+Chrome (109 or later) and Safari have one. The style of the page asks for
+Latin Modern Math and STIX Two Math first; a system without a math font
+shows empty boxes for the letters.\end{verbatim}
 \subsection{CJK / Chinese support}
 
 Add \verb#@cjk# to a document to enable Chinese / CJK typesetting. The document is then built with \emph{XeLaTeX} using the \verb#ctex# package. Fonts are selected through an \verb#iftex# / \verb#fontspec# mechanism, so with XeLaTeX (or LuaLaTeX) you can choose system fonts from \verb#@preamble#.
@@ -2439,7 +2841,7 @@ A \emph{tree-sitter} grammar for Simplex now lives in \verb#tree-sitter-simplex/
 
 When invoking \verb#simplex# in a terminal, it will automatically process all \verb#*.simplex# files in the current working directory.
 
-You can use the \verb#-w# switch to have simplex watch your directory for changes and automatically processing your files as you edit and save them.
+You can use the \verb#-w# switch to have simplex watch your directory for changes and automatically processing your files as you edit and save them. On Linux, macOS and the BSDs the operating system reports the changes (inotify, kqueue), and a saved file is processed after 200 ms without further changes. Where it cannot, the directory is looked at every \verb#-w# milliseconds (2000 unless given), which is also how it worked before.
 
 \begin{verbatim}
 simplex [options] [files...]
@@ -2454,20 +2856,44 @@ simplex [options] [files...]
                                 are left.
   -f        --force             Forces the creation of output files.
   -t , -T   --type=             Specify type of output (pdf, png,
-                                tex, html)
+                                tex, html, lwarp, typst, typst-pdf)
   -x        --pdflatex=         Path to `pdflatex' executable
   -k        --pdfcrop=          Path to `pdfcrop'
   -z        --graphviz=         Path to `dot' (graphviz)
   -g        --gnuplot=          Path to `gnuplot'
   -m        --convert=          Path to `convert' (ImageMagick)
+            --typst=            Path to `typst' (for
+                                --type=typst-pdf)
+            --retex=            Use `retex' instead of pdflatex
             --java=             Path to `java'
             --mmdc=             Path to `mmdc' (mermaid)
             --ditaa=            Path to ditaa.jar
             --plantuml=         Path to plantuml.jar
   -w[]      --watch[=]          Watch files or folder (optionally
                                 amount of time in ms)
-  -3        --three-times       Execute `pdflatex' three times instead
-                                of the default two times.
+  -3        --three-times       Run the TeX engine at least three
+                                times (it is run as often as the
+                                document needs, up to four).
+            --strict            Treat warnings as errors: a document
+                                with warnings is not built.
+            --no-cache          Render diagrams again, even when an
+                                image of them is cached.
+            --cache-dir=        Where rendered diagrams are kept
+                                (default .simplex-cache).
+            --commands=FILE     The file (or folder of files) with
+                                the commands of the user (default
+                                ~/.config/simplex/commands and
+                                commands.d): names of blocks that
+                                external programs make images or
+                                text of.
+            --no-user-commands  Do not read the commands of the user.
+            --list-styles       Show the style templates that
+                                @template can load: those of
+                                simplex and yours.
+            --init=TEMPLATE     Create a document from a template
+                                (minimal article report letter paper
+                                book macros diagrams web); an
+                                optional file name follows.
   -s[]      --symbols[=]        Show a list of symboles known to
                                 simplex.
             --density=, --dpi=  For output type `png' only,
@@ -2481,6 +2907,21 @@ Installation is pretty much straight forward. \verb#simplex# is known to work wi
 
 If TeX Live is already installed than all you have to do is to install simplex via cabal install, as simplex is available as a package on hackage: \\  \ensuremath{\longrightarrow} \verb#cabal install simplex#.
 
+\subsection{Windows (cross build)}
+
+On Linux with Nix, the program for Windows can be built with \emph{haskell.nix}, through the flake of simplex:
+
+\begin{lstlisting}
+nix build .#windows
+
+This makes \#result/bin/simplex.exe#, with the DLLs that it needs next to
+it. The cache of IOG (\#https://cache.iog.io#) saves building GHC, which takes
+hours; add it to the \#extra-substituters# of Nix. The program was tried
+with Wine (\#--version#, and HTML output). Only simplex itself is built:
+it needs TeX Live (\#pdflatex#), graphviz and the other tools that it
+runs by name, installed on Windows and found on the \#PATH#. The \#--watch#
+option looks at the files by polling there. A cross build for macOS or
+FreeBSD is not possible with haskell.nix; build there.\end{lstlisting}
 \subsection{Ubuntu / Debian}
 
 In order to install simplex you need to install the Haskell Platform, which can be done via \\  \ensuremath{\longrightarrow} \verb#apt-get install haskell-platform#

@@ -2,7 +2,8 @@
 -- | Golden tests for the pure part of the pipeline (lex -> parse -> toTeX).
 --
 -- Every @tests/golden/NAME.simplex@ is translated and compared against
--- @tests/golden/NAME.tex@.  To (re)create the expected files after an
+-- @tests/golden/NAME.tex@; so is the manual (@doc/Simplex.simplex@, against
+-- @tests/golden/manual.tex@).  To (re)create the expected files after an
 -- intended change, run the suite with @UPDATE_GOLDEN=1@ and review the diff.
 module Main (main) where
 
@@ -69,9 +70,8 @@ readUtf8 path = do
 writeUtf8 :: FilePath -> String -> IO ()
 writeUtf8 path s = withFile path WriteMode $ \h -> hSetEncoding h utf8 >> hPutStr h s
 
-golden :: Bool -> FilePath -> IO Bool
-golden update src = do
-    let expectedPath = replaceExtension src ".tex"
+golden :: Bool -> FilePath -> FilePath -> IO Bool
+golden update src expectedPath = do
     actual   <- translate <$> readUtf8 src
     _        <- evaluate (length actual)
     exists   <- doesFileExist expectedPath
@@ -1231,12 +1231,16 @@ main = do
     hSetEncoding stdout utf8
     update <- maybe False (not . null) <$> lookupEnv "UPDATE_GOLDEN"
     files  <- sort . filter ((== ".simplex") . takeExtension) <$> getDirectoryContents goldenDir
+    -- the manual is a fixture too, as it is: a copy of it would go stale
+    let fixtures = [ (goldenDir </> f, replaceExtension (goldenDir </> f) ".tex") | f <- files ]
+                   ++ [ ("doc" </> "Simplex.simplex", goldenDir </> "manual.tex") ]
     putStrLn "Golden tests:"
-    gs <- forM files (golden update . (goldenDir </>))
+    gs <- forM fixtures (uncurry (golden update))
     putStrLn "Warnings in the fixtures (the documents of the repository must give none):"
-    ws <- forM files $ \f -> do
-        src <- readUtf8 (goldenDir </> f)
-        let found = map snd (warnings (parse (lex src)))
+    ws <- forM (map fst fixtures) $ \p -> do
+        src <- readUtf8 p
+        let f = takeFileName p
+            found = map snd (warnings (parse (lex src)))
                     ++ map snd (directiveProblems (directivesOf (lexLocated f src)))
         mapM_ (putStrLn . ("    " ++)) found
         -- verb-newline.simplex has an unclosed span on purpose
