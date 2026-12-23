@@ -81,7 +81,13 @@
   annotation of each formula. Display formulas can have a `\tag`, a `\label`
   (the `id` of the formula), and `\displaystyle`/`\textstyle` work; the columns
   of `aligned`, `array` and `cases` are aligned (Firefox and Safari; Chrome
-  centers them).
+  centers them). `\not` before a relation, `\scriptstyle` and
+  `\scriptscriptstyle` work, and in `align`, `flalign`, `gather` and
+  `eqnarray` every line has its own `\tag` and `\label`. In PDF output such an
+  environment is no longer wrapped in `displaymath` (it is a display itself).
+* The golden test of the manual reads `doc/Simplex.simplex` itself; the copy
+  `tests/golden/manual.simplex` (which had gone stale) is gone, and
+  `tests/golden/manual.tex` is made from the current manual.
 * `flake.nix` uses `texliveFull` instead of the deprecated
   `texlive.combined.scheme-full`.
 * More templates for `simplex --init`: `paper` (citations and a bibliography;

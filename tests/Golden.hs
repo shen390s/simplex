@@ -749,7 +749,20 @@ unitTests =
                 && has' "<mtd columnalign=\"right\"><mrow><mi>a</mi></mrow></mtd><mtd columnalign=\"left\">" (ml True "\\begin{aligned} a &= b \\\\ c &= d \\end{aligned}")
                 && has' "<mtd columnalign=\"left\"><mrow><mn>1</mn></mrow></mtd><mtd><mrow><mn>22</mn>" (ml True "\\begin{array}{lcr} 1 & 22 & 333 \\end{array}")
                 && has' "<mtd columnalign=\"right\"><mrow><mn>333</mn>" (ml True "\\begin{array}{lcr} 1 & 22 & 333 \\end{array}")
-                && isNothing (ml False "x \\scriptstyle y")
+                -- a smaller size, a slash through a relation
+                && has' "<mstyle displaystyle=\"false\" scriptlevel=\"+1\">" (ml False "x \\scriptstyle y")
+                && has' "<mstyle displaystyle=\"false\" scriptlevel=\"+2\">" (ml False "\\scriptscriptstyle y")
+                && has' "<mo>\8800</mo>" (ml False "a \\not= b") && has' "<mo>\8713</mo>" (ml False "a \\not\\in B")
+                && has' "<mo>\8802</mo>" (ml False "a \\not\\equiv b")
+                && isNothing (ml False "a \\not x") && isNothing (ml False "a \\not")
+                -- every line of an align has its own tag, in a column after the formula
+                && has' "<mtext>(1)</mtext>" (ml True "\\begin{align} a &= b \\tag{1} \\\\ c &= d \\tag{2} \\end{align}")
+                && has' "<mtext>(2)</mtext>" (ml True "\\begin{align} a &= b \\tag{1} \\\\ c &= d \\tag{2} \\end{align}")
+                && has' "<mtext>Q</mtext>" (ml True "\\begin{align} a &= b \\tag*{Q} \\\\ c &= d \\end{align}")
+                && has' "<mtd columnalign=\"right\"><mrow></mrow></mtd></mtr>" (ml True "\\begin{align} a &= b \\tag{1} \\\\ c &= d \\end{align}")
+                && not (has' "<mtext>" (ml True "\\begin{align} a &= b \\\\ c &= d \\label{x} \\end{align}"))
+                && isNothing (ml True "\\begin{align} a &= b \\tag{1} \\tag{2} \\end{align}")
+                && isNothing (ml False "\\begin{align} a &= b \\tag{1} \\end{align}")
                 && isNothing (ml False "\\unknown{x}") && isNothing (ml False "{a") && isNothing (ml False "a}")
                 && isNothing (ml False "\\frac{a}") && isNothing (ml False "x \\over y")
                 && "<math " `isInfixOf` ok && not ("MathJax" `isInfixOf` ok) && not ("\\(" `isInfixOf` ok) && not ("\\[" `isInfixOf` ok)
@@ -774,6 +787,16 @@ unitTests =
                 -- LaTeX: \tag needs the starred equation of amsmath
                 && "\\begin{equation*}" `isInfixOf` l && "\\ref{eq:e}" `isInfixOf` l
                 && "\\begin{displaymath}" `isInfixOf` toTeX defaultConfig (parse (lex ".math\n    x\n")))
+    , ("every line of an align has its own labels and tags",
+            let src = "=   T\n\n.   See \\eqref{eq:a} and \\eqref{eq:b} and \\ref{eq:c}.\n\n.math\n    \\begin{align}\n      a &= b \\tag{1} \\label{eq:a} \\\\\n      c &= d \\tag{2} \\label{eq:b} \\\\\n      e &= f \\label{eq:c}\n    \\end{align}\n"
+                doc = parse (lex src)
+                h = renderDocument htmlBackend defaultConfig doc
+                l = toTeX defaultConfig doc
+            in  "(<a href=\"#eq:a\">1</a>) and (<a href=\"#eq:b\">2</a>)" `isInfixOf` h
+                && "<div class=\"math\" id=\"eq:a\"><a id=\"eq:b\"></a><a id=\"eq:c\"></a>" `isInfixOf` h
+                -- an environment of several lines is a display of its own
+                && not ("displaymath" `isInfixOf` l) && not ("equation*" `isInfixOf` l)
+                && "\\begin{align}" `isInfixOf` l && "\\tag{2}" `isInfixOf` l)
     , ("every template is sound, translates and builds without warnings",
             not (null templates)
             && length (nub templateNames) == length templateNames

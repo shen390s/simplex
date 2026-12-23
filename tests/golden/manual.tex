@@ -2772,13 +2772,20 @@ letters, scripts and primes, fractions (\#\frac#, \#\dfrac#, \#\binom#), roots
 text (\#\text#), the fonts \#\mathrm#, \#\mathbf#, \#\mathbb#,
 \#\mathcal# and \#\mathfrak#, spaces, and the environments \#matrix#,
 \#pmatrix#, \#bmatrix#, \#vmatrix#, \#cases#, \#array# and \#aligned#
-(with \#align#, \#split# and \#gathered#). A display formula can have a
+(with \#split# and \#gathered#), the relations with a slash (\#\not=#,
+\#\not\in#, ...), and the sizes \#\displaystyle#, \#\textstyle#,
+\#\scriptstyle# and \#\scriptscriptstyle#, which hold for the rest of the
+group, as in TeX. A display formula can have a
 \#\tag{text}# (shown at its right, in parentheses; \#\tag*{text}# leaves
 them out) and a \#\label{name}# (the name is the \#id# of the formula in
-the page, so \#\ref{name}# and \#\eqref{name}# link to it); \#\notag# and \#\nonumber# do
-nothing. A tag belongs to the whole formula, and an inline formula with
-a tag is left to MathJax. \#\displaystyle# and \#\textstyle# change the
-style for the rest of the group, as in TeX. A formula
+the page, so \#\ref{name}# and \#\eqref{name}# link to it); \#\notag# and
+\#\nonumber# do nothing. An inline formula with a tag is left to MathJax.
+In the environments of several lines (\#align#, \#flalign#, \#gather#
+and \#eqnarray#, with or without a star), every line has its own tag and
+labels; the tags are in a column after the formula, and a line with no tag
+has an empty one. Elsewhere a tag belongs to the whole formula. The lines are
+not numbered by themselves: a line shows the tag it is given, and in PDF
+output \#align# numbers the lines it has no tag for. A formula
 with anything else is left to MathJax (or KaTeX), which is then loaded by
 the pages that have such a formula, so no formula is lost.
 

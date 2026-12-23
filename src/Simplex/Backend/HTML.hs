@@ -17,7 +17,7 @@ import Simplex.Commands (Cmd (..))
 import Simplex.Backend
 import Simplex.Bib (BibPiece (..), entryPiecesIn, findEntry)
 import Simplex.Inline
-import Simplex.MathML (dropLabels, mathmlPage, takeTags)
+import Simplex.MathML (cleanFormula, dropLabels, mathmlPage)
 import Simplex.Symbols (safeTeX)
 import Simplex.Util (when')
 
@@ -360,11 +360,17 @@ htmlVerbatim name l = case name of
       | otherwise -> pre ""
     where
         pre cls = "<pre><code" ++ cls ++ ">" ++ escape l ++ "</code></pre>\n"
-        display = "<div class=\"math\"" ++ ident ++ ">\\[" ++ escape (mathTeX (dropLabels l)) ++ "\\]</div>\n"
-        -- the first label of the formula is the anchor of a reference to it
-        ident = case takeTags l of
-            Just (_, _, k : _) | not (null k), all (\c -> isAscii c && (isAlphaNum c || c `elem` "_-:.")) k -> " id=\"" ++ k ++ "\""
-            _ -> ""
+        display = "<div class=\"math\"" ++ ident ++ ">" ++ anchors ++ "\\[" ++ escape (mathTeX (dropLabels l)) ++ "\\]</div>\n"
+        -- the first label of the formula is the id of its block, the others
+        -- (a formula of several lines can have one for each) are anchors in it
+        labels = case cleanFormula l of
+            Just (_, rows) -> [ k | (ks, _) <- rows, k <- ks, validId k ]
+            Nothing -> []
+        validId k = not (null k) && all (\c -> isAscii c && (isAlphaNum c || c `elem` "_-:.")) k
+        ident = case labels of
+            (k : _) -> " id=\"" ++ k ++ "\""
+            []      -> ""
+        anchors = concat [ "<a id=\"" ++ k ++ "\"></a>" | k <- drop 1 labels ]
         comment = "<!--" ++ concatMap (\c -> if c == '-' then "- " else [c]) (concat (map (\x -> ' ' : x) (lines l))) ++ " -->\n"
 
 ------------------------------------------------------------------------

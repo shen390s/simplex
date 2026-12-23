@@ -11,11 +11,11 @@
 -- and relations, fractions, roots, accents, fonts, delimiters, and the
 -- environments @matrix@, @cases@ and @aligned@ with their relatives.
 module Simplex.MathML (
-        texToMathML, mathmlPage, takeTags, dropLabels
+        texToMathML, mathmlPage, takeTags, dropLabels, cleanFormula, isNumberedEnv
     ) where
 
 import Data.Char (chr, isAlpha, isAscii, isDigit, isSpace, ord)
-import Data.List (isPrefixOf, stripPrefix)
+import Data.List (intercalate, isPrefixOf, isSuffixOf, stripPrefix)
 import Data.Maybe (fromMaybe)
 
 ------------------------------------------------------------------------
@@ -43,6 +43,7 @@ data M
     | MAccent String M     -- ^ an accent over the text
     | MTable String [[M]]  -- ^ the alignment of the columns (l, r or c), and the cells
     | MStyle Bool M        -- ^ displaystyle on or off
+    | MScript Int M        -- ^ a smaller size: script levels more than now
 
 -- | The pieces that the reader cuts the text into.
 data Tok = TCmd String | TCh Char | TText String | TOpen | TClose
@@ -55,32 +56,103 @@ data Tok = TCmd String | TCh Char | TText String | TOpen | TClose
 -- tells whether it is a display formula (on a line of its own).  A display
 -- formula can have a @\\tag{...}@ (written at its right, in parentheses; the
 -- star leaves them out) and a @\\label{...}@ (the anchor of the formula, as
--- its @id@); @\\notag@ and @\\nonumber@ are accepted and do nothing.  A tag
--- belongs to the whole formula, even when it has several lines.
+-- its @id@); @\\notag@ and @\\nonumber@ are accepted and do nothing.  In the
+-- environments of several lines (@align@, @gather@, @eqnarray@) every line
+-- has its own tag, in a column after the formula; elsewhere a tag belongs to
+-- the whole formula.
 texToMathML :: Bool -> String -> Maybe String
 texToMathML display src0 = do
-    (src, tags, labels) <- takeTags src0
+    (src, rows) <- cleanFormula src0
+    let multi = isNumberedEnv src
+        tags = concatMap snd rows
+        labels = concatMap fst rows
     toks <- tokenize src
     (nodes, rest) <- parseSeq display Stop toks
-    if not (null rest) || null toks then Nothing else do
-        let ml = render display src nodes
-        case (tags, labels) of
-            ([], []) -> Just ml
-            _ | not display -> Nothing
-            (ts, ls) | length ts > 1 || length ls > 1 -> Nothing
-                     | otherwise -> do
-                ident <- case ls of
-                    [l] | validId l -> Just (" id=\"" ++ l ++ "\"")
-                        | otherwise -> Nothing
-                    _ -> Just ""
-                tag <- case ts of
-                    [(star, t)] | plainText t -> Just ("<span class=\"tag\">" ++ (if star then esc t else "(" ++ esc t ++ ")") ++ "</span>")
-                                | otherwise -> Nothing
-                    _ -> Just ""
-                Just ("<span class=\"eqn\"" ++ ident ++ ">" ++ ml ++ tag ++ "</span>")
+    if not (null rest) || null toks then Nothing else
+        if multi
+            then if null tags then Just (render display src nodes)
+                 else if not display then Nothing
+                 else case nodes of
+                    [MTable al trs] | length trs == length rows -> do
+                        let width = maximum (map length trs)
+                            pad r = r ++ replicate (width - length r) (MRow [])
+                        cells <- mapM (tagCell . snd) rows
+                        Just (render True src [MTable al [ pad r ++ [c] | (r, c) <- zip trs cells ]])
+                    _ -> Nothing
+            else case (tags, labels) of
+                ([], []) -> Just (render display src nodes)
+                _ | not display -> Nothing
+                (ts, ls) | length ts > 1 || length ls > 1 -> Nothing
+                         | otherwise -> do
+                    ident <- case ls of
+                        [l] | validId l -> Just (" id=\"" ++ l ++ "\"")
+                            | otherwise -> Nothing
+                        _ -> Just ""
+                    tag <- case ts of
+                        [(star, t)] | plainText t -> Just ("<span class=\"tag\">" ++ (if star then esc t else "(" ++ esc t ++ ")") ++ "</span>")
+                                    | otherwise -> Nothing
+                        _ -> Just ""
+                    Just ("<span class=\"eqn\"" ++ ident ++ ">" ++ render True src nodes ++ tag ++ "</span>")
     where
         validId l = not (null l) && all (\c -> isAscii c && (isAlpha c || isDigit c || c `elem` "_-:.")) l
         plainText = all (\c -> c `notElem` "\\{}$^_%&#~")
+        -- the tag of a line, as a cell of the table
+        tagCell ts = case ts of
+            [] -> Just (MRow [])
+            [(star, t)] | plainText t -> Just (MRow [MS "2em", MT (if star then t else "(" ++ t ++ ")")])
+            _ -> Nothing
+
+-- | The environments in which every line is a formula of its own, with its
+-- own tag.
+numberedEnvs :: [String]
+numberedEnvs = ["align", "align*", "flalign", "flalign*", "gather", "gather*", "eqnarray", "eqnarray*"]
+
+-- | Whether a formula is one of those environments, from its beginning to its
+-- end.
+isNumberedEnv :: String -> Bool
+isNumberedEnv src = case numberedBody src of
+    Just _ -> True
+    Nothing -> False
+
+-- | The name of the environment of a formula of several lines, and its lines.
+numberedBody :: String -> Maybe (String, [String])
+numberedBody src = do
+    let t = trim src
+    r <- stripPrefix "\\begin{" t
+    let (env, after) = break (== '}') r
+        close = "\\end{" ++ env ++ "}"
+    body <- case after of
+        ('}' : b) | env `elem` numberedEnvs, close `isSuffixOf` b -> Just (take (length b - length close) b)
+        _ -> Nothing
+    Just (env, splitLines body)
+    where trim = reverse . dropWhile isSpace . reverse . dropWhile isSpace
+
+-- | The lines of a body, cut at @\\\\@ outside groups; a last line with nothing
+-- in it is no line.
+splitLines :: String -> [String]
+splitLines body = case go (0 :: Int) [] body of
+    ls | length ls > 1, all isSpace (last ls) -> init ls
+       | otherwise -> ls
+    where
+        go _ acc [] = [reverse acc]
+        go d acc ('\\' : '\\' : r) | d == 0 = reverse acc : go d [] r
+        go d acc ('\\' : c : r) = go d (c : '\\' : acc) r
+        go d acc (c : r)
+            | c == '{' = go (d + 1) (c : acc) r
+            | c == '}' = go (d - 1) (c : acc) r
+            | otherwise = go d (c : acc) r
+
+-- | The formula without its tags and labels, and for each line of it (a
+-- formula of one line has one) its labels and tags.
+cleanFormula :: String -> Maybe (String, [([String], [(Bool, String)])])
+cleanFormula src = case numberedBody src of
+    Just (env, ls) -> do
+        parts <- mapM takeTags ls
+        let clean = "\\begin{" ++ env ++ "}" ++ intercalate " \\\\ " [ t | (t, _, _) <- parts ] ++ "\\end{" ++ env ++ "}"
+        Just (clean, [ (labels, tags) | (_, tags, labels) <- parts ])
+    Nothing -> do
+        (t, tags, labels) <- takeTags src
+        Just (t, [(labels, tags)])
 
 -- | A formula without its @\\label{...}@, for what cannot use them.
 dropLabels :: String -> String
@@ -170,6 +242,7 @@ node m = case m of
               alignAttr 'l' = " columnalign=\"left\""
               alignAttr 'r' = " columnalign=\"right\""
               alignAttr _   = ""
+    MScript n a   -> "<mstyle displaystyle=\"false\" scriptlevel=\"+" ++ show n ++ "\">" ++ node a ++ "</mstyle>"
     MStyle d a    -> "<mstyle displaystyle=\"" ++ (if d then "true" else "false") ++ "\">" ++ node a ++ "</mstyle>"
     where row' a = node a
 
@@ -249,13 +322,18 @@ parseSeqF disp = seqIn
                     (TCmd "\\" : _) | isCell end -> Just (reverse acc, ts)
                     (TCh '&' : _) | isCell end -> Just (reverse acc, ts)
                     -- a style holds for the rest of the group
-                    (TCmd c : more) | c `elem` ["displaystyle", "textstyle"] ->
-                        parseSeqF (c == "displaystyle") font end more >>= \(inner, rest) -> Just (reverse acc ++ [MStyle (c == "displaystyle") (MRow inner)], rest)
+                    (TCmd c : more) | Just lvl <- lookup c [("displaystyle", 0), ("textstyle", 0), ("scriptstyle", 1), ("scriptscriptstyle", 2 :: Int)] ->
+                        parseSeqF (c == "displaystyle") font end more >>= \(inner, rest) ->
+                            Just (reverse acc ++ [style c lvl (MRow inner)], rest)
                     _ -> do (a, rest) <- atom font ts
                             (a', rest') <- scripts a rest
                             go (a' : acc) rest'
                 isCell Cell = True
                 isCell _    = False
+                style c lvl m
+                    | c == "displaystyle" = MStyle True m
+                    | lvl == 0 = MStyle False m
+                    | otherwise = MScript lvl m
 
         -- the scripts of an atom: ^, _ and primes, in any order
         scripts base ts = loop Nothing Nothing ts
@@ -369,6 +447,10 @@ parseSeqF disp = seqIn
             "operatorname" -> case more of
                 (TText s : rest) -> Just (MIU (filter (not . isSpace) s), rest)
                 _ -> Nothing
+            -- a slash through the relation that follows
+            "not" -> case more of
+                (t : rest) | Just c <- negation t -> Just (MO c, rest)
+                _ -> Nothing
             "mathrm" -> styledGroup Upright
             "mathit" -> styledGroup Plain
             "mathbf" -> styledGroup Bold
@@ -428,7 +510,7 @@ parseSeqF disp = seqIn
                 "vmatrix"     -> Just (fenced "|" "|")
                 "Vmatrix"     -> Just (fenced "\8214" "\8214")
                 "cases"       -> Just (MRow [MF "{", tbl])
-                _ | env `elem` ["aligned", "align", "align*", "gathered", "split", "eqnarray"] -> Just tbl
+                _ | env `elem` ["aligned", "gathered", "split"] ++ numberedEnvs -> Just tbl
                 _ -> Nothing
             Just (m, r)
 
@@ -436,9 +518,9 @@ parseSeqF disp = seqIn
         -- column in turn (the last ones are used again)
         envAligns env = case env of
             "cases" -> "ll"
-            "gathered" -> "c"
-            "eqnarray" -> "rcl"
-            _ | env `elem` ["aligned", "align", "align*", "split"] -> "rl"
+            _ | env `elem` ["gathered", "gather", "gather*"] -> "c"
+            _ | env `elem` ["eqnarray", "eqnarray*"] -> "rcl"
+            _ | env `elem` ["aligned", "align", "align*", "flalign", "flalign*", "split"] -> "rl"
             _ -> "c"
 
         -- the rows of an environment: cells are separated by &, rows by \\
@@ -484,6 +566,19 @@ parseSeqF disp = seqIn
             '~' -> Just (MS "0.2778em")
             _ | c `elem` "+=<>!,;:|()[]/.?" -> Just (MO [c])
             _ -> Nothing
+
+-- | The relation with a slash through it, for @\\not@ and what follows.
+negation :: Tok -> Maybe String
+negation t = case t of
+    TCh c -> lookup c [('=', "\8800"), ('<', "\8814"), ('>', "\8815")]
+    TCmd n -> lookup n
+        [ ("in", "\8713"), ("ni", "\8716"), ("equiv", "\8802"), ("subset", "\8836"), ("supset", "\8837")
+        , ("subseteq", "\8840"), ("supseteq", "\8841"), ("sim", "\8769"), ("simeq", "\8772"), ("approx", "\8777")
+        , ("cong", "\8775"), ("leq", "\8816"), ("le", "\8816"), ("geq", "\8817"), ("ge", "\8817")
+        , ("prec", "\8832"), ("succ", "\8833"), ("mid", "\8740"), ("parallel", "\8742"), ("exists", "\8708")
+        , ("rightarrow", "\8603"), ("to", "\8603"), ("leftarrow", "\8602"), ("leftrightarrow", "\8622")
+        , ("Rightarrow", "\8655"), ("Leftarrow", "\8653"), ("Leftrightarrow", "\8654") ]
+    _ -> Nothing
 
 -- | The width of a space command.
 spaceWidth :: String -> String

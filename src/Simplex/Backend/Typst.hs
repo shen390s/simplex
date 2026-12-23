@@ -21,7 +21,7 @@ import Simplex.Backend
 import Simplex.Backend.HTML (languageCode, safeUrl, symbols, textSymbols, typography)
 import Simplex.Bib (bibFileNames, validKey)
 import Simplex.Inline
-import Simplex.MathML (takeTags)
+import Simplex.MathML (cleanFormula)
 
 import Data.Char (isAlpha, isAlphaNum, isAscii, isDigit, isSpace)
 import Data.List (intercalate, isPrefixOf, isSuffixOf, stripPrefix)
@@ -227,9 +227,11 @@ typstVerbatim name l = case name of
     where
         -- the labels of a formula are anchors (references to them link there),
         -- and its tag is written at its right
-        display = case takeTags l of
-            Just (src, tags, labels) ->
-                let anchors = concat [ "#metadata(none) <" ++ k ++ ">\n" | k <- labels, validLabel k ]
+        display = case cleanFormula l of
+            Just (src, rows) ->
+                let labels = concatMap fst rows
+                    tags = concatMap snd rows
+                    anchors = concat [ "#metadata(none) <" ++ k ++ ">\n" | k <- labels, validLabel k ]
                     tagText = case tags of
                         [(star, t)] | all (`notElem` "\\{}$^_%&#~\"") t -> " quad " ++ (if star then "" else "(") ++ "\"" ++ t ++ "\"" ++ (if star then "" else ")")
                         _ -> ""

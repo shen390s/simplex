@@ -18,7 +18,7 @@ import Simplex.Bib (BibEntry (..), findEntry, validKey)
 import Simplex.Config (config)
 import Simplex.ConfigData
 import Simplex.Inline
-import Simplex.MathML (takeTags)
+import Simplex.MathML (cleanFormula)
 import Simplex.Table (mkAsciiTable)
 
 import Data.Char (isSpace)
@@ -207,8 +207,8 @@ labelTable pageOf heads blocks = go "" False (0 :: Int) (zip [0 ..] blocks)
                 where num = if fig then show n else sec
             -- the labels of a formula stand for its tag (as in LaTeX, where a
             -- tag is what \ref gives)
-            BVerbatim name l | name `elem` ["math", "equation", "$"], Just (_, tags, labels) <- takeTags l ->
-                [ (k, (case tags of { ((_, t) : _) -> t; [] -> sec }, pageOf i)) | k <- labels ] ++ go sec fig n bs
+            BVerbatim name l | name `elem` ["math", "equation", "$"], Just (_, rows) <- cleanFormula l ->
+                [ (k, (case tags of { ((_, t) : _) -> t; [] -> sec }, pageOf i)) | (labels, tags) <- rows, k <- labels ] ++ go sec fig n bs
             -- the list of references: the citations point at its page
             BCommand "bibliography" _ -> ("\0bib", ("", pageOf i)) : go sec fig n bs
             _ -> case lookup i heads of

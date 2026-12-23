@@ -41,3 +41,11 @@
 
 .   In the display style, $\displaystyle \sum_{i=1}^n x_i$ has its limits
     above and below, and $\sum_{i=1}^n x_i$ has them at the side.
+
+.math
+    \begin{align}
+      a &= b + c \tag{2} \label{eq:first} \\
+      d + e &\not= f \tag{3} \label{eq:second}
+    \end{align}
+
+.   The lines above are \eqref{eq:first} and \eqref{eq:second}.

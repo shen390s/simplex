@@ -246,9 +246,11 @@ Keep the leniency described above; each step is checked against the golden tests
       formulas it does not understand stay to MathJax; `\tag`, `\label`,
       `\displaystyle` and the alignment of columns work; checked in Chromium
       (with a math font), Firefox and WebKitGTK 2.54 (the engine of Safari); Safari itself not looked at. Chrome has no
-      `columnalign` and centers the cells. Not done: `\not`, `\scriptstyle`,
-      a tag for each line of an `align`. `\ref` and `\eqref` link to the
-      labels of formulas (HTML, LaTeX and Typst).
+      `columnalign` and centers the cells. `\not`, `\scriptstyle` and a
+      tag for each line of an `align` work, and `\ref` and `\eqref` link to
+      the labels of formulas (HTML, LaTeX and Typst). Not done: a number for
+      the lines of an `align` that have no tag (the lines show only the tags
+      they are given).
       Not done: file names from the
       section titles (as lwarp does) and `@sidetocdepth`. `--type=lwarp` keeps
       the old way until those gaps are closed; then `lwarp` (and `latexmk`)
