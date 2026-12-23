@@ -827,6 +827,9 @@ unitTests =
             && renderInline (parseInline "\\<x>") == "\\ref{x}"
             && renderInline (parseInline "\\eqref{x}") == "(\\ref{x})"
             && renderInline (parseInline "a \\cite{k}") == "a \\cite{k}")
+    , ("a table with a caption is a float that LaTeX does not have to change",
+            let t = translate ">^  Cap\n>   a\n>   b\n"
+            in  "\\begin{table}[!ht]" `isInfixOf` t && not ("[!h]" `isInfixOf` t))
     , ("every template is sound, translates and builds without warnings",
             not (null templates)
             && length (nub templateNames) == length templateNames

@@ -67,6 +67,8 @@
 
 ### Added
 
+* A table with a caption is set as `\begin{table}[!ht]` instead of `[!h]`,
+  which LaTeX changed to `!ht` with a warning (retex reported it).
 * In TeX output a reference is tied to the word before it: `Section
   \<sec:a>` is written `Section~\ref{sec:a}` (also for `\(label)` and
   `\pageref`), so a line cannot end between them. retex's hint about this is

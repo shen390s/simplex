@@ -91,7 +91,7 @@ mkTable (opt, rows@((t,r):rs))
         cellContent Math c = '$' : safeTeX c ++ "$"
         cellContent _ c = escapeTeX "" c
 
-    in  when' (captionTop /= "" || captionBottom /= "") "\\begin{table}[!h]\n"
+    in  when' (captionTop /= "" || captionBottom /= "") "\\begin{table}[!ht]\n"
         ++ "\\begin{center}\n"
         ++ when' (captionTop /= "") ("\\caption{" ++ escapeTeX "}\n" captionTop)
         ++ ifElse (tableX opt)
